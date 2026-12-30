@@ -15,6 +15,8 @@ export const LANGS: readonly Lang[] = ["en", "ru"];
 
 const LOCALE: Record<Lang, string> = { en: "en-GB", ru: "ru-RU" };
 
+const ruCount = new Intl.PluralRules("ru-RU");
+
 /** "20 Dec" / "20 дек", in UTC; `timestamp` is in seconds. A date is never cut from its month. */
 export function day(timestamp: number, lang: Lang): string {
   return new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short", timeZone: "UTC" })
@@ -110,6 +112,8 @@ export interface CardWords {
   open: { hand: string; site: string };
   /** The whole reward (`route.reward`), the amount on amber. */
   reward(amount: string): Line;
+  /** How many times the Hand was passed on (`route.shaken`): a pass is counted, not a person. */
+  shaken(n: number): string;
   noReward: string;
   unknownToken: string;
   openUntil(date: string): string;
@@ -139,6 +143,7 @@ export const WORDS: Record<Lang, CardWords> = {
     ifHelp: "Whoever helps and is thanked",
     open: { hand: "Someone I know, or me", site: "Raise a hand" },
     reward: (amount) => ({ before: "Reward ", amount, after: "" }),
+    shaken: (n) => (n === 1 ? "Someone passed it on" : `Passed on ${n} times`),
     noReward: "No reward: a thank-you only",
     unknownToken: "A reward in a token aHand does not list",
     openUntil: (date) => `open until ${date}`,
@@ -164,6 +169,7 @@ export const WORDS: Record<Lang, CardWords> = {
     ifHelp: "Кто поможет и кого поблагодарят",
     open: { hand: "Кто-то из знакомых или я", site: "Поднять руку" },
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
+    shaken: (n) => (n === 1 ? "Кто-то передал дальше" : `Передано дальше ${n} ${ruCount.select(n) === "few" ? "раза" : "раз"}`),
     noReward: "Без награды: только спасибо",
     unknownToken: "Награда в токене, которого aHand не знает",
     openUntil: (date) => `рука открыта до ${date}`,

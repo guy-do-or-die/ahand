@@ -1,6 +1,25 @@
 import { createPublicClient, fallback, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
-import { LinkError, addressFromRest, cardKeyIn, cardReader, chainNow, openKeyIn, openPartInCard, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
+import {
+  LinkError,
+  STATEMENT,
+  addressFromRest,
+  cardKeyIn,
+  cardReader,
+  chainNow,
+  openAddress,
+  openKeyIn,
+  openPartInCard,
+  openPartOf,
+  openReader,
+  readDescriptionOf,
+  readHand,
+  restInOpenRecord,
+  viewOf,
+  type Hand,
+  type LinkOptions,
+  type MatchedData,
+} from "@ahand/sdk";
 
 import { notShownKey, type ViewConfig, type ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
@@ -15,6 +34,10 @@ import { amountText, inkIn, type CardState, type HandFacts, type Lang, type Term
  *             an answer about the address, so nobody keeps it for longer than this request
  *   hand      a Hand on a trusted Core: its terms from `hands()`, and its title only when `d`
  *             matched the dataHash Core keeps
+ *
+ * The one thing it may say from after `#` is how many times a public Hand was passed on, and only
+ * from an open short link's record, which holds the whole address for anyone who has its path
+ * (see `passesIn`).
  *
  * Every state is judged by the latest block's timestamp (the chain's clock), never this server's.
  */
@@ -44,6 +67,12 @@ export type Preview =
       reward?: { amount: bigint; token?: ListedToken };
       /** The latest block, as the evidence for the state. */
       block: bigint;
+      /**
+       * How many times it was passed on, only where that was checked: a thanked Hand's
+       * `thanks(id).shakesCount`, or an open Hand's route in a public Hand's open short link
+       * (`passesIn`). Absent when nothing says so, or when nobody passed it on.
+       */
+      passes?: number;
       /**
        * A short link whose stored address asks for the ink card (`th=d`): a short link takes
        * nothing in its own query, so its sender's choice is read from the address it stands for.
@@ -177,17 +206,28 @@ export interface ReaderOptions {
   fetchOpen?: (relays: readonly string[], reader: { rcpt: `0x${string}`; conversation: `0x${string}` }, timeoutMs: number, accept: (text: string) => boolean) => Promise<string | undefined>;
 }
 
+/** What a short link's path names: the Hand's path and query, and for an open short link the whole stored address too. */
+interface ShortParts {
+  pathname: string;
+  query: string;
+  /** An open record's whole address without its site, the link after `#` included (`passesIn` reads it). */
+  rest?: string;
+}
+
 /**
  * The Hand's address a short link's path names: its path and query, read from the relays, checked
  * against the card key or the open key, and checked to be a Hand's address. Undefined when no
- * relay gave it, or it is not one. Of an open short link's record only what stood before `#` is
- * used: the link in it is never in a card.
+ * relay gave it, or it is not one. A card key's record holds only what stood before `#`. An open
+ * short link's record holds the whole address, and it is kept beside the path for one use only:
+ * the number of passes on a public Hand's route (`passesIn`). Nothing of the link is ever written
+ * on the card or logged.
  */
-async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<{ pathname: string; query: string } | undefined> {
+async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<ShortParts | undefined> {
   if (config.relays.length === 0) return undefined;
   const cardKey = cardKeyIn(pathname);
   const openKey = openKeyIn(pathname);
   let open: string | undefined;
+  let rest: string | undefined;
   if (cardKey) {
     const accept = (text: string) => openPartInCard(cardKey, text) !== undefined;
     const text = await fetchOpen(config.relays, cardReader(cardKey), SHORT_DEADLINE_MS, accept);
@@ -195,13 +235,39 @@ async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: Non
   } else if (openKey) {
     const accept = (text: string) => restInOpenRecord(openKey, text) !== undefined;
     const text = await fetchOpen(config.relays, openReader(openKey), SHORT_DEADLINE_MS, accept);
-    const rest = text === undefined ? undefined : restInOpenRecord(openKey, text);
+    rest = text === undefined ? undefined : restInOpenRecord(openKey, text);
     open = rest === undefined ? undefined : openPartOf(rest);
   }
   if (open === undefined) return undefined;
   const url = new URL(addressFromRest(config.site, open, { withLink: false }));
   if (!HAND_PATH.test(url.pathname)) return undefined;
-  return { pathname: url.pathname, query: url.search.slice(1) };
+  return { pathname: url.pathname, query: url.search.slice(1), ...(rest !== undefined ? { rest } : {}) };
+}
+
+/**
+ * How many times a public Hand was passed on, by the route in its open short link's record: the
+ * whole address is opened offline with the SDK's own `openAddress`, against the Hand already read
+ * from the chain (no other request), so every Shake's signature is checked back to the Hand's
+ * root key. Only a public Hand is counted, as the app tells it (`seenAs`: a described address whose public
+ * part names no hidden list): its open record is meant to be read by anyone with the path, so the
+ * count shows nothing that path does not already give. An unlisted or a hidden Hand, a forged
+ * route, a seed of another Hand, anything that does not open: no count, and the card as before.
+ * Nothing about the link is logged. A record is at most MAX_STORED_CHARS long, so the check is
+ * bounded, and it is done once per path while the path's record is remembered.
+ */
+async function passesIn(config: ViewConfig, rest: string, preview: Extract<Preview, { kind: "hand" }>, hand: Hand): Promise<number | undefined> {
+  try {
+    const getHand = async (head: { chainId: number; core: Address; handId: bigint }) => {
+      if (head.chainId !== preview.chainId || !isAddressEqual(head.core, preview.core) || head.handId !== preview.handId) throw new Refused("another Hand");
+      return hand;
+    };
+    const opened = await openAddress(addressFromRest(config.site, rest, { withLink: true }), getHand, linkOptionsOf(config));
+    if (opened.seen.shape !== "described") return undefined;
+    if (opened.publicPart.statements.some((list) => list.some((statement) => statement.name === STATEMENT.private))) return undefined;
+    return opened.signedShakes.length > 0 ? opened.signedShakes.length : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, reader, timeoutMs, accept) => (await import("@ahand/deliver")).fetchBlob(relays, reader, { timeoutMs, accept });
@@ -210,8 +276,9 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
   const hands = handReaderFor(config, client, options);
   const fetchOpen = options.fetchOpen ?? fetchWithDeliver;
   const now = options.now ?? Date.now;
-  // A short link's open part never changes while it lives: a page and its card read it once.
-  const opens = new Lru<{ until: number; parts: Promise<{ pathname: string; query: string } | undefined> }>(options.entries ?? 1_024);
+  // A short link's open part never changes while it lives: a page and its card read it once, and
+  // the passes on its route are counted once (a Hand's root key never changes either).
+  const opens = new Lru<{ until: number; parts: Promise<ShortParts | undefined>; passes?: Promise<number | undefined> }>(options.entries ?? 1_024);
   async function shortPreview(pathname: string): Promise<Preview> {
     let found = opens.get(pathname);
     if (!found || found.until <= now()) {
@@ -221,40 +288,68 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
     const parts = await found.parts;
     // Not found may be the relays, not the link: nobody keeps the generic card that stands for it.
     if (!parts) return UNREAD;
-    const preview = await hands.preview(parts.pathname, parts.query);
+    const { preview, hand } = await hands.reading(parts.pathname, parts.query);
     if (preview.kind !== "hand") return preview;
+    // An open Hand's route is counted from an open record only; a thanked Hand's count is Core's.
+    let passes = preview.passes;
+    if (passes === undefined && preview.state === "open" && parts.rest !== undefined && hand) {
+      found.passes ??= passesIn(config, parts.rest, preview, hand);
+      passes = await found.passes;
+    }
     // The card and the page are this path's: `d` is not in it, the image is drawn from it again.
-    const { d: _d, ...rest } = preview;
-    return { ...rest, path: pathname, ...(inkIn(parts.query) ? { ink: true as const } : {}) };
+    const { d: _d, passes: _passes, ...rest } = preview;
+    return { ...rest, path: pathname, ...(passes !== undefined ? { passes } : {}), ...(inkIn(parts.query) ? { ink: true as const } : {}) };
   }
   return {
     // The site's own pages get the site's card, a bare link's the generic one, a Hand's its own.
     preview: (pathname, rawQuery) =>
-      SHORT_PATH.test(pathname) ? shortPreview(pathname) : HAND_PATH.test(pathname) ? hands.preview(pathname, rawQuery) : Promise.resolve(BARE_PATH.test(pathname) ? GENERIC : SITE),
+      SHORT_PATH.test(pathname)
+        ? shortPreview(pathname)
+        : HAND_PATH.test(pathname)
+          ? hands.preview(pathname, rawQuery)
+          : Promise.resolve(BARE_PATH.test(pathname) ? GENERIC : SITE),
   };
 }
 
-function handReaderFor(config: ViewConfig, client: PublicClient | undefined, options: ReaderOptions): Reader {
+/** One reading of a Hand's address: its preview, and the Hand as Core keeps it when one was read. */
+interface Reading {
+  preview: Preview;
+  hand?: Hand;
+}
+
+/** The reader of a Hand's address: its preview, and for a short link the Hand read with it. */
+interface HandReader extends Reader {
+  reading(pathname: string, rawQuery: string): Promise<Reading>;
+}
+
+function handReaderFor(config: ViewConfig, client: PublicClient | undefined, options: ReaderOptions): HandReader {
   const read = chainReaderFor(config, client, options.deadlineMs ?? PREVIEW_DEADLINE_MS);
   const ttl = options.ttlMs ?? 5_000;
   if (ttl <= 0) return read;
   const now = options.now ?? Date.now;
-  const memory = new Lru<{ until: number; preview: Promise<Preview> }>(options.entries ?? 1_024);
-  return {
-    preview(pathname, rawQuery) {
-      if (!HAND_PATH.test(pathname)) return Promise.resolve(GENERIC);
-      const key = previewKey(pathname, rawQuery);
-      const found = memory.get(key);
-      if (found && found.until > now()) return found.preview;
-      // The reader never throws (anything wrong is the generic card), so a reading is kept as is.
-      // It reads the very query the key holds, so what is kept for the key is what the key names.
-      // A transient one is kept too: the card it gives is sent no-store, and the memory still
-      // spares a failing node a burst of reads.
-      const entry = { until: now() + ttl, preview: read.preview(pathname, previewQuery(rawQuery)) };
-      memory.set(key, entry);
-      return entry.preview;
-    },
+  const memory = new Lru<{ until: number; reading: Promise<Reading>; preview: Promise<Preview> }>(options.entries ?? 1_024);
+  const entryFor = (pathname: string, rawQuery: string) => {
+    const key = previewKey(pathname, rawQuery);
+    const found = memory.get(key);
+    if (found && found.until > now()) return found;
+    // The reader never throws (anything wrong is the generic card), so a reading is kept as is.
+    // It reads the very query the key holds, so what is kept for the key is what the key names.
+    // A transient one is kept too: the card it gives is sent no-store, and the memory still
+    // spares a failing node a burst of reads.
+    const reading = read.reading(pathname, previewQuery(rawQuery));
+    const entry = { until: now() + ttl, reading, preview: reading.then(({ preview }) => preview) };
+    memory.set(key, entry);
+    return entry;
   };
+  return {
+    reading: (pathname, rawQuery) => (HAND_PATH.test(pathname) ? entryFor(pathname, rawQuery).reading : Promise.resolve({ preview: GENERIC })),
+    preview: (pathname, rawQuery) => (HAND_PATH.test(pathname) ? entryFor(pathname, rawQuery).preview : Promise.resolve(GENERIC)),
+  };
+}
+
+/** How the SDK reads this site's addresses: no canonical Core unless VIEW_CANONICAL names one (never the SDK's own default), and the site's chain. */
+function linkOptionsOf(config: ViewConfig): LinkOptions {
+  return { canonicalCore: config.canonical ?? null, siteChain: config.chainId };
 }
 
 /** The reader's own refusal of an address: an answer about it, not a failure to read. */
@@ -264,11 +359,11 @@ class Refused extends Error {}
  * The reader with no memory: every call reads the chain.
  *
  * One reading is `hands(id)` and the latest block, sent together as one JSON-RPC batch (a closed
- * Hand adds `thanks(id)`), and nothing else: the token's facts come from VIEW_TOKENS, never from
+ * Hand adds `thanks(id)`, whose count of Shakes a thanked Hand's card says), and nothing else: the token's facts come from VIEW_TOKENS, never from
  * the token. CCIP-Read is off, so no contract can send the server to a URL of its own (`OffchainLookup`),
  * and the whole reading has one deadline, after which the answer is the generic card.
  */
-function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, deadlineMs: number): Reader {
+function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, deadlineMs: number): HandReader {
   const chainClient =
     client ??
     (createPublicClient({
@@ -280,12 +375,12 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
   // No VIEW_CANONICAL means no canonical Core: an address that leaves Core's address out is then
   // the generic card. The SDK's own default (its CANONICAL_CORE) is never assumed here.
   // The site's chain is VIEW_CHAIN: an address leaves it out of its path.
-  const options = { canonicalCore: config.canonical ?? null, siteChain: config.chainId };
+  const options = linkOptionsOf(config);
   const listed = (token: Address) => config.tokens.find((t) => isAddressEqual(t.address, token));
   // The Hands the site does not show (VIEW_NOT_SHOWN): refused by their number, before the chain is read.
   const notShown = new Set(config.notShown ?? []);
 
-  async function read(pathname: string, query: string): Promise<Preview> {
+  async function read(pathname: string, query: string): Promise<Reading> {
     const address = `${config.site}${pathname}${query ? `?${query}` : ""}`;
     // The Hand and the clock, read once and together, for viewOf and for the terms alike.
     let reading: ReturnType<typeof readWithClock> | undefined;
@@ -303,48 +398,54 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
       return hand;
     };
     const { seen, hand, publicPart } = await viewOf(address, getHand, options);
-    if (!hand || !reading || seen.chainId === undefined || !seen.core || seen.handId === undefined) return GENERIC;
+    if (!hand || !reading || seen.chainId === undefined || !seen.core || seen.handId === undefined) return { preview: GENERIC };
 
-    const [{ coreHand, stateAt }, now] = await reading;
+    const [{ coreHand, stateAt, shakesCount }, now] = await reading;
     const state = stateAt(now.timestamp);
-    if (state === "missing") return GENERIC;
+    if (state === "missing") return { preview: GENERIC };
     const token = listed(coreHand.token);
     const reward = coreHand.reward > 0n ? { amount: coreHand.reward, ...(token ? { token } : {}) } : undefined;
     const words = publicPart ? describedBy(hand, publicPart) : {};
+    // The Shakes Core paid, as `thanks(id)` keeps them: how far a thanked Hand travelled.
+    const passes = state === "thanked" && shakesCount !== undefined && shakesCount > 0 ? shakesCount : undefined;
     return {
-      kind: "hand",
-      chainId: seen.chainId,
-      core: seen.core,
-      handId: seen.handId,
-      path: pathname,
-      ...(publicPart ? { d: rawD(query) } : {}),
-      ...words,
-      state,
-      date: state === "thanked" || state === "refunded" ? coreHand.closedAt : coreHand.expiry,
-      ...(reward ? { reward } : {}),
-      block: now.number,
+      preview: {
+        kind: "hand",
+        chainId: seen.chainId,
+        core: seen.core,
+        handId: seen.handId,
+        path: pathname,
+        ...(publicPart ? { d: rawD(query) } : {}),
+        ...words,
+        state,
+        date: state === "thanked" || state === "refunded" ? coreHand.closedAt : coreHand.expiry,
+        ...(reward ? { reward } : {}),
+        block: now.number,
+        ...(passes !== undefined ? { passes } : {}),
+      },
+      hand,
     };
   }
 
-  return {
-    async preview(pathname, rawQuery) {
-      if (!HAND_PATH.test(pathname)) return GENERIC;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<Preview>((done) => {
-        timer = setTimeout(() => done(UNREAD), deadlineMs);
-      });
-      try {
-        return await Promise.race([read(pathname, previewQuery(rawQuery)), late]);
-      } catch (error) {
-        // A mismatch, an unknown Core or Hand, a refused address or an unreachable chain: the
-        // generic card, never an error page and never a word that was not checked. A refusal is
-        // an answer about the address; anything else (the node, the network) is transient.
-        return error instanceof LinkError || error instanceof Refused ? GENERIC : UNREAD;
-      } finally {
-        clearTimeout(timer);
-      }
-    },
-  };
+  async function reading(pathname: string, rawQuery: string): Promise<Reading> {
+    if (!HAND_PATH.test(pathname)) return { preview: GENERIC };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<Reading>((done) => {
+      timer = setTimeout(() => done({ preview: UNREAD }), deadlineMs);
+    });
+    try {
+      return await Promise.race([read(pathname, previewQuery(rawQuery)), late]);
+    } catch (error) {
+      // A mismatch, an unknown Core or Hand, a refused address or an unreachable chain: the
+      // generic card, never an error page and never a word that was not checked. A refusal is
+      // an answer about the address; anything else (the node, the network) is transient.
+      return { preview: error instanceof LinkError || error instanceof Refused ? GENERIC : UNREAD };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { reading, preview: async (pathname, rawQuery) => (await reading(pathname, rawQuery)).preview };
 }
 
 /**
@@ -380,5 +481,6 @@ export function factsOf(preview: Preview, lang: Lang): HandFacts {
     ...(preview.title !== undefined ? { title: preview.title } : {}),
     ...(preview.content ? { details: preview.content } : {}),
     terms: termsOf(preview, lang),
+    ...(preview.passes !== undefined ? { passes: preview.passes } : {}),
   };
 }

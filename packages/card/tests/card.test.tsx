@@ -20,7 +20,7 @@ const hand = (over: Partial<Extract<HandFacts, { kind: "hand" }>> = {}): HandFac
 
 /** Every word a person can read off a model. */
 function wordsOf(model: CardModel): string {
-  return [model.intro, model.heading, model.details, model.terms && lineText(model.terms), model.when, model.end].filter(Boolean).join(" ");
+  return [model.intro, model.heading, model.details, model.passed, model.terms && lineText(model.terms), model.when, model.end].filter(Boolean).join(" ");
 }
 
 describe("the model: what the card says for each visibility", () => {
@@ -110,6 +110,19 @@ describe("the model: what the card says for each visibility", () => {
     expect(cardModelOf({ kind: "generic" }, "en", false).invite).toBeUndefined();
   });
 
+  it("how far it travelled stands between the raiser and the reader, only when it was passed on, in the receiver's card's words", () => {
+    expect(cardModelOf(hand({ passes: 1 }), "en", false).passed).toBe("Someone passed it on");
+    expect(cardModelOf(hand({ passes: 3 }), "en", false).passed).toBe("Passed on 3 times");
+    expect(cardModelOf(hand({ passes: 1 }), "ru", false).passed).toBe("Кто-то передал дальше");
+    expect(cardModelOf(hand({ passes: 3 }), "ru", false).passed).toBe("Передано дальше 3 раза");
+    expect(cardModelOf(hand({ passes: 5 }), "ru", false).passed).toBe("Передано дальше 5 раз");
+    expect(cardModelOf(hand({ passes: 21 }), "ru", false).passed).toBe("Передано дальше 21 раз");
+    for (const passes of [undefined, 0, -1, 1.5, Number.NaN]) expect(cardModelOf(hand({ passes }), "en", false).passed).toBeUndefined();
+    // The rest of the card is the same with or without it.
+    const { passed: _, ...rest } = cardModelOf(hand({ passes: 3, terms: terms({ state: "thanked" }) }), "en", false);
+    expect(rest).toEqual(cardModelOf(hand({ terms: terms({ state: "thanked" }) }), "en", false));
+  });
+
   it("no word on the card claims a place on a route: the preview never knows it", () => {
     for (const lang of LANGS) {
       const text = wordsOf(cardModelOf(hand({ details: "x" }), lang, false));
@@ -124,7 +137,7 @@ describe("the words", () => {
     for (const state of ["open", "expired", "thanked", "refunded"] as const) {
       for (const over of [{}, { amount: undefined }, { amount: undefined, unknownToken: true }]) {
         const t = terms({ state, ...over });
-        const facts = hand({ terms: t, details: "the details" });
+        const facts = hand({ terms: t, details: "the details", passes: state === "open" ? 1 : 4 });
         out.push(wordsOf(cardModelOf(facts, lang, false)));
         const meta = metaOf(facts, lang);
         out.push(meta.title, meta.description, meta.imageAlt);
@@ -153,6 +166,14 @@ describe("the words", () => {
     expect(meta.title).toBe(`${FSI}Title ‮${PDI}`);
     expect(meta.description).toBe(`Reward $40 · open until 20${NB}Dec. The raiser wrote: “${FSI}Details${PDI}”`);
     expect(meta.imageAlt).toBe(`Someone raised a hand: “${FSI}Title ‮${PDI}”. Reward $40 · open until 20${NB}Dec · aHand`);
+  });
+
+  it("say how far it travelled in the route's order: the terms, the passes, how it ended", () => {
+    const thanked = metaOf(hand({ passes: 3, terms: terms({ state: "thanked" }) }), "en");
+    expect(thanked.description).toBe(`Reward $40. Passed on 3 times. Thanked on 20${NB}Dec.`);
+    expect(thanked.imageAlt).toBe(`Someone raised a hand: “${FSI}Help me move a sofa${PDI}”. Reward $40. Passed on 3 times. Thanked on 20${NB}Dec · aHand`);
+    expect(metaOf(hand({ passes: 1 }), "ru").description).toBe(`Награда $40 · рука открыта до 20${NB}дек. Кто-то передал дальше.`);
+    expect(metaOf(hand({ passes: 0 }), "en").description).toBe(`Reward $40 · open until 20${NB}Dec.`);
   });
 
   it("keep the emoji in the messenger's lines and leave them out of the picture only", () => {
@@ -213,6 +234,17 @@ describe("the drawing", () => {
       expect(renderToStaticMarkup(<Card model={model} target="dom" {...props} />)).not.toMatch(amber);
     }
     expect(funded).not.toMatch(/<button|border:/);
+  });
+
+  it("draws the passes as a quiet place of their own, with no hand picture, only when there are some", () => {
+    const passed = renderToStaticMarkup(<Card model={cardModelOf(hand({ passes: 3 }), "en", false)} target="png" {...props} />);
+    const plain = renderToStaticMarkup(<Card model={cardModelOf(hand(), "en", false)} target="png" {...props} />);
+    expect(passed).toContain("Passed on 3 times");
+    expect(plain).not.toContain("Passed on");
+    // One raised hand, and the dots: the passes' smaller one and the reader's.
+    expect(passed.match(/src="\/hand.png"/g)).toHaveLength(1);
+    expect(passed.match(/border-radius:/g)!.length).toBe(plain.match(/border-radius:/g)!.length + 1);
+    expect(passed).not.toMatch(/<button|border:/);
   });
 
   it("follows the theme with the lockup made for it", () => {

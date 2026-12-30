@@ -22,18 +22,29 @@ Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A
 
 ## What it reads
 
-The address before `#`, and nothing after it: a browser never sends the fragment, so the link itself never reaches the server. From the address it reads the Hand's number, the chain when it is not `VIEW_CHAIN` (an address leaves the site's own chain out), the Core when one is named, and `d`, the public part of the description (see [links](links.md)).
+The address before `#`, and nothing after it: a browser never sends the fragment, so the link itself never reaches the server. The one exception is a public Hand's open short link, whose record on the relays holds the whole address: the server reads its route to count the passes, and writes nothing of it ([below](#how-far-a-hand-travelled)). From the address it reads the Hand's number, the chain when it is not `VIEW_CHAIN` (an address leaves the site's own chain out), the Core when one is named, and `d`, the public part of the description (see [links](links.md)).
 
 From the chain, for one Hand: `hands(id)` and the latest block, sent together as one JSON-RPC batch to the first of `VIEW_RPC` that answers (a closed Hand adds `thanks(id)`). The reading has one deadline of 2.5 seconds, after which the answer is the generic card. CCIP-Read is off, so no contract can send the server to a URL of its choosing. Every state (open, time's up, thanked, refunded) is judged by the latest block's timestamp, never by the server's clock. The title and details are shown only after the SDK's `viewOf` matched `d` against the `dataHash` Core keeps; only Cores listed in `VIEW_CORES` on `VIEW_CHAIN` are read at all.
+
+### How far a Hand travelled
+
+The card says how many times a Hand was passed on only where the server checked it, in the receiver's card's words ("Someone passed it on", "Passed on 3 times", `route.shaken`), in a quiet place between the raiser's and the reader's:
+
+- **A thanked Hand**: `thanks(id).shakesCount`, the number of Shakes Core paid. The reader reads `thanks(id)` for every closed Hand anyway, so this costs no call. It works for every mode, since the number is on chain.
+- **An open public Hand, by its open short link** (`/<open key>`): the open record holds the whole address, the link after `#` included, for anyone who has the path ([links](links.md#short-links)). The server opens that address offline with the SDK's own `openAddress`, against the Hand it has just read from the chain (no other request), so every Shake's signature is checked back to the Hand's `rootKey`, and the count is the number of signed Shakes. Only a public Hand is counted: a described address whose public part names no hidden list, as the app tells it (`seenAs`). A forged route, a seed or a route of another Hand, an address that does not open: no count, and the card as before. A record is at most 16 384 characters, so the check is bounded, and it is done once per path while the record is remembered (`passesIn` in `src/preview.ts`).
+
+Nothing else gives a count. An unlisted or hidden Hand while it is open says none: its short link is a card key, whose record holds only what stood before `#`, and its long address never sends the link. A public Hand sent as a long address says none either. A Hand that is over and was not thanked says none.
+
+The count is of Shakes, not people. Where the raiser's first pass went through an open list, the app names the list and counts the passes after it (`route.shakenFrom`: the list's name, then "and 2 more passed it on"), while the card counts the list's pass as one more ("Passed on 3 times").
 
 It never calls a token. An amount is written only in a token listed in `VIEW_TOKENS`, with the decimals and symbol written there, and in dollars ("$40") only for a token marked as a dollar there. A reward in any other token reads "A reward in a token aHand does not list", with no amount: anyone can deploy a token whose `symbol()` says "USDC".
 
 ## What it keeps and logs
 
-- **Memory.** One reading of a Hand answers for five seconds for the same path and `d` (at most 1 024 addresses, least recently used out first); no other query parameter is part of the key, so none can force a new chain read, and none is part of the address the reading checks either, so none can turn a Hand's preview into the generic card. Drawn cards are kept by what they show (at most 2 048 cards or 32 MiB, least recently used out first). Nothing is written to disk.
-- **Log.** The standalone server writes one line when it starts, with the address and port it listens on, and then one line per request: method, path without the query, status. The query (and so `d`) is never logged, nor is anything about a failure, which could carry what the address held. The function form logs nothing itself; its host may log more (see below).
+- **Memory.** One reading of a Hand answers for five seconds for the same path and `d` (at most 1 024 addresses, least recently used out first); no other query parameter is part of the key, so none can force a new chain read, and none is part of the address the reading checks either, so none can turn a Hand's preview into the generic card. A short link's record is remembered for a minute by its path; for an open short link that is the whole address, the link in it included, and the number of passes counted on it. Drawn cards are kept by what they show (at most 2 048 cards or 32 MiB, least recently used out first). Nothing is written to disk.
+- **Log.** The standalone server writes one line when it starts, with the address and port it listens on, and then one line per request: method, path without the query, status. The query (and so `d`) is never logged, nor is anything about a failure, which could carry what the address held, nor anything of the link in an open record. The function form logs nothing itself; its host may log more (see below).
 
-What it sees, and so what any host in front of it sees too: the chain, Core and Hand number of a numbered or described address, `d` (an unlisted Hand's title, a public Hand's title and details), and the robot's or visitor's IP address and user agent.
+What it sees, and so what any host in front of it sees too: the chain, Core and Hand number of a numbered or described address, `d` (an unlisted Hand's title, a public Hand's title and details), the whole address an open short link's record holds (as anyone with the path can read it), and the robot's or visitor's IP address and user agent.
 
 ## Configuration
 
@@ -81,7 +92,7 @@ The view server adds its tags to the app's built `index.html` and serves it; it 
 
 ## Tests
 
-`bun run test:view` (or `bun test` in `apps/view`): the words, tags, card, configuration and caches on their own; the reader's own client against a scripted JSON-RPC node (one batch, CCIP-Read off, the deadline, the bounded memory); the server and the function against a local chain with Hands raised through the SDK, including a reward in an unlisted token that names itself like a listed dollar; the function bundled from `src/function-entry.ts` and loaded with `view.json`, `index.html`, the fonts and the lockup beside it; and the server started as its own program. Everything runs on `127.0.0.1`. The card's own words, model and drawing are tested in `packages/card` by `bun run test:card` (or `bun test` in `packages/card`).
+`bun run test:view` (or `bun test` in `apps/view`): the words, tags, card, configuration and caches on their own; the reader's own client against a scripted JSON-RPC node (one batch, CCIP-Read off, the deadline, the bounded memory, the count of passes from `thanks(id)` and from a route signed offline in an open record, and none from a forged route, another Hand's key, an unlisted Hand or a card key's record); the server and the function against a local chain with Hands raised through the SDK, including a reward in an unlisted token that names itself like a listed dollar; the function bundled from `src/function-entry.ts` and loaded with `view.json`, `index.html`, the fonts and the lockup beside it; and the server started as its own program. Everything runs on `127.0.0.1`. The card's own words, model and drawing are tested in `packages/card` by `bun run test:card` (or `bun test` in `packages/card`).
 
 ## Licence
 

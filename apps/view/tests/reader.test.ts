@@ -9,16 +9,34 @@ import {
   http,
   numberToHex,
   parseAbi,
+  zeroAddress,
   zeroHash,
   type Address,
   type Hex,
 } from "viem";
+import { privateKeyToAddress } from "viem/accounts";
 
 import { aHandCoreAbi } from "@ahand/abi";
-import { makeShortRecords, toText } from "@ahand/sdk";
+import { metaOf } from "@ahand/card";
+import {
+  carryFor,
+  describeHand,
+  domain,
+  encodeLive,
+  keyOfSeed,
+  makeShortRecords,
+  newSeed,
+  openAddress,
+  packAttachments,
+  shake,
+  toAddress,
+  toText,
+  type DescribeMode,
+  type Hand,
+} from "@ahand/sdk";
 
 import { notShownKey, tokensOf, type ViewConfig } from "../src/config.ts";
-import { inkOf, readerFor } from "../src/preview.ts";
+import { factsOf, inkOf, readerFor } from "../src/preview.ts";
 
 /**
  * The reader as it runs, with the client it makes for itself over VIEW_RPC (no client handed in),
@@ -37,9 +55,17 @@ const OFFCHAIN_LOOKUP = parseAbi(["error OffchainLookup(address sender, string[]
 
 type Mode = "hand" | "lookup" | "silent";
 
+/** What `hands(id)` answers: raiser, expiry, openedAt, closedAt, token, payoutGasK, minClaimBps, reward, rootKey, dataHash. */
+type HandsRow = readonly [Address, number, number, number, Address, number, number, bigint, Address, Hex];
+/** What `thanks(id)` answers: giveHash, dataHash, giver, claimBps, shakesCount. */
+type ThanksRow = readonly [Hex, Hex, Address, number, number];
+
 interface Rpc {
   url: string;
   mode: Mode;
+  /** Hands the node answers with terms of their own; any other number gets the same open Hand. */
+  hands: Map<bigint, HandsRow>;
+  thanks: Map<bigint, ThanksRow>;
   /** Each HTTP request: the JSON-RPC methods it carried (a batch carries several). */
   requests: string[][];
   close(): Promise<void>;
@@ -78,7 +104,7 @@ async function gateway() {
 }
 
 async function scriptedNode(lookupUrl: string): Promise<Rpc> {
-  const rpc: Rpc = { url: "", mode: "hand", requests: [], close: async () => undefined };
+  const rpc: Rpc = { url: "", mode: "hand", hands: new Map(), thanks: new Map(), requests: [], close: async () => undefined };
   const answer = (call: { id: number; method: string; params: unknown[] }) => {
     if (call.method === "eth_getBlockByNumber") {
       return {
@@ -90,8 +116,11 @@ async function scriptedNode(lookupUrl: string): Promise<Rpc> {
     if (call.method === "eth_call") {
       const { data } = call.params[0] as { to: Address; data: Hex };
       let functionName: string | undefined;
+      let id: bigint | undefined;
       try {
-        functionName = decodeFunctionData({ abi: aHandCoreAbi, data }).functionName;
+        const decoded = decodeFunctionData({ abi: aHandCoreAbi, data });
+        functionName = decoded.functionName;
+        id = (decoded.args as readonly unknown[] | undefined)?.[0] as bigint | undefined;
       } catch {
         // not one of Core's (the careless client's callback below): refused like any unscripted call
       }
@@ -108,7 +137,15 @@ async function scriptedNode(lookupUrl: string): Promise<Rpc> {
         const result = encodeFunctionResult({
           abi: aHandCoreAbi,
           functionName: "hands",
-          result: ["0x0000000000000000000000000000000000000001", BLOCK_TIME + 86_400, BLOCK_TIME - 60, 0, DOLLAR, 250, 7_000, 40_000_000n, "0x0000000000000000000000000000000000000002", zeroHash],
+          result: (id !== undefined ? rpc.hands.get(id) : undefined) ?? ["0x0000000000000000000000000000000000000001", BLOCK_TIME + 86_400, BLOCK_TIME - 60, 0, DOLLAR, 250, 7_000, 40_000_000n, "0x0000000000000000000000000000000000000002", zeroHash],
+        });
+        return { id: call.id, jsonrpc: "2.0", result };
+      }
+      if (functionName === "thanks") {
+        const result = encodeFunctionResult({
+          abi: aHandCoreAbi,
+          functionName: "thanks",
+          result: (id !== undefined ? rpc.thanks.get(id) : undefined) ?? [zeroHash, zeroHash, zeroAddress, 0, 0],
         });
         return { id: call.id, jsonrpc: "2.0", result };
       }
@@ -333,5 +370,106 @@ describe("a Hand the site does not show (VIEW_NOT_SHOWN)", () => {
     expect(node.requests).toEqual([]);
     expect(await reader.preview("/8", "")).toMatchObject({ kind: "hand", handId: 8n, state: "open" });
     expect(node.requests).toHaveLength(1);
+  });
+});
+
+describe("how far a Hand travelled", () => {
+  const RAISER: Address = "0x0000000000000000000000000000000000000001";
+  const options = { canonicalCore: CORE, siteChain: 31337 };
+  const relayOf = (texts: string[]): NonNullable<Parameters<typeof readerFor>[2]>["fetchOpen"] => async (_relays, _reader, _ms, accept) => texts.find(accept);
+
+  /**
+   * A Hand raised in `mode` whose terms the node answers, and its link passed on `passes` times
+   * offline, signed by each link's own key as the app passes it: the address the last one holds.
+   */
+  async function raised(handId: bigint, mode: DescribeMode, passes: number, rootOf: (rootKey: Address) => Address = (key) => key) {
+    const seed = newSeed();
+    const described = describeHand({ mode, title: "Who can fix a 1978 Vespa in Lisbon?", content: "Two-stroke, stalls at idle." });
+    const rootKey = privateKeyToAddress(keyOfSeed(seed));
+    const hand: Hand = { handId, raiser: RAISER, token: DOLLAR, rootKey, payoutGasK: 250, minClaimBps: 7_000, dataHash: described.dataHash };
+    node.hands.set(handId, [RAISER, BLOCK_TIME + 86_400, BLOCK_TIME - 60, 0, DOLLAR, 250, 7_000, 40_000_000n, rootOf(rootKey), described.dataHash]);
+    const publicPart = described.publicPart ? packAttachments(described.publicPart) : undefined;
+    const first = await encodeLive({ domain: domain(31337, CORE), hand, signedShakes: [], seed, attachments: described.linkPart }, { ...options, publicPart });
+    let address = toAddress({ site: config.site, link: first, shape: described.shape, publicPart: described.publicPart }, options);
+    for (let n = 0; n < passes; n++) {
+      const opened = await openAddress(address, async () => hand, options);
+      const carry = carryFor(opened, described.shape);
+      const carried = carry.publicPart && packAttachments(carry.publicPart);
+      const { link } = await shake(opened, { payee: `0x${String(n + 1).padStart(40, "7")}`, nextClaimBps: 10_000 - 1_000 * (n + 1) }, { ...options, publicPart: carried }, carry.linkPart);
+      address = toAddress({ site: config.site, link, shape: described.shape, publicPart: carry.publicPart }, options);
+    }
+    return { rest: address.slice(config.site.length), path: `/${handId}` };
+  }
+
+  async function shortCard(rest: string, form: "open" | "card" = "open") {
+    const made = makeShortRecords(rest, form);
+    const path = `/${toText((form === "open" ? made.openKey : made.cardKey)!)}`;
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([made.records[form === "open" ? 0 : 1]!.text]) });
+    return reader.preview(path, "");
+  }
+
+  it("a thanked Hand says how many Shakes Core paid, from thanks(id), which the reader reads for a closed Hand anyway", async () => {
+    node.mode = "hand";
+    node.hands.set(21n, [RAISER, BLOCK_TIME + 86_400, BLOCK_TIME - 7_200, BLOCK_TIME - 3_600, DOLLAR, 250, 7_000, 40_000_000n, "0x0000000000000000000000000000000000000002", zeroHash]);
+    node.thanks.set(21n, [`0x${"11".repeat(32)}`, zeroHash, "0x0000000000000000000000000000000000000003", 8_000, 3]);
+    node.requests.length = 0;
+    const preview = await readerFor(config, undefined, { ttlMs: 0 }).preview("/21", "");
+    expect(preview).toMatchObject({ kind: "hand", handId: 21n, state: "thanked", passes: 3 });
+    expect(node.requests.flat().filter((method) => method === "eth_call")).toHaveLength(2);
+    const facts = factsOf(preview, "en");
+    expect(facts).toMatchObject({ kind: "hand", passes: 3 });
+    expect(metaOf(facts, "en").description).toBe(`Reward $40. Passed on 3 times. Thanked on ${"19 Dec".replace(" ", "\u00a0")}.`);
+    expect(metaOf(facts, "ru").description).toContain("Передано дальше 3 раза.");
+
+    // Thanked with no pass, and refunded: no count.
+    node.thanks.set(22n, [`0x${"11".repeat(32)}`, zeroHash, "0x0000000000000000000000000000000000000003", 10_000, 0]);
+    node.hands.set(22n, node.hands.get(21n)!);
+    node.hands.set(23n, node.hands.get(21n)!);
+    const none = await readerFor(config, undefined, { ttlMs: 0 }).preview("/22", "");
+    expect(none).toMatchObject({ kind: "hand", state: "thanked" });
+    expect(none.kind === "hand" && none.passes).toBeUndefined();
+    const refunded = await readerFor(config, undefined, { ttlMs: 0 }).preview("/23", "");
+    expect(refunded).toMatchObject({ kind: "hand", state: "refunded" });
+    expect(refunded.kind === "hand" && refunded.passes).toBeUndefined();
+  });
+
+  it("an open public Hand's open short link: the passes on its route, each signature checked offline to the Hand's root key", async () => {
+    node.mode = "hand";
+    const { rest } = await raised(31n, "public", 3);
+    node.requests.length = 0;
+    const preview = await shortCard(rest);
+    expect(preview).toMatchObject({ kind: "hand", handId: 31n, state: "open", passes: 3 });
+    // The Hand already read is the one the route is checked against: no other call.
+    expect(node.requests).toHaveLength(1);
+    expect(factsOf(preview, "ru")).toMatchObject({ passes: 3 });
+    // The first link, passed on by nobody: nothing to say.
+    const first = await raised(32n, "public", 0);
+    const quiet = await shortCard(first.rest);
+    expect(quiet).toMatchObject({ kind: "hand", handId: 32n, state: "open" });
+    expect(quiet.kind === "hand" && quiet.passes).toBeUndefined();
+  });
+
+  it("no count from a forged route, a seed of another Hand, an unlisted Hand, or a card key's record", async () => {
+    node.mode = "hand";
+    const noCount = async (rest: string, form: "open" | "card" = "open") => {
+      const preview = await shortCard(rest, form);
+      expect(preview).toMatchObject({ kind: "hand", state: "open" });
+      expect(preview.kind === "hand" && preview.passes).toBeUndefined();
+    };
+    const { rest } = await raised(41n, "public", 2);
+    // One character of the link after # changed: a signature or a payee no longer the signed one.
+    const hash = rest.indexOf("#");
+    for (const at of [hash + 40, hash + 90, rest.length - 20]) {
+      const forged = `${rest.slice(0, at)}${rest[at] === "A" ? "B" : "A"}${rest.slice(at + 1)}`;
+      await noCount(forged);
+    }
+    // A route that starts at another Hand's root key: Core keeps another key for this Hand.
+    const other = await raised(42n, "public", 2, () => "0x0000000000000000000000000000000000000002");
+    await noCount(other.rest);
+    // Unlisted is unchanged: its open record is read for the open part only. A hidden Hand has none (a bare address is never stored open).
+    const unlisted = await raised(43n, "unlisted", 2);
+    await noCount(unlisted.rest);
+    // A card key's record holds what stood before # alone.
+    await noCount(rest, "card");
   });
 });

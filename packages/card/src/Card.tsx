@@ -17,8 +17,10 @@ import type { CardModel } from "./model.ts";
  * on amber, and never stands without its condition ("Whoever helps and is thanked"), since thanks
  * are the raiser's own choice. A Hand without a reward has the same card and the same places. A
  * Hand that is over says how it ended in the reader's place.
+ * Between them, when it was checked (a thanked Hand's Shakes, or a public Hand's open short link),
+ * a quiet place says how many times the Hand was passed on, in the receiver's card's words.
  * The places stand on a hairline, as the app draws a route: the raiser's is the raised hand, the
- * reader's a dot. On a page the hand is the reader's own emoji; a picture has no reader's set, so
+ * passes a small quiet dot, the reader's a dot. On a page the hand is the reader's own emoji; a picture has no reader's set, so
  * it carries one drawing, Noto's (as the lockup's hands are), the same in a chat and on /raise.
  * No frame, no band, no button: a picture in a chat cannot be pressed, and the whole preview
  * already opens the link.
@@ -84,16 +86,17 @@ const HAND_SIZE = { width: 68, height: 64 };
 /**
  * One place on the route, and under it the route's hairline when another place follows. A place
  * carries the gesture that was made at it, as on the receiver's card: the raise, and the thank of
- * a Hand that was thanked. The reader's place is a dot: nothing has been done there yet. A pass
- * and an answer live in the link after `#`, which no server sees, so the card cannot draw them.
+ * a Hand that was thanked. The reader's place is a dot: nothing has been done there yet. The
+ * passes carry no gesture: the card knows how many there were, not who made them, and an answer
+ * lives in the link after `#`, which no server sees. So their place is a smaller quiet dot.
  */
-function Node({ fg, line, top, hand }: { fg: string; line?: string; top: number; hand?: string }) {
+function Node({ fg, line, top, hand, dot = 22 }: { fg: string; line?: string; top: number; hand?: string; dot?: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0, width: HAND_SIZE.width, marginRight: 22 }}>
       {hand ? (
         <img src={hand} width={HAND_SIZE.width} height={HAND_SIZE.height} alt="" style={{ flexShrink: 0, marginTop: top }} />
       ) : (
-        <div style={{ display: "flex", flexShrink: 0, width: 22, height: 22, marginTop: top, borderRadius: 11, backgroundColor: fg }} />
+        <div style={{ display: "flex", flexShrink: 0, width: dot, height: dot, marginTop: top, borderRadius: dot / 2, backgroundColor: fg }} />
       )}
       {line ? <div style={{ display: "flex", flexGrow: 1, width: 2, marginTop: 12, backgroundColor: line }} /> : null}
     </div>
@@ -101,7 +104,7 @@ function Node({ fg, line, top, hand }: { fg: string; line?: string; top: number;
 }
 
 export function Card({ model, target, family, marks }: CardProps) {
-  const { dark, intro, heading, details, terms, when, end, invite, thanked } = model;
+  const { dark, intro, heading, details, passed, terms, when, end, invite, thanked } = model;
   const fg = dark ? PAPER : INK;
   const bg = dark ? INK : PAPER;
   const soft = quiet(dark);
@@ -154,6 +157,15 @@ export function Card({ model, target, family, marks }: CardProps) {
               ) : null}
             </div>
           </div>
+          {/* The passes' place: how many times it was passed on, one quiet line. */}
+          {passed ? (
+            <div style={{ display: "flex" }}>
+              <Node fg={soft} line={hair} top={14} dot={12} />
+              <div style={{ display: "flex", flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingBottom: 26, fontFamily: family, fontSize: 30, fontWeight: 400, lineHeight: 1.3, color: soft }}>
+                {passed}
+              </div>
+            </div>
+          ) : null}
           {/* The reader's place, or how the Hand ended: one line in the page's ink, and under it what the Hand pays. */}
           <div style={{ display: "flex" }}>
             <Node fg={fg} top={thanked ? -8 : 11} {...(thanked ? { hand: marks.thank } : {})} />

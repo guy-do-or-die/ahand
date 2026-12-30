@@ -29,6 +29,7 @@ describe("the preview card and the receiver's card say the same sentences", () =
       expect(card.closed(date)).toBe(app.hand.closed(date));
       const reward = card.reward("$40");
       expect(`${reward.before}${reward.amount}${reward.after}`).toBe(app.route.reward("$40"));
+      for (const n of [1, 2, 3, 4, 5, 11, 21, 22, 25, 101, 1_000]) expect(card.shaken(n)).toBe(app.route.shaken(n));
     });
   }
 });
