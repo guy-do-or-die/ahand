@@ -15,11 +15,13 @@ The first four cost gas alone and count Hands, not people or merit ([limits](lim
 
 ## A donation
 
-Each side of a thanked Hand can send 1 % of its reward, once, to a donee the owner lists: the giver, and on the asking side only the account Signals records as having asked. `donate` takes a Hand in the measure, the token Signals counts in (USDC). `donateV3` and `donateV4` swap another token into it on Uniswap. The money goes straight to the donee. Of the asking side's, half is counted to the one who asked and half to the giver. Of the giver's, half is counted to the giver and the rest to nobody.
+Each side of a thanked Hand can send 1 % of its reward, once, to a donee the owner lists: the giver, and on the asking side the account Signals records as having asked. While it records nobody, that is the raiser of a Hand without data, and nobody on a Hand with data ([limits](limits.md#23-only-the-one-recorded-as-having-asked-speaks-for-the-asking-side)). `donate` takes a Hand in the measure, the token Signals counts in (USDC). `donateV3` and `donateV4` swap another token into it on Uniswap. The money goes straight to the donee. Of the asking side's, half is counted to the one who asked and half to the giver. Of the giver's, half is counted to the giver and the rest to nobody.
 
 ## A Down
 
-Within 30 days of a Hand's end (`DOWN_WINDOW`), a giver whom the raiser replied to and did not thank can put a 👎 on the raiser (`downRaiser`), and the one who asked can put one on the thanked giver (`downGiver`). Whoever puts it pays 1 % of the reward, to a donee or out of what was counted for them. All the 👎 of one Hand on its raiser take at most 1 % of its reward together. The marked account gets nothing. That the raiser replied is shown by a [signed reply](sdk.md#the-signed-reply).
+Within 30 days of a Hand's end (`DOWN_WINDOW`), a giver whom the raiser replied to and did not thank can put a 👎 on the raiser (`downRaiser`), and the one who asked can put one on the thanked giver (`downGiver`). The one who asked pays 1 % of the reward. A giver pays 1 % of the reward the raiser's reply names or, by choice, of the whole reward. Either is paid to a donee or out of what was counted for them. All the 👎 of one Hand on its raiser take at most 1 % of its reward together. The marked account gets nothing. That the raiser replied is shown by a [signed reply](sdk.md#the-signed-reply).
+
+Tests: `testFuzz_donate_onlyTheRaiserOrTheGiver` and `test_donate_handWithData_nobodyOnTheAskingSideBeforeAnAsker` in `contracts/test/Signals.t.sol`, `test_downRaiser_costsOnePercentOfTheRewardTheReplyNames` and `testFuzz_downRaiser_oneOfTwoRewards` in `contracts/test/Word.t.sol`.
 
 A Down carries `textHash`, which Signals keeps in its `Down` event and never reads: what its words commit to. The words themselves are not on the chain. The app seals them into one record a 👎 and keeps it on the delivery relays under the Hand's own tag (`packages/sdk/src/why.ts`, [delivery](delivery.md#the-words-of-a-)). Who can read them goes by what the Hand hides:
 

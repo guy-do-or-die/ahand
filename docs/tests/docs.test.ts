@@ -3,8 +3,8 @@
  * the code can break without anyone touching the page: the recipe for contracts/lib, the programs,
  * test-port variables and browser suites the README names, the stand's deployment file, the links
  * between pages, the paths and test titles they name, no test counts, Core's names on docs/core.md,
- * the glossary's words, the figures of the limits, defaults, deploy and how-it-works pages, and the
- * reviews page's hashes and test names.
+ * the glossary's words, the figures of the limits, defaults, deploy and how-it-works pages, the contract
+ * tests the pages name, and the reviews page's hashes.
  * Run from the root: `bun run test:docs`.
  */
 import { describe, expect, test } from "bun:test";
@@ -469,6 +469,14 @@ describe("how it works", () => {
   });
 });
 
+describe("signals", () => {
+  test("the page says who donates on the asking side while no asker is recorded, as the contract decides it", () => {
+    const contract = read("contracts/src/AHandSignals.sol").replace(/\s+/g, " ");
+    expect(contract).toContain("if (asker == address(0)) { if (dataHash != bytes32(0)) revert AskerNotRecorded(); asker = raiser; }");
+    expect(read("docs/signals.md")).toContain("While it records nobody, that is the raiser of a Hand without data, and nobody on a Hand with data");
+  });
+});
+
 describe("reviews", () => {
   const page = read("docs/reviews.md");
 
@@ -478,10 +486,10 @@ describe("reviews", () => {
     for (const [, path, hash] of rows) expect(createHash("sha256").update(readFileSync(join(ROOT, path!))).digest("hex"), path).toBe(hash!);
   });
 
-  test("every test the reviews page names stands in contracts/test", () => {
+  test("every contract test a current page names stands in contracts/test", () => {
     const tests = walk("contracts/test", (path) => path.endsWith(".sol")).map(read).join("\n");
-    const named = [...page.matchAll(/`((?:test|testFuzz)_[A-Za-z0-9_]+)`/g)].map((m) => m[1]!);
-    expect(named.length).toBeGreaterThan(3);
-    expect(named.filter((name) => !tests.includes(`function ${name}(`))).toEqual([]);
+    const namedOn = (path: string) => [...read(path).matchAll(/`((?:test|testFuzz)_[A-Za-z0-9_]+)`/g)].map((m) => m[1]!);
+    for (const path of ["docs/reviews.md", "docs/signals.md"]) expect(namedOn(path).length, path).toBeGreaterThan(3);
+    expect(PAGES.flatMap((path) => namedOn(path).filter((name) => !tests.includes(`function ${name}(`)).map((name) => `${path}: ${name}`))).toEqual([]);
   });
 });
