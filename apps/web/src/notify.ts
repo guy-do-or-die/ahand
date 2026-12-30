@@ -523,16 +523,19 @@ export type PushAsk = "on" | "denied" | "dismissed" | "blocked" | "none";
 /**
  * On the person's press: this browser stops being told. Its subscription ends at the push service, so
  * nothing reaches it even where a watch still names it, and is taken out of the watches (`pushOff`).
- * The browser's permission stays: the next press subscribes anew without asking it.
+ * The browser's permission stays: the next press subscribes anew without asking it. False when the
+ * subscription would not end: it then stays in the watches too, as it still stands.
  */
-export async function stopPush(): Promise<void> {
-  if (!pushAble()) return;
+export async function stopPush(): Promise<boolean> {
+  if (!pushAble()) return false;
   try {
-    await (await (await pushRegistration())?.pushManager.getSubscription())?.unsubscribe();
+    const subscription = await (await pushRegistration())?.pushManager.getSubscription();
+    if (subscription && !(await subscription.unsubscribe())) return false;
   } catch {
-    // a push service that did not answer: the subscription is taken out of the watches all the same
+    return false;
   }
   await here.pushOff();
+  return true;
 }
 
 /** On the person's press: asks the browser, subscribes with the server's VAPID key, and writes every watch this page wants with it. */

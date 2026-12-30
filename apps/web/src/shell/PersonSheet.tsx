@@ -18,6 +18,7 @@ import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, Qr, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
+import { GlyphSwitch } from "./GlyphSwitch";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
@@ -342,9 +343,9 @@ function Sync({ address }: { address: Address }) {
     <div>
       <div className="ah-person__row">
         <span id="person-sync">{t("common.person.settings.sync")}</span>
-        <button type="button" role="switch" aria-checked={on} aria-labelledby="person-sync" aria-describedby="person-sync-why" data-testid={TID.shell.personSync} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => void setSync(!on)}>
+        <GlyphSwitch on={on} labelledBy="person-sync" describedBy="person-sync-why" testId={TID.shell.personSync} onToggle={() => void setSync(!on)}>
           <SyncGlyph on={on} />
-        </button>
+        </GlyphSwitch>
       </div>
       {copy === "jammed" && on ? null : (
         <p id="person-sync-why" className="ah-label ah-label--dim m-0">
@@ -437,9 +438,9 @@ function Unlocks() {
   return (
     <div className="ah-person__row" data-testid={TID.shell.personUnlocks} data-value={ask ? "ask" : "keep"}>
       <span id="person-unlocks">{t("common.person.settings.unlocks")}</span>
-      <button type="button" role="switch" aria-checked={!ask} aria-labelledby="person-unlocks" data-testid={TID.shell.personUnlocksChoice} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => void setAskUnlock(!ask)}>
+      <GlyphSwitch on={!ask} labelledBy="person-unlocks" testId={TID.shell.personUnlocksChoice} onToggle={() => void setAskUnlock(!ask)}>
         <LockGlyph open={!ask} />
-      </button>
+      </GlyphSwitch>
     </div>
   );
 }
@@ -454,9 +455,9 @@ function Names() {
   return (
     <div className="ah-person__row" data-testid={TID.shell.personNames} data-value={on ? "on" : "off"}>
       <span id="person-names">{t("common.person.settings.names")}</span>
-      <button type="button" role="switch" aria-checked={on} aria-labelledby="person-names" data-testid={TID.shell.personNamesChoice} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => setNamesAsked(!on)}>
+      <GlyphSwitch on={on} labelledBy="person-names" testId={TID.shell.personNamesChoice} onToggle={() => setNamesAsked(!on)}>
         <TagGlyph on={on} />
-      </button>
+      </GlyphSwitch>
     </div>
   );
 }

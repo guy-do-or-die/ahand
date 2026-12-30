@@ -315,6 +315,7 @@ const en = {
   "common.push.denied": "Notifications from this site are blocked in this browser's settings.",
   "common.push.brave": "In Brave, turn on Use Google services for push messaging in its privacy settings.",
   "common.push.blocked": "This browser could not turn notifications on. Try again later.",
+  "common.push.stuck": "This browser could not turn notifications off. Try again later.",
   "common.push.iphone": "On iPhone, notifications come only to aHand added to the Home Screen.",
 };
 

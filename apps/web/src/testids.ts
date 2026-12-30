@@ -21,7 +21,7 @@ export const TID = {
     personThankWaiting: "shell-person-thank-waiting", // data-value: how many 🙏 wait to be minted
     personThankTaken: "shell-person-thank-taken",
     personThankFailed: "shell-person-thank-failed",
-    push: "shell-push", // data-state: none, iphone, denied, off, asking, on, blocked (notify.ts pushNow, askPush)
+    push: "shell-push", // data-state: off, asking, blocked (the raiser's quiet row, shell/TellMe.tsx; notify.ts pushNow, askPush)
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it
@@ -92,7 +92,7 @@ export const TID = {
     personKeys: "shell-person-keys", // opens "Change keys" under Sync
     personKeysChange: "shell-person-keys-change",
     personKeysSaid: "shell-person-keys-said", // data-value: changing | changed | rejected | relays | failed
-    personPush: "shell-person-push", // data-state as shell-push's: whether this browser tells, under Settings
+    personPush: "shell-person-push", // data-state: iphone, denied, off, asking, on, blocked, stuck: whether this browser tells, under Settings
     personPushChoice: "shell-person-push-choice", // the bell switch: aria-checked while this browser tells
     personNames: "shell-person-names", // data-value: "on" or "off", whether this device asks the index of names
     personNamesChoice: "shell-person-names-choice", // the tag switch: aria-checked while names are asked

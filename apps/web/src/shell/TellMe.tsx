@@ -4,15 +4,18 @@ import { t } from "../i18n";
 import { askPush, pushNow, stopPush, type PushState } from "../notify";
 import { TID } from "../testids";
 import { Row } from "../ui";
+import { GlyphSwitch } from "./GlyphSwitch";
 
-/** Where this browser stands: what it says, or what came of a press (`asking` while one is under way). */
-type Shown = PushState | "asking" | "blocked";
+/** Where this browser stands: what it says, or what came of a press (`asking` while one is under way, `stuck` when it would not turn off). */
+type Shown = PushState | "asking" | "blocked" | "stuck";
 
 /** Brave, which turns its push service off until the person turns Google's on. */
 const brave = () => typeof navigator !== "undefined" && "brave" in navigator;
 
 // One state for the page: a press in the person sheet changes the row on the screen under it at once.
 let shown: Shown | undefined;
+/** Bumped by each press: a read of the browser begun before it is not shown over what the press brings. */
+let presses = 0;
 const heard = new Set<() => void>();
 function show(next: Shown): void {
   shown = next;
@@ -28,23 +31,28 @@ function usePush(): Shown | undefined {
   const now = useSyncExternalStore(hear, () => shown, () => undefined);
   useEffect(() => {
     if (shown === "asking") return;
-    pushNow().then(show, () => show("none"));
+    const at = presses;
+    const fresh = (next: Shown) => at === presses && show(next);
+    pushNow().then(fresh, () => fresh("none"));
   }, []);
   return now;
 }
 
 /** On a press: asks the browser (notify.ts `askPush`). Dismissed, it may be asked again; a browser or a server that could not, says so. */
 async function ask(): Promise<void> {
+  presses++;
   show("asking");
   const came = await askPush().catch(() => "none" as const);
   show(came === "dismissed" ? "off" : came === "none" ? "blocked" : came);
 }
 
-/** On a press: this browser stops being told (notify.ts `stopPush`). */
+/** On a press: this browser stops being told (notify.ts `stopPush`). A subscription that would not end stays on, and says so. */
 async function stop(): Promise<void> {
+  presses++;
   show("asking");
-  await stopPush().catch(() => undefined);
-  show(await pushNow().catch(() => "off" as const));
+  const ended = await stopPush().catch(() => false);
+  const now = await pushNow().catch(() => "off" as const);
+  show(!ended && now === "on" ? "stuck" : now);
 }
 
 /** The one line a state needs: why it cannot be on here, or what to do about it. None while it can simply be pressed. */
@@ -52,6 +60,7 @@ function lineOf(state: Shown): string | undefined {
   if (state === "denied") return t("common.push.denied");
   if (state === "iphone") return t("common.push.iphone");
   if (state === "blocked") return t(brave() ? "common.push.brave" : "common.push.blocked");
+  if (state === "stuck") return t("common.push.stuck");
   return undefined;
 }
 
@@ -79,13 +88,14 @@ export function TellMe() {
  * Whether this browser tells the person, a row of the person sheet's Settings with a bell for its
  * switch, filled while it is on, as Sync's and Unlocks' are. On asks the browser, off ends the
  * subscription and takes it out of the watches. It stands where `TellMe` would: notifications
- * belong to the browser, not to a Hand. One line under it only where it cannot be on, or could not:
- * blocked in the browser's settings, an iPhone's tab, Brave's push service off.
+ * belong to the browser, not to a Hand. One line under it only where it cannot be on, or could not
+ * turn on or off: blocked in the browser's settings, an iPhone's tab, Brave's push service off, a
+ * browser that could not subscribe, or one whose subscription would not end (it stays on).
  */
 export function Notifications() {
   const state = usePush();
   if (state === undefined || state === "none") return null;
-  const on = state === "on";
+  const on = state === "on" || state === "stuck";
   // Nothing a press could change: the browser's settings, or an iPhone's tab.
   const fixed = state === "denied" || state === "iphone";
   const line = lineOf(state);
@@ -93,9 +103,9 @@ export function Notifications() {
     <div data-testid={TID.shell.personPush} data-state={state}>
       <div className="ah-person__row">
         <span id="person-push">{t("common.person.settings.push")}</span>
-        <button type="button" role="switch" aria-checked={on} aria-labelledby="person-push" {...(line ? { "aria-describedby": "person-push-why" } : {})} disabled={state === "asking" || fixed} data-testid={TID.shell.personPushChoice} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)] disabled:cursor-default disabled:text-[color:var(--ink-a55)]" onClick={() => void (on ? stop() : ask())}>
+        <GlyphSwitch on={on} labelledBy="person-push" describedBy={line ? "person-push-why" : undefined} disabled={state === "asking" || fixed} testId={TID.shell.personPushChoice} onToggle={() => void (on ? stop() : ask())}>
           <BellGlyph on={on} />
-        </button>
+        </GlyphSwitch>
       </div>
       {line ? (
         <p id="person-push-why" className="ah-label ah-label--dim m-0">

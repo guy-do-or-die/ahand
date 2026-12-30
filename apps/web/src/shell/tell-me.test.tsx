@@ -28,12 +28,13 @@ plugin({
 
 const KEY = "B".repeat(87);
 /** The stand-in browser: what it says of the site's notifications, and what was done to it. */
-const browser = { permission: "default" as NotificationPermission, answer: "granted" as NotificationPermission, subscribed: false, asked: 0, ended: 0 };
+const browser = { permission: "default" as NotificationPermission, answer: "granted" as NotificationPermission, subscribed: false, asked: 0, ended: 0, holds: false };
 const subscription = () => ({
   endpoint: "https://fcm.googleapis.com/fcm/send/tell-me",
   options: { applicationServerKey: Uint8Array.from(atob(KEY.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer },
   getKey: () => new Uint8Array(16).buffer,
   unsubscribe: async () => {
+    if (browser.holds) return false;
     browser.subscribed = false;
     browser.ended++;
     return true;
@@ -168,6 +169,28 @@ describe("notifications belong to the browser", () => {
     expect([browser.asked, browser.subscribed, browser.ended]).toEqual([1, false, 1]);
     expect(by(drawn.box, TID.shell.personPushChoice)?.getAttribute("aria-checked")).toBe("false");
     expect(by(drawn.box, TID.shell.push)?.dataset.state).toBe("off");
+    await closed(drawn);
+  });
+
+  test("a subscription that would not end: the bell stays on, with the one line of why, and a press tries again", async () => {
+    Object.assign(browser, { permission: "granted", subscribed: true, ended: 0, holds: true });
+    const drawn = await page();
+    expect(by(drawn.box, TID.shell.personPushChoice)?.getAttribute("aria-checked")).toBe("true");
+    await act(async () => {
+      by(drawn.box, TID.shell.personPushChoice)!.click();
+      await settle();
+    });
+    expect(by(drawn.box, TID.shell.personPush)?.dataset.state).toBe("stuck");
+    expect(by(drawn.box, TID.shell.personPushChoice)?.getAttribute("aria-checked")).toBe("true");
+    expect(by(drawn.box, TID.shell.personPush)?.querySelector("p")?.textContent).toBe("This browser could not turn notifications off. Try again later.");
+    expect(by(drawn.box, TID.shell.push)).toBeNull();
+    browser.holds = false;
+    await act(async () => {
+      by(drawn.box, TID.shell.personPushChoice)!.click();
+      await settle();
+    });
+    expect([browser.subscribed, browser.ended]).toEqual([false, 1]);
+    expect(by(drawn.box, TID.shell.personPush)?.dataset.state).toBe("off");
     await closed(drawn);
   });
 
