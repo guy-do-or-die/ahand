@@ -11,7 +11,7 @@ import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
 import { navigate, pressHere, usePlace } from "../router";
-import { resolve } from "../routes";
+import { resolve, type Resolved } from "../routes";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
@@ -595,8 +595,20 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
  * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
 const NEVER = new Map<Address, Set<bigint>>();
-/** The screens of the helper's side: a Hand opened from its link, the answer, the pass. Over them the own sheet reads no shelf of the raiser's. */
-const HELPERS = new Set(["hand", "give", "shake"]);
+/**
+ * The screens over which the own sheet reads the account's shelf of raises: the raiser's own (/raise,
+ * /thank, the raised list and a raised Hand's page) and those of neither side. A list, not the
+ * screens left out, so a screen added later reads nothing until it is put here. Left out is the
+ * helper's side and where it leads: a Hand opened from its link, /give, /shake, /waiting, the given
+ * and shaken lists, an answer's page, a Down, a tip; over those a read of the raiser's shelf would
+ * tell a relay whose answer or pass was just sent.
+ */
+const RAISERS = new Set(["landing", "raise", "thank", "person", "hands", "paper", "core", "check"]);
+function raisersSide({ name, params }: Resolved): boolean {
+  // /my/raised and a raised Hand's page under it; not /my/shaken, /my/given or an answer's page.
+  if (name === "my") return params.list === "raised" || (params.list === undefined && params.given === undefined);
+  return RAISERS.has(name);
+}
 function neverOf(account: Address): Set<bigint> {
   const known = NEVER.get(account) ?? new Set<bigint>();
   NEVER.set(account, known);
@@ -639,11 +651,11 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   // Only in the viewer's own sheet: anyone else's reads nothing this device keeps.
   const shaken = useShaken(own);
   // The account's records of its raises, which its other devices give this one: a 🙏 takes the
-  // Hand's list from them. Read only over a screen that is not of the helper's side, as each
-  // screen of the raiser's starts it (store/copies.ts `useRaisedCopies`): over the screen of an
-  // answer just sent, or a pass, a read of the raiser's shelf would tell a relay whose it was.
-  const route = resolve(usePlace()).name;
-  useRaisedCopies(own && signals !== undefined && !HELPERS.has(route));
+  // Hand's list from them. Read only over a screen of the raiser's side or of neither (`raisersSide`),
+  // as each screen of the raiser's starts it (store/copies.ts `useRaisedCopies`): over the screen of
+  // an answer just sent, or a pass, a read of the raiser's shelf would tell a relay whose it was.
+  const here = raisersSide(resolve(usePlace()));
+  useRaisedCopies(own && signals !== undefined && here);
   // A record that came later is a reason to look again.
   const hands = useListVersion();
   const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
