@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cspFor, PRIVY_SOURCES } from "../../view/src/headers.ts";
-import { appCsp, appHeaders, cspMetaTag, cspSourcesOf, PRIVY_CSP } from "../csp.ts";
+import { cspFor, PRIVY_SOURCES, QUICK_AUTH } from "../../view/src/headers.ts";
+import { appCsp, appHeaders, cspMetaTag, cspSourcesOf, PRIVY_CSP, QUICK_AUTH_CSP } from "../csp.ts";
 
 const sources = { rpcUrls: ["http://127.0.0.1:18555/"], relays: ["ws://127.0.0.1:18557"] };
 
@@ -38,6 +38,20 @@ describe("the app's CSP", () => {
     expect(appCsp({ ...sources, names })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${names};`));
     expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], names })).toBe(appCsp({ ...sources, names }, "header"));
     expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, names: { resolver: names } })).toEqual({ ...sources, names });
+  });
+
+  test("a site that pays the gas of Hands with no reward lets its pages ask Farcaster's token server, the same in the app and the view server, never on exit.html", () => {
+    const sponsor = { ...sources, sponsor: true };
+    expect(QUICK_AUTH).toBe(QUICK_AUTH_CSP);
+    expect(appCsp(sponsor)).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${QUICK_AUTH_CSP};`));
+    expect(cspMetaTag(sponsor)).toContain(QUICK_AUTH_CSP);
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], sponsor: true })).toBe(appCsp(sponsor, "header"));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [], sponsor: true }, { anyRpc: true })).not.toContain(QUICK_AUTH);
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, sponsor: true })).toEqual(sponsor);
+    // The site's own configuration pays, so the address the SDK fetches the token from is in its policy.
+    const base = JSON.parse(readFileSync(resolve(import.meta.dirname, "../src/config/base.json"), "utf8"));
+    expect(base.sponsor).toBe(true);
+    expect(appCsp(cspSourcesOf(base))).toContain(` ${QUICK_AUTH_CSP}`);
   });
 
   test("the header form is the app's policy, word for word", () => {

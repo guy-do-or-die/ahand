@@ -64,7 +64,7 @@ export const LIBRARY_TEXT: Readonly<Record<string, string>> = {
   "https://arweave.net": "viem's ENS avatar parser default gateway: the app never reads an avatar",
   "https://json-schema.org": "zod's JSON Schema names (under the Farcaster mini app SDK): never fetched",
   "http://json-schema.org": "zod's JSON Schema names (under the Farcaster mini app SDK): never fetched",
-  "https://auth.farcaster.xyz": "the Farcaster mini app SDK's quick sign-in server: the app never signs in that way",
+  "https://auth.farcaster.xyz": "the Farcaster mini app SDK's token server: asked only inside its phone app where aHand pays the gas (src/wallet/topup.ts)",
 };
 
 /**

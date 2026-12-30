@@ -49,11 +49,20 @@ export const PRIVY_CSP = {
   img: ["https://explorer-api.walletconnect.com"],
 } as const;
 
+/**
+ * Farcaster's Quick Auth server. Inside its phone app the page asks the client for a token
+ * (src/wallet/topup.ts), and the mini app SDK fetches it from here, in the page itself.
+ * apps/view/src/headers.ts QUICK_AUTH holds the same.
+ */
+export const QUICK_AUTH_CSP = "https://auth.farcaster.xyz";
+
 export interface CspSources {
   rpcUrls: readonly string[];
   relays: readonly string[];
   /** The configuration has `privy`: logging in through Privy. */
   privy?: boolean;
+  /** The configuration has `sponsor`: inside a Farcaster phone app the page fetches a token of Farcaster's for aHand's own server. */
+  sponsor?: boolean;
   /** The configuration has `keep`: the page registers the site's own worker, /sw.js. */
   keep?: boolean;
   /** The configuration has `notify`: the page may register the site's own push worker (src/push-worker.ts). */
@@ -78,15 +87,15 @@ export const FRAME_ANCESTORS = ["https://farcaster.xyz"] as const;
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`, the nodes of its open lists when it has `lists`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, Farcaster's token server when it has `sponsor`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`, the nodes of its open lists when it has `lists`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; notify?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null; lists?: unknown };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; sponsor?: unknown; keep?: unknown; notify?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null; lists?: unknown };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
   const names = typeof config.names?.resolver === "string" ? config.names.resolver : undefined;
   const lists = list((Array.isArray(config.lists) ? config.lists : []).map((entry: { node?: unknown } | null) => entry?.node));
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(config.notify === true ? { push: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}), ...(lists.length > 0 ? { lists } : {}) };
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.sponsor === true ? { sponsor: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(config.notify === true ? { push: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}), ...(lists.length > 0 ? { lists } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -96,7 +105,7 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.names ? [originOf(sources.names)] : []), ...(sources.lists ?? []).map(originOf), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.names ? [originOf(sources.names)] : []), ...(sources.lists ?? []).map(originOf), ...(sources.sponsor ? [QUICK_AUTH_CSP] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
   const directives = [
     "default-src 'self'",

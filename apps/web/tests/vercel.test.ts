@@ -90,8 +90,10 @@ const vercel = JSON.parse(readFileSync(vercelFileOf("main"), "utf8"));
 const bundlerOf = (): { bundler?: string } => (config.gas ? { bundler: config.gas.bundler } : {});
 /** The nodes of the open lists the public configuration names, if it names any. */
 const listsOf = () => (config.lists?.length ? { lists: config.lists.map((list: { node: string }) => list.node) } : {});
+/** Whether aHand pays the gas of Hands with no reward there: its pages then ask Farcaster's token server. */
+const sponsorOf = () => (config.sponsor ? { sponsor: true } : {});
 /** The app's headers for the public configuration: its RPCs, relays, bundler if it names one, and Privy (email), which it has. */
-const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf() });
+const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf(), ...sponsorOf() });
 
 beforeAll(() => {
   buildApp(configFile, dist, join(scratch, "vite"));
@@ -314,7 +316,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const connect = connectSourcesOf(config);
     expect(readFileSync(join(dist, "index.html"), "utf8").match(/<script\b(?![^>]*\bsrc=)[^>]*>[^<]/g)).toBeNull();
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
-    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver, ...listsOf() })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
+    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver, ...listsOf(), ...sponsorOf() })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect, sponsorOf()));
     const app = appOf();
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/p/0x5B38Da6a701c568545dCfcB03FcB875f56beddC4", "/nowhere/at/all"]) {
       const answer = serve(path);
@@ -365,7 +367,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
         : { appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] },
     );
     const page = serve("/raise").headers["Content-Security-Policy"]!;
-    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf() }, "header");
+    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf(), ...sponsorOf() }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
     expect(page).toBe(
       plain
@@ -628,7 +630,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     index = readFileSync(join(dist, "index.html"), "utf8");
     // The view server reads the test chain through its client; everything else is the public configuration's,
     // so the CSP it writes is the one vercel.json sends for the same path.
-    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], rpcs: config.chain.rpcUrls, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf(), tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], rpcs: config.chain.rpcUrls, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf(), ...sponsorOf(), tokens: tokensOf(viewTokensOf(chain.tokens)) };
     handle = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
   }, 60_000);
 
@@ -1066,6 +1068,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
       VIEW_RELAYS: config.relays.join(","),
       VIEW_SITE: config.site,
       VIEW_PRIVY: "1",
+      ...(config.sponsor ? { VIEW_SPONSOR: "1" } : {}),
       VIEW_KEEP: "1",
       ...(config.notify ? { VIEW_PUSH: "1" } : {}),
       VIEW_NAMES: "https://api.web3.bio",

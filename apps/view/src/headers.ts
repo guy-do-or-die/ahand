@@ -23,6 +23,9 @@ import type { ViewConfig } from "./config.ts";
  * With `privy` (the app logs in through Privy) the app's pages also name Privy's login frame, its
  * API and WalletConnect's (`PRIVY_SOURCES`, the same as the app's own policy); exit.html never does.
  *
+ * With `sponsor` (aHand pays the gas of Hands with no reward) they also name Farcaster's Quick Auth
+ * server (`QUICK_AUTH`): inside its phone app the page fetches a token there; exit.html never does.
+ *
  * With `keep` (the site keeps itself in the browser) the app's pages say `worker-src 'self'`, as
  * their own meta tag does: the page may register the site's /sw.js. With `push` (the site tells by
  * Web Push) they say the same for its push worker, /push/site/sw.js. exit.html never does.
@@ -34,6 +37,9 @@ export const PRIVY_SOURCES = {
   connect: ["https://auth.privy.io", "https://*.rpc.privy.systems", "wss://relay.walletconnect.com", "wss://relay.walletconnect.org", "wss://www.walletlink.org", "https://explorer-api.walletconnect.com"],
   img: ["https://explorer-api.walletconnect.com"],
 } as const;
+
+/** Farcaster's Quick Auth server, for a site that pays the gas of Hands with no reward (the app's apps/web/csp.ts QUICK_AUTH_CSP holds the same). */
+export const QUICK_AUTH = "https://auth.farcaster.xyz";
 
 /** Who may show the app's pages in a frame (the app's apps/web/csp.ts FRAME_ANCESTORS holds the same). */
 export const FRAME_ANCESTORS = ["https://farcaster.xyz"] as const;
@@ -53,10 +59,10 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "rpcs" | "relays" | "privy" | "keep" | "push" | "bundler" | "names" | "lists">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "rpcs" | "relays" | "privy" | "sponsor" | "keep" | "push" | "bundler" | "names" | "lists">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
   const keep = (config.keep === true || config.push === true) && !page.anyRpc;
-  const connect = ["'self'", ...new Set((config.rpcs ?? [config.rpc]).map(sourceOf)), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(config.names ? [sourceOf(config.names)] : []), ...(config.lists ?? []).map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : [])];
+  const connect = ["'self'", ...new Set((config.rpcs ?? [config.rpc]).map(sourceOf)), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(config.names ? [sourceOf(config.names)] : []), ...(config.lists ?? []).map(sourceOf), ...(config.sponsor === true && !page.anyRpc ? [QUICK_AUTH] : []), ...(privy ? PRIVY_SOURCES.connect : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];
   return [

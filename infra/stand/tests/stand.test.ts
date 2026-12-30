@@ -196,6 +196,8 @@ describe("static server: rule and headers", () => {
   test("with Privy, the same header as the app's own policy (apps/web/csp.ts), so Privy's window can load; exit.html never names Privy", () => {
     const connect = ["http://127.0.0.1:18635", "ws://127.0.0.1:18637"];
     expect(contentSecurityPolicy(connect, { privy: true })).toBe(appCsp({ rpcUrls: [connect[0]!], relays: [connect[1]!], privy: true }, "header"));
+    expect(contentSecurityPolicy(connect, { sponsor: true })).toBe(appCsp({ rpcUrls: [connect[0]!], relays: [connect[1]!], sponsor: true }, "header"));
+    expect(contentSecurityPolicy(connect, { sponsor: true, anyRpc: true, inline: ["'sha256-x'"] })).not.toContain("auth.farcaster.xyz");
     expect(contentSecurityPolicy(connect, { privy: false })).toBe(contentSecurityPolicy(connect));
     const exit = contentSecurityPolicy(connect, { privy: true, anyRpc: true, inline: ["'sha256-x'"] });
     expect(exit).not.toContain("privy");

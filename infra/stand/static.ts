@@ -29,7 +29,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 
-import { PRIVY_CSP } from "../../apps/web/csp.ts";
+import { PRIVY_CSP, QUICK_AUTH_CSP } from "../../apps/web/csp.ts";
 
 /** The sha256 sources of the inline scripts of an HTML file, as CSP writes them. */
 export function inlineScriptHashes(html: string): string[] {
@@ -49,6 +49,8 @@ export interface PageSources {
   anyRpc?: boolean;
   /** The app logs in through Privy: its sources, except on a page that takes any RPC (exit.html). */
   privy?: boolean;
+  /** aHand pays the gas of Hands with no reward: its pages may ask Farcaster's token server; exit.html never. */
+  sponsor?: boolean;
   /** The app keeps itself in the browser: its pages may register the site's own worker; exit.html never. */
   keep?: boolean;
   /** The app is told by Web Push: its pages may register the site's own push worker; exit.html never. */
@@ -64,7 +66,7 @@ export function contentSecurityPolicy(connect: readonly string[], page: PageSour
     if (!/^(https?|wss?):\/\/[A-Za-z0-9.\-:[\]]+\/?$/.test(source)) throw new Error(`not a source for connect-src: ${source}`);
   }
   const privy = page.privy === true && !page.anyRpc;
-  const connectSources = [...connect, ...(privy ? PRIVY_CSP.connect : [])];
+  const connectSources = [...connect, ...(page.sponsor === true && !page.anyRpc ? [QUICK_AUTH_CSP] : []), ...(privy ? PRIVY_CSP.connect : [])];
   if (page.anyRpc) connectSources.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   return [
     "default-src 'self'",
@@ -144,6 +146,8 @@ export interface StaticOptions {
   connect?: readonly string[];
   /** The app logs in through Privy (its configuration has `privy`). */
   privy?: boolean;
+  /** aHand pays the gas of Hands with no reward (its configuration has `sponsor`). */
+  sponsor?: boolean;
   /** The app keeps itself in the browser (its configuration has `keep`). */
   keep?: boolean;
   /** The app is told by Web Push (its configuration has `notify`). */
@@ -153,7 +157,7 @@ export interface StaticOptions {
 
 /** Starts the server; `stop()` on the result frees the port. */
 export function startStatic(options: StaticOptions) {
-  const headers = securityHeaders(options.connect ?? [], { privy: options.privy, keep: options.keep, push: options.push });
+  const headers = securityHeaders(options.connect ?? [], { privy: options.privy, sponsor: options.sponsor, keep: options.keep, push: options.push });
   const log = options.log ?? ((line: string) => console.log(line));
   const answer = (method: string, path: string, status: number, body: BodyInit | null, extra: Record<string, string> = {}) => {
     log(`${method} ${path} ${status}`);
@@ -182,7 +186,7 @@ export function startStatic(options: StaticOptions) {
         const inline = inlineScriptHashes(readFileSync(found.file, "utf8"));
         // exit.html and the copy people keep (ahand.html): each whole in one file, each takes any RPC its reader types.
         const anyRpc = !found.fallback && (found.file === resolve(options.dir, "exit.html") || found.file === resolve(options.dir, "ahand.html"));
-        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, keep: options.keep, push: options.push });
+        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, sponsor: options.sponsor, keep: options.keep, push: options.push });
       }
       const cache = url.pathname.startsWith("/assets/") && !found.fallback ? "public, max-age=31536000, immutable" : "no-cache";
       const type = file.type || "application/octet-stream";
@@ -215,7 +219,7 @@ if (import.meta.main) {
     const configPath = flag(argv, "--config");
     const config = configPath ? JSON.parse(readFileSync(configPath, "utf8")) : undefined;
     const connect = config ? connectSourcesOf(config) : [];
-    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy), keep: config?.keep === true, push: config?.notify === true });
+    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy), sponsor: config?.sponsor === true, keep: config?.keep === true, push: config?.notify === true });
     console.log(`static: serving ${resolve(dir)} on http://${server.hostname}:${server.port} (all paths to index.html)`);
     const stop = () => {
       server.stop(true);

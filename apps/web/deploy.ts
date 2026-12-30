@@ -258,7 +258,7 @@ export function allRelaysOf(config: Pick<PublicConfig, "relays" | "firstRelays">
 }
 
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(notifyOn(config) ? { push: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.lists?.length ? { lists: config.lists.map((list) => list.node) } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(sponsorOn(config) ? { sponsor: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(notifyOn(config) ? { push: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.lists?.length ? { lists: config.lists.map((list) => list.node) } : {}) };
 }
 
 type Header = { key: string; value: string };
@@ -463,6 +463,7 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
  * all of them, as the page's static header does), the chain, the Cores it trusts on that chain, the canonical Core, the relays, the listed
  * tokens (the view server writes an amount only in one of them, and "$" only in a dollar one), and
  * VIEW_PRIVY when the app signs in by email through Privy (the view server's CSP then names Privy, as the page's meta tag does),
+ * and VIEW_SPONSOR when aHand pays the gas of Hands with no reward (the CSP then names Farcaster's token server),
  * and VIEW_KEEP when the site keeps itself in the browser (the view server's CSP then lets the page register /sw.js, as the meta tag does),
  * and VIEW_BUNDLER when it pays gas in USDC (the CSP then names the bundler),
  * and VIEW_NAMES when it asks an index for names.
@@ -480,6 +481,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     VIEW_SITE: config.site,
     VIEW_TOKENS: viewTokensOf(config.tokens),
     ...(privyOn(config) ? { VIEW_PRIVY: "1" } : {}),
+    ...(sponsorOn(config) ? { VIEW_SPONSOR: "1" } : {}),
     ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
     ...(notifyOn(config) ? { VIEW_PUSH: "1" } : {}),
     ...(config.gas?.bundler ? { VIEW_BUNDLER: config.gas.bundler } : {}),

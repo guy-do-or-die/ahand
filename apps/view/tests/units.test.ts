@@ -386,6 +386,16 @@ describe("configuration", () => {
     expect(() => configFromEnv({ ...env, VIEW_PRIVY: "yes" })).toThrow("VIEW_PRIVY");
   });
 
+  it("VIEW_SPONSOR=1 (aHand pays the gas of Hands with no reward) names Farcaster's token server on the app's pages, never on exit.html", () => {
+    expect(configFromEnv(env).sponsor).toBeUndefined();
+    const sponsor = configFromEnv({ ...env, VIEW_SPONSOR: "1" });
+    expect(sponsor.sponsor).toBe(true);
+    expect(cspFor(sponsor)).toContain(" https://auth.farcaster.xyz;");
+    expect(cspFor(sponsor, { anyRpc: true })).not.toContain("auth.farcaster.xyz");
+    expect(cspFor(configFromEnv(env))).not.toContain("auth.farcaster.xyz");
+    expect(() => configFromEnv({ ...env, VIEW_SPONSOR: "yes" })).toThrow("VIEW_SPONSOR");
+  });
+
   it("VIEW_KEEP=1 (the site keeps itself in the browser) lets the app's pages register the site's own worker; absent or 0 allows none", () => {
     expect(configFromEnv(env).keep).toBeUndefined();
     expect(configFromEnv({ ...env, VIEW_KEEP: "0" }).keep).toBeUndefined();
