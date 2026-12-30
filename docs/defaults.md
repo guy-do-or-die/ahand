@@ -4,7 +4,7 @@ Core leaves these choices to the app. Each row is what the app does now, and whe
 
 ## A new Hand
 
-The build's configuration sets three of them, under `defaults` (`apps/web/src/config/base-sepolia.json`, and `config.example.json` for a stand). `/raise` starts from them, and the raiser can change each before raising. The project has decided all three.
+The build's configuration sets three of them, under `defaults` (`apps/web/src/config/base.json` for the site, `base-sepolia.json` for the test site and `config.example.json` for a stand). `/raise` starts from them, and the raiser can change each before raising. The project has decided all three.
 
 | Setting | Default | What it means | Decided |
 |---|---|---|---|

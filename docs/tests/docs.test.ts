@@ -36,6 +36,9 @@ const CURRENT_IN_FOLDERS = ["docs/30-architecture/sdk-and-link-protocol.md", "do
 /** The pages that name every path from the repository's root. */
 const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md", "docs/reviews.md"];
 
+/** The configuration the site is built with. */
+const SITE_CONFIG = `apps/web/src/config/${PUBLIC_NETWORKS[SITES.main.network].config}`;
+
 /** Whether git ignores a path: a build's output (contracts/out, a dist folder) exists only after a build. */
 function ignored(path: string): boolean {
   return Bun.spawnSync(["git", "check-ignore", "--no-index", path, `${path}/`], { cwd: ROOT }).exitCode === 0;
@@ -256,7 +259,7 @@ describe("limits", () => {
   test("the route's figures are the SDK's: the longest route, the transaction's limits and the paid Shakes at 200 and at the default", () => {
     const hand = handOf;
     const route = section("Core");
-    const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
+    const own = JSON.parse(read(SITE_CONFIG)).defaults.payoutGasK as number;
     expect(route).toContain(`more than ${LONGEST_ROUTE} Shakes`);
     expect(route).toContain(`${spaced(TX_BYTES_LIMIT)} bytes and ${spaced(TX_GAS_LIMIT)} gas`);
     expect(route).toContain(`At 200 thousand gas per payout that is at most ${shakesLeft(hand(200), [])} paid Shakes`);
@@ -274,12 +277,22 @@ describe("limits", () => {
 describe("defaults", () => {
   test("the three settings of a new Hand are the public build's and the example's", () => {
     const page = read("docs/defaults.md");
-    for (const file of ["apps/web/src/config/base-sepolia.json", "apps/web/src/config/config.example.json"]) {
+    for (const file of [SITE_CONFIG, "apps/web/src/config/base-sepolia.json", "apps/web/src/config/config.example.json"]) {
+      expect(page, file).toContain(`${file.slice(file.lastIndexOf("/") + 1)}\``);
       const { minClaimBps, expiryDays, payoutGasK } = JSON.parse(read(file)).defaults;
       expect(page, file).toContain(`| \`minClaimBps\` | ${minClaimBps} | the giver keeps at least ${minClaimBps / 100}% `);
       expect(page, file).toContain(`| \`expiryDays\` | ${expiryDays} | the Hand is open for ${expiryDays} days`);
       expect(page, file).toContain(`| \`payoutGasK\` | ${payoutGasK} | each payout may use ${payoutGasK} thousand gas`);
     }
+  });
+
+  test("the table of the app's duties names the site's own configuration, with its values and its one token", () => {
+    const page = read("docs/app-duties.md");
+    const { defaults, tokens } = JSON.parse(read(SITE_CONFIG));
+    expect([...new Set([...page.matchAll(/`(apps\/web\/src\/config\/[^`]+\.json)`/g)].map((match) => match[1]))]).toEqual([SITE_CONFIG]);
+    expect(page).toContain(`\`expiryDays\` ${defaults.expiryDays} in \`${SITE_CONFIG}\``);
+    expect(page).toContain(`\`payoutGasK\` ${defaults.payoutGasK} in \`${SITE_CONFIG}\``);
+    expect(tokens).toHaveLength(1);
   });
 
   test("each of the three says the project has decided it: the share, the days and the payout gas", () => {
@@ -437,7 +450,7 @@ describe("glossary", () => {
 describe("how it works", () => {
   test("the passes left after two paid passes, and the payouts of 10% and 5% of 40, are what the SDK and the arithmetic say", () => {
     const page = read("docs/how-it-works.md");
-    const own = JSON.parse(read("apps/web/src/config/base-sepolia.json")).defaults.payoutGasK as number;
+    const own = JSON.parse(read(SITE_CONFIG)).defaults.payoutGasK as number;
     const shake = (claimBps: number, nextClaimBps: number) => ({ shake: { claimBps, nextClaimBps } }) as unknown as SignedShake;
     expect(page).toContain(`each payout may use ${own} thousand gas`);
     expect(page).toContain(`passes left: ${shakesLeft(handOf(own), [shake(10_000, 9_000), shake(9_000, 8_500)])} more`);
