@@ -8,7 +8,8 @@ import { t, useLang } from "../i18n";
 import { TID } from "../testids";
 import { exactMoney } from "../screens/raise/exact";
 import { count } from "../ui/format";
-import { useLens, Dots } from "../ui";
+import { useLens, Dots, Proof, day } from "../ui";
+import type { DownOn } from "../screens/down/why";
 import { SignalRing } from "../ui/SignalRing";
 import type { Probe } from "../chain/finality";
 import { mintedProbe, raiseMintedProbe, shakeMintedProbe, takesMany, useKeptSend, type SendResult } from "../wallet";
@@ -45,6 +46,13 @@ import { SendNote } from "./SendNote";
  * there is a 👎 to read them against, and only in someone else's sheet: they are for a reader
  * judging a person, and a person knows their own hands. The lens adds the two sums as Signals
  * holds them.
+ *
+ * The 👎 of someone's sheet is pressed as a disc is: under it then stand the 👎 put on the account,
+ * the newest first, each with what it took, the side it was put on and the day, and under each
+ * its words where this device can read them (screens/down/why.ts): every word on a public Hand,
+ * and on one that hides its words only where a link of it is here. No Hand is named, for a Hand's
+ * number beside a person ties the two together: the lens adds it, as the chain shows it anyway.
+ * The Downs are found by Signals' past state on the first press, never by a search of logs.
  *
  * Three reads, apart: the counts on every block (`readSignals`, three calls to Signals); the facts
  * once (`readFacts`); what waits for the viewer once a look (`readWaiting`). The two slower ones
@@ -605,9 +613,11 @@ function TakeThank({ mine, ...recording }: { mine: Mine } & Recording) {
  * `mine`: the viewer's own sheet. Only there a gesture's disc carries what waits to be recorded,
  * and the press that opens the line of that disc records it.
  */
-export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | undefined; lens: boolean; facts?: HandFacts | undefined; mine?: Mine | undefined }) {
+export function SignalsRow({ read, lens, facts, mine, account }: { read: SignalsRead | undefined; lens: boolean; facts?: HandFacts | undefined; mine?: Mine | undefined; /** Whose sheet it is: their 👎 opens the 👎 put on them, with their words. */ account?: Address | undefined }) {
   // The disc whose line is open, and whether it carried what waits when it was pressed: that press records it.
   const [pressed, setPressed] = useState<{ id: bigint; record: boolean }>();
+  // The 👎 put on the account stand under their 👎 once it is pressed.
+  const [downs, setDowns] = useState(false);
   const [going, setGoing] = useState(false);
   const rows = rowsOf(read);
   const gestures = rows.filter(({ row }) => !comesAtSum(row));
@@ -619,20 +629,36 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
   return (
     <div className="ah-signals" data-testid={TID.shell.personSignals} data-value={read?.counts.join(",") ?? ""}>
       <div className="ah-signals__sums">
-        {rows.map(({ row, count: held, sum }) =>
-          !comesAtSum(row) ? null : (
+        {rows.map(({ row, count: held, sum }) => {
+          if (!comesAtSum(row)) return null;
+          const ring = (
+            <SignalRing part={sum === undefined ? 0 : partOf(sum)} out={row.hand}>
+              <Count held={held} />
+            </SignalRing>
+          );
+          const words = (
+            <>
+              <span className="ah-signals__name">{t(row.key)}</span>
+              {sum === undefined ? "…" : <NextWords short sum={sum} hand={row.hand} testId={row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} />}
+            </>
+          );
+          // Someone's 👎 opens the 👎 put on them; there is nothing to open while none was.
+          if (row.id === SIGNAL_DOWN && account && held !== undefined && held + (read?.downed ?? 0n) > 0n)
+            return (
+              <button key={row.key} type="button" className="ah-sum ah-sum--press" aria-label={`${t(row.key)}: ${said(held)}`} aria-expanded={downs} data-signal={row.hand} data-testid={TID.shell.personDownPress} onClick={() => setDowns((now) => !now)}>
+                {ring}
+                <span className="ah-label ah-sum__words m-0">{words}</span>
+              </button>
+            );
+          return (
             <div key={row.key} className="ah-sum" role="group" aria-label={`${t(row.key)}: ${said(held)}`} data-signal={row.hand}>
-              <SignalRing part={sum === undefined ? 0 : partOf(sum)} out={row.hand}>
-                <Count held={held} />
-              </SignalRing>
-              <p className="ah-label m-0">
-                <span className="ah-signals__name">{t(row.key)}</span>
-                {sum === undefined ? "…" : <NextWords short sum={sum} hand={row.hand} testId={row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} />}
-              </p>
+              {ring}
+              <p className="ah-label m-0">{words}</p>
             </div>
-          ),
-        )}
+          );
+        })}
       </div>
+      {downs && account ? <DownsLine account={account} lens={lens} /> : null}
       {facts ? <p className="ah-label m-0">{t("common.person.signals.facts", { raised: facts.raised, thanked: facts.thanked, returned: facts.returned })}</p> : null}
       <div className="ah-signals__row">
         {gestures.map(({ row, count: held }, at) => {
@@ -690,5 +716,56 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
       ) : null}
       {lens && read ? <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.shell.personSignalsExact}>{`counted ${read.counted.toString()}, downed ${read.downed.toString()}`}</p> : null}
     </div>
+  );
+}
+
+/** What a reader of a 👎 says where there are no words to show (screens/down/why.ts `DownOn`). */
+const QUIET = { sealed: "common.person.down.sealed", lost: "common.person.down.lost" } as const;
+
+/**
+ * The 👎 put on an account, the newest first, under their 👎: what each took, the side it was put
+ * on and the day, then its words, or one quiet line where they cannot be read here. Read once, on the
+ * press that opened it.
+ */
+function DownsLine({ account, lens }: { account: Address; lens: boolean }) {
+  const lang = useLang();
+  const [found, setFound] = useState<DownOn[] | "failed">();
+  useEffect(() => {
+    let live = true;
+    setFound(undefined);
+    import("../screens/down/why")
+      .then(({ downsOn }) => downsOn(account))
+      .then(
+        (downs) => live && setFound(downs),
+        () => live && setFound("failed"),
+      );
+    return () => {
+      live = false;
+    };
+  }, [account]);
+  if (found === undefined)
+    return (
+      <p className="ah-label ah-label--dim m-0" role="status" data-testid={TID.shell.personDowns} data-state="reading">
+        <Dots />
+      </p>
+    );
+  if (found === "failed")
+    return (
+      <p className="ah-label ah-label--dim m-0" role="status" data-testid={TID.shell.personDowns} data-state="failed">
+        {t("common.person.down.unread")}
+      </p>
+    );
+  return (
+    <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid={TID.shell.personDowns} data-state="read" data-value={found.length}>
+      {found.map(({ down, at, words, quiet }) => (
+        <li key={`${down.transactionHash}:${down.logIndex}`} className="flex min-w-0 flex-col gap-1" data-testid={TID.shell.personDown} data-quiet={quiet ?? ""}>
+          <p className="ah-label m-0">
+            {`👎 ${exactMoney(down.weight, 6, lang)} · ${t(down.role === "raiser" ? "common.person.down.as.raiser" : "common.person.down.as.giver")} · ${day(at, lang)}`}
+            {lens ? <Proof>{` · #${down.handId} · ${down.transactionHash}`}</Proof> : null}
+          </p>
+          {words ? <p className="m-0 whitespace-pre-line break-words">{words}</p> : quiet && quiet !== "none" ? <p className="ah-label ah-label--dim m-0">{t(QUIET[quiet])}</p> : null}
+        </li>
+      ))}
+    </ul>
   );
 }

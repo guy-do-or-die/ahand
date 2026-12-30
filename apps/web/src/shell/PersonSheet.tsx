@@ -745,7 +745,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
       <h3 id={heading} className="sr-only">
         {t("common.person.signals")}
       </h3>
-      <SignalsRow read={read.data} lens={lens} facts={judged ? known : undefined} {...(own ? { mine: { signals, account: address, waiting, onTaken } } : {})} />
+      <SignalsRow read={read.data} lens={lens} facts={judged ? known : undefined} account={address} {...(own ? { mine: { signals, account: address, waiting, onTaken } } : {})} />
     </section>
   );
 }

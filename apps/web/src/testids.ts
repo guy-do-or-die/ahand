@@ -109,6 +109,9 @@ export const TID = {
     personOtherApp: "shell-person-other-app", // the line on sending from another app
     personOutForm: "shell-person-out-form",
     personSignalSaid: "shell-person-signal-said", // what the pressed gesture is, under its disc; data-value is its hand
+    personDownPress: "shell-person-down-press", // someone's 👎, pressed to open the 👎 put on them
+    personDowns: "shell-person-downs", // the 👎 put on the account; data-state: "reading", "failed" or "read", data-value: how many
+    personDown: "shell-person-down", // one 👎 of them; data-quiet: "", "none", "sealed" or "lost"
     personMoneyWhere: "shell-person-money-where", // which dollars and on which network: under the lens only
     personEvidence: "shell-person-evidence", // someone else's sheet: what the site knows, where the name is from, the chain's page; under the lens only
     personOutTo: "shell-person-out-to",

@@ -580,6 +580,29 @@ dialog.ah-sheet .ah-sheet__panel {
   flex-direction: row-reverse;
   text-align: right;
 }
+/* Someone's 👎, pressed as a disc is to open the 👎 put on them. */
+.ah-sum--press {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ah-sum__words {
+  min-width: 0;
+  text-wrap: balance;
+}
+.ah-sum__words > span {
+  display: block;
+}
+.ah-sum--press[aria-expanded="true"] .ah-ring__disc {
+  fill: var(--ink-a16);
+}
+.ah-sum--press:focus-visible {
+  outline: var(--bw-state) solid var(--ink);
+  outline-offset: 3px;
+}
 /* Turned round, its hand stands out over the upper right edge. */
 .ah-sum + .ah-sum .ah-ring__out {
   right: -12%;
