@@ -62,6 +62,7 @@ import {
 import { HANDY_CALLS, handyPath } from "../src/config/schema.ts";
 import { handyProxy } from "../vite.shared.ts";
 import { LIMITED_AGAIN_MS } from "../../notify/src/notify.ts";
+import { vapidOf } from "../../notify/src/push.ts";
 import { aHandCoreAbi } from "@ahand/abi";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address, type Hex } from "viem";
 
@@ -502,6 +503,13 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const rule = vercel.headers.find((h: { source: string }) => h.source === "/build.json");
     expect(rule.headers).toEqual([{ key: "Cache-Control", value: "no-cache" }]);
   });
+
+  test("the push worker is a file of the build, in its own folder, asked for fresh as sw.js is, and the manifest beside the page", () => {
+    expect(serve("/push/site/sw.js").file).toBe(join(dist, "push/site/sw.js"));
+    expect(vercel.headers.find((h: { source: string }) => h.source === "/push/site/sw.js").headers).toEqual([{ key: "Cache-Control", value: "no-cache" }]);
+    expect(serve("/manifest.webmanifest").file).toBe(join(dist, "manifest.webmanifest"));
+    expect(readFileSync(join(dist, "index.html"), "utf8")).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
+  });
 });
 
 describe("link previews: a Hand's address and its card reach the view server's Vercel Function", () => {
@@ -799,7 +807,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     return copyFunction(repo, (await staged).files, join(scratch, name));
   };
 
-  test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, says its public key, and says it has none when NOTIFY_KEY is not set", async () => {
+  test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, says its public key and its VAPID key, and says it has none when NOTIFY_KEY is not set", async () => {
     const copied = await lambda("lambda-notify");
     const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
@@ -826,7 +834,8 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     };
     expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404, commented: 503, tipped: 503 });
     const key = newChatKey();
-    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404, commented: 400, tipped: 400 });
+    // Its VAPID key for Web Push, drawn from NOTIFY_KEY under node as under Bun: web-push and node:crypto came along in the bundle.
+    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub, push: vapidOf(key.secret).publicKey }], other: 404, commented: 400, tipped: 400 });
   }, 120_000);
 
   test("node hands the second try to the host's waitUntil, read from the request's context, and the second post goes; with no context it says so and the try runs on in the process", async () => {
@@ -1057,6 +1066,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
       VIEW_SITE: config.site,
       VIEW_PRIVY: "1",
       VIEW_KEEP: "1",
+      ...(config.notify ? { VIEW_PUSH: "1" } : {}),
       VIEW_NAMES: "https://api.web3.bio",
       ...(config.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),
     });
