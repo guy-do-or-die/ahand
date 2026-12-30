@@ -23,6 +23,8 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
 | Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
+| A 👎's words | Why, in one line | Почему, одной строкой | `down.why` | `Down`'s `textHash`, keyed by the Hand's salt where it hides its words; the record on the relays (`why.ts`) |
+| Where they stand under a Hand | Why the 👎 | Почему 👎 | `hand.whys.title` | the proven records of the Hand's `Down`s |
 | Signals | Signals | Сигналы | `common.person.signals` | ✋, 🤝, 🙌, 🙏, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them; ✋ (`SIGNAL_RAISE`, for raising a Hand) and 🤝 (`SIGNAL_SHAKE`, for passing a thanked Hand on) are counted in the sheet; ✋, 🤝 and 🙏 are recorded from the viewer's own sheet, by a press on the disc that carries what waits, and 🙏 also in the quiet row under a thank ("Recording the marks") |
 | Donee | fund | фонд | `thank.fund.row.any` | `Donee`, `donees`; a fund the configuration names is shown by its name, with who passes the money on to it when that is not the fund itself ("via", «через») |
 | Donation | Send money to a fund | Отправить деньги в фонд | `thank.fund.row.any` | `donate`, `Donated` |
