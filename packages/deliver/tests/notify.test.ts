@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { NostrEvent } from "nostr-tools/pure";
 
-import { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, WRAP_BACKDATE, bellOf, blobUntil, commentsBellOf, joinedMarks, newChatKey, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Watch } from "../src/index.ts";
+import { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, WRAP_BACKDATE, bellOf, blobUntil, commentsBellOf, joinedMarks, newChatKey, newestOf, openWatch, placeOf, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Watch } from "../src/index.ts";
 import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const NOW = Math.floor(Date.now() / 1000);
 const TO = { via: "farcaster" as const, url: "https://api.farcaster.xyz/v1/frame-notifications", token: "tok-secret", lang: "ru", site: "https://ahand.test" };
+// The longest push service address seen so far is Windows' (several hundred characters): the size has room for four of them.
+const PUSH = { via: "webpush" as const, endpoint: `https://wns2-par02p.notify.windows.com/w/?token=${"A".repeat(560)}`, p256dh: `B${"a".repeat(86)}`, auth: "c".repeat(22), lang: "en", site: "https://ahand.test" };
 const THANKS = { chainId: 84532, core: "0x313469E9EC48AaEAE9470496841c50446E28dB49", handId: "12", signer: "0x1111111111111111111111111111111111111111", dataHash: `0x${"AB".repeat(32)}` };
 const watch = (over: Partial<Watch> = {}): Watch => ({ v: 1, role: "raiser", to: [TO], read: [], ...over });
 const server = newChatKey();
@@ -37,7 +39,8 @@ describe("a watch", () => {
   });
 
   it("ties none of a person's keys together: neither its time, its end nor its size says who wrote it, or when", async () => {
-    const said = [watch(), watch({ role: "giver", thanks: THANKS }), watch({ to: Array.from({ length: MAX_PLACES }, () => TO), read: Array.from({ length: MAX_READ }, () => "ab".repeat(8)) })];
+    const full = { role: "giver" as const, thanks: THANKS, read: Array.from({ length: MAX_READ }, () => "ab".repeat(8)), said: undefined };
+    const said = [watch(), watch({ role: "giver", thanks: THANKS }), watch({ to: Array.from({ length: MAX_PLACES }, () => TO), read: full.read }), watch({ to: [PUSH] }), watch({ ...full, to: Array.from({ length: MAX_PLACES }, () => PUSH) })];
     const burst = await Promise.all(Array.from({ length: 12 }, (_, n) => signWatch(newChatKey().secret, server.pub, said[n % said.length], { now: NOW })));
     expect(new Set(burst.map((event) => event.created_at)).size).toBeGreaterThan(9);
     for (const end of [(event: NostrEvent) => blobUntil(event), (event: NostrEvent) => blobUntil(event)! - event.created_at]) expect(new Set(burst.map(end)).size).toBeGreaterThan(9);
@@ -56,6 +59,13 @@ describe("a watch", () => {
     expect((await signWatch(key.secret, server.pub, watch(), { now: NOW, after: ahead, anew: true })).created_at).toBe(ahead.created_at + 1);
   });
 
+  it("tells a browser's push subscription beside a Farcaster client, each place by its own token or address", async () => {
+    const key = newChatKey();
+    const both = watch({ to: [TO, PUSH] });
+    expect(openWatch(await signWatch(key.secret, server.pub, both, { now: NOW }), server.secret, key.pub)).toEqual(both);
+    expect([placeOf(TO), placeOf(PUSH)]).toEqual([TO.token, PUSH.endpoint]);
+  });
+
   it("is refused when it names no place, an unknown way, a raiser's thanks or a thanks in part", async () => {
     const key = newChatKey();
     const bad: unknown[] = [
@@ -63,6 +73,11 @@ describe("a watch", () => {
       watch({ to: [TO, TO, TO, TO, TO] }),
       watch({ to: [{ ...TO, via: "pigeon" } as never] }),
       watch({ to: [null as never] }),
+      watch({ to: [{ ...PUSH, endpoint: "http://fcm.googleapis.com/fcm/send/x" }] }),
+      watch({ to: [{ ...PUSH, p256dh: "short" }] }),
+      watch({ to: [{ ...PUSH, auth: "c".repeat(21) + "=" }] }),
+      watch({ to: [{ ...PUSH, endpoint: `https://fcm.googleapis.com/${"x".repeat(1024)}` }] }),
+      watch({ to: [{ ...PUSH, site: undefined } as never] }),
       watch({ role: "someone" as never }),
       watch({ thanks: THANKS }),
       watch({ role: "giver", thanks: { ...THANKS, dataHash: "0x12" } }),

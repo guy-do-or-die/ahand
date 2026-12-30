@@ -39,8 +39,12 @@ export const WATCH_SPREAD = 10 * 24 * 3600;
 export const MAX_PLACES = 4;
 /** At most this many marks of what was read: enough for two devices to see they read the same. */
 export const MAX_READ = 16;
-/** What a watch says is padded with spaces to the first of these that holds it: the first, for any made by this app. */
-const WATCH_CHARS = [2048, 4096, 8192] as const;
+/**
+ * What a watch says is padded with spaces to the first of these that holds it: the first, for any
+ * made by this app. Four places of the longest kind, a browser's push subscription each, fit in it,
+ * so a watch says by its size neither how many places it has nor of which kind.
+ */
+const WATCH_CHARS = [4096, 8192] as const;
 /** The longest content of a watch that is opened. */
 const MAX_WATCH_CHARS = 16 * 1024;
 
@@ -56,18 +60,42 @@ export interface ThanksWatch {
 }
 
 /**
- * Where a notification goes, by the way it travels. Today one way: a Farcaster client's URL and
- * token for one person. The field `via` names it, so another way (a browser's Web Push
- * subscription, a UnifiedPush endpoint) is one more kind here.
+ * Where a notification goes, by the way it travels. The field `via` names it, so another way (a
+ * UnifiedPush endpoint) is one more kind here. Both kinds carry the language of the words and the
+ * site's origin, where the notification opens.
  */
-export interface NotifyTo {
+export type NotifyTo = FarcasterTo | WebPushTo;
+
+/** A Farcaster client's URL and token for one person (the token is for that mini app's domain). */
+export interface FarcasterTo {
   via: "farcaster";
   url: string;
   token: string;
   /** The language of the notification's words. */
   lang: string;
-  /** The site's origin: a notification opens there (the token is for that mini app's domain). */
+  /** The site's origin: a notification opens there. */
   site: string;
+}
+
+/**
+ * A browser's Web Push subscription (W3C Push API): the push service's address for this browser
+ * and site, and the two keys its messages are encrypted to (RFC 8291), base64url as the browser
+ * gives them. The push service sees when one comes and how long it is, never what it says.
+ */
+export interface WebPushTo {
+  via: "webpush";
+  endpoint: string;
+  /** The browser's P-256 public key, 65 bytes. */
+  p256dh: string;
+  /** The shared authentication secret, 16 bytes. */
+  auth: string;
+  lang: string;
+  site: string;
+}
+
+/** What tells one place from another of a watch: a Farcaster token, a push endpoint. */
+export function placeOf(to: NotifyTo): string {
+  return to.via === "webpush" ? to.endpoint : to.token;
 }
 
 export interface Watch {
@@ -162,11 +190,19 @@ export function openWatch(event: NostrEvent, secret: Hex, other: string): Watch 
 
 const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
 
+const base64url = (value: unknown, bytes: number): boolean => typeof value === "string" && value.length === Math.ceil((bytes * 4) / 3) && /^[A-Za-z0-9_-]+$/.test(value);
+
+function isPlace(to: NotifyTo | null): boolean {
+  if (!to || typeof to !== "object" || !isText(to.lang, 16) || !isText(to.site, 256)) return false;
+  if (to.via === "farcaster") return isText(to.url, 1024) && isText(to.token, 256);
+  return to.via === "webpush" && isText(to.endpoint, 1024) && to.endpoint.startsWith("https://") && base64url(to.p256dh, 65) && base64url(to.auth, 16);
+}
+
 function isWatch(value: unknown): value is Watch {
   const w = value as Watch | null;
   if (!w || typeof w !== "object" || w.v !== 1 || (w.role !== "raiser" && w.role !== "giver")) return false;
   if (!Array.isArray(w.to) || w.to.length === 0 || w.to.length > MAX_PLACES) return false;
-  if (!w.to.every((to) => to?.via === "farcaster" && isText(to.url, 1024) && isText(to.token, 256) && isText(to.lang, 16) && isText(to.site, 256))) return false;
+  if (!w.to.every(isPlace)) return false;
   if (!Array.isArray(w.read) || w.read.length > MAX_READ || !w.read.every((mark) => typeof mark === "string" && /^[0-9a-f]{16}$/.test(mark))) return false;
   if (w.said !== undefined && (w.role !== "raiser" || !isText(w.said, 128))) return false;
   if (w.thanks === undefined) return true;
