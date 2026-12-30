@@ -32,6 +32,12 @@ function later(keys: Address[], payees: Address[], who: { signer?: Address; paye
 }
 
 describe("judgeGive", () => {
+  it("a stranger's loop back to the key of the link they were given accuses nobody who goes on from it", () => {
+    const loop: SeenGive = { ...earlier, keys: [r, k1, at("x"), k1], payees: [p0, at("stranger"), at("stranger")], signer: at("stranger"), payee: at("stranger") };
+    expect(judgeGive([loop], later([r, k1], [p0], { signer: giver }))).toEqual({ verdict: "branch", dropped: [] });
+    expect(judgeGive([loop], later([r, k1, k2], [p0, p1], { signer: giver }))).toEqual({ verdict: "branch", dropped: [] });
+  });
+
   it("first: nothing seen for this Hand (a Give of another Hand does not count)", () => {
     expect(judgeGive([], earlier)).toEqual({ verdict: "first", dropped: [] });
     expect(judgeGive([{ ...earlier, handId: 8n }], earlier)).toEqual({ verdict: "first", dropped: [] });
@@ -78,6 +84,13 @@ describe("judgeGive", () => {
         { position: 3, key: k3, payee: p3 },
       ],
     });
+  });
+
+  it("re-signed: the raiser's own link after one paid Shake, which leaves that one shaker out", () => {
+    const one: SeenGive = { ...earlier, keys: [r, k1], payees: [p0] };
+    expect(judgeGive([one], later([r], [], { signer: giver }))).toEqual({ verdict: "re-signed", dropped: [{ position: 0, key: r, payee: p0 }] });
+    // The same end further down: the route stops at the key its last shaker held.
+    expect(judgeGive([earlier], later([r, k1, k2], [p0, p1], { signer: giver })).dropped.map(({ position }) => position)).toEqual([2, 3]);
   });
 
   it("re-signed: the same signer paying elsewhere, or the earlier payee now signing", () => {

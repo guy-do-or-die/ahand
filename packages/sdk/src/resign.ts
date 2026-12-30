@@ -14,7 +14,8 @@ import type { Eip712Domain, Hand, SignedGive, SignedShake } from "./types.js";
  *   re-signed  the route rejoins a key of an earlier route after skipping its shakers (a middle
  *              cut); or the same payee or signer as an earlier Give appears on a route that drops
  *              shakers who kept a share (a tail cut by the same person)
- *   branch     any other route: a shaker passed the link to two people, and both lines are fair
+ *   branch     any other route. Two lines from one shaker look so, and so does a cut by a helper with
+ *              a new address: no signature tells the two apart, so this is not a word for "fair"
  *   same       the Give already seen
  *   first      nothing seen for this Hand yet
  */
@@ -82,7 +83,12 @@ function shakerAt(route: SeenGive, position: number): DroppedShaker {
 
 /** The earlier route's shakers that a later route skips before rejoining one of its keys. */
 function skippedOnRejoin(earlier: SeenGive, later: SeenGive): DroppedShaker[] {
-  const placeOf = new Map(earlier.keys.map((key, position) => [key.toLowerCase(), position]));
+  // A key's first place: a route may come back to a key it already passed, and the loop must not
+  // count as shakers left out by those who go on from that key without it.
+  const placeOf = new Map<string, number>();
+  earlier.keys.forEach((key, position) => {
+    if (!placeOf.has(key.toLowerCase())) placeOf.set(key.toLowerCase(), position);
+  });
   const skipped: DroppedShaker[] = [];
   let last = -1;
   for (const key of later.keys) {
@@ -100,10 +106,12 @@ function droppedPaid(earlier: SeenGive, later: SeenGive): DroppedShaker[] {
   let common = 0;
   while (common < earlier.keys.length && common < later.keys.length && isAddressEqual(earlier.keys[common], later.keys[common])) ++common;
   const dropped: DroppedShaker[] = [];
-  // Shaker common-1 signed on both routes; the shakers after it on the earlier route are the ones left out.
-  for (let position = common; position < earlier.payees.length; ++position) {
+  // Shaker common-1 signed on both routes, unless the later route ends at that very key: then its
+  // Shake is gone as well. The shakers after it on the earlier route are the ones left out.
+  const from = common === later.keys.length ? Math.max(common - 1, 0) : common;
+  for (let position = from; position < earlier.payees.length; ++position) {
     const shaker = shakerAt(earlier, position);
-    if (shaker.payee !== undefined && !onLater.has(shaker.key.toLowerCase())) dropped.push(shaker);
+    if (shaker.payee !== undefined && (position < common || !onLater.has(shaker.key.toLowerCase()))) dropped.push(shaker);
   }
   return dropped;
 }
