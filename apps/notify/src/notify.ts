@@ -1,14 +1,15 @@
-import { bellOf, commentsBellOf, fetchWrap, newestOf, openWatch, publicKeyOf, readMark, readWatch, type Hex, type NotifyTo, type ThanksWatch, type Watch } from "@ahand/deliver";
+import { bellOf, commentsBellOf, fetchWrap, newestOf, openWatch, placeOf, publicKeyOf, readMark, readWatch, type Hex, type NotifyTo, type ThanksWatch, type Watch } from "@ahand/deliver";
 import { keccak256, stringToBytes } from "viem";
 
 import type { ReadPaid, Thanks, Tipped } from "./chain.ts";
-import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, webhookShapeOf, type Details, type Note } from "./farcaster.ts";
+import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, webhookShapeOf, type Note, type Sent } from "./farcaster.ts";
+import { checkPush, PUSH_HOSTS, sendPush, vapidOf, type Vapid } from "./push.ts";
 import { COMMENT_ID, HAND_KEY, type ReadSaid } from "./said.ts";
 import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
 
 /**
  * The notify server as one web-standard handler, `(Request) => Promise<Response>`: tells a person
- * in a Farcaster client that something came to their Hand, so they need not open the app to look
+ * in a Farcaster client, or in a browser that took Web Push (push.ts), that something came to their Hand, so they need not open the app to look
  * (docs/notify.md). It stores nothing: who wants to be told, and where, is a watch on the relays
  * (@ahand/deliver notify.ts), written by the person's page for this server's key alone, and what was
  * told already is the client's to know, by the notification's id. A running function only remembers
@@ -16,8 +17,9 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  * may count every post against the person's limit. Six addresses under
  * /api/notify/, the first asked with GET, the rest with POST:
  *
- *   ready      the server's public key, for which a page writes a watch. A page asks for it before
- *              it asks the person for anything; a server with no key answers 503.
+ *   ready      the server's public key, for which a page writes a watch, and its VAPID key, with which
+ *              a browser subscribes to Web Push. A page asks for them before it asks the person for
+ *              anything; a server with no key answers 503.
  *   sent       the sender's page says it sent gift wrap `id` to key `to`. The server reads that very
  *              wrap and the key's watch from the relays, and tells only when it has both.
  *   thanked    the raiser's page says transaction `tx` thanked the answer whose chat key is `to`. The
@@ -69,6 +71,8 @@ export interface NotifyConfig {
   relays: readonly string[];
   /** Hosts a notification URL may name (farcaster.ts). */
   hosts?: readonly string[];
+  /** Hosts a push subscription's address may name (push.ts). */
+  pushHosts?: readonly string[];
   /** The server's secret key. Undefined: it says so (503) to every call but the webhook. */
   key: Hex | undefined;
   /** Reads the thanks of the trusted Cores and the tips of the site's Tip alone (chain.ts). */
@@ -117,6 +121,8 @@ function isFor(watch: ThanksWatch, paid: Thanks | Tipped): boolean {
 export function notifyFunction(config: NotifyConfig): (request: Request) => Promise<Response> {
   const now = config.now ?? (() => Math.floor(Date.now() / 1000));
   const hosts = config.hosts ?? NOTIFY_HOSTS;
+  const pushHosts = config.pushHosts ?? PUSH_HOSTS;
+  const vapid: Vapid | undefined = config.key && vapidOf(config.key);
   const log = config.log ?? (() => undefined);
   const fetchFn = config.fetch ?? fetch;
   const later = config.later ?? ((work: Promise<unknown>) => void work);
@@ -153,7 +159,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
    * said it again), when the watch read anew no longer asks for it or for this place, and when the
    * try comes later than it should, as from a function the host held still during the pause.
    */
-  function tryAgain(one: string, details: Details, note: Note, still: Still) {
+  function tryAgain(one: string, to: NotifyTo, send: () => Promise<Sent>, still: Still) {
     if (waiting.has(one) || waiting.size >= MAX_TOLD) return;
     waiting.add(one);
     const from = now();
@@ -166,9 +172,9 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
           if (late()) return log("notify: a second try came too late, not made");
           // With no relay to ask, what was read a moment ago stands.
           const watch = await still().catch(() => "unknown" as const);
-          if (watch !== "unknown" && !watch?.to.some((to) => checkDetails(to, hosts)?.token === details.token)) return;
+          if (watch !== "unknown" && !watch?.to.some((place) => place.via === to.via && placeOf(place) === placeOf(to))) return;
           if (late()) return log("notify: a second try came too late, not made");
-          const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
+          const sent = await send();
           if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
           if (sent.successful.length > 0) remember(one);
           log(`notify: told at ${sent.successful.length} of 1 on a second try`);
@@ -181,18 +187,31 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     );
   }
 
-  /** Tells one place. True when the client took it. With `still`, a place that had no room or did not answer is tried once more. */
-  async function tellAt(to: NotifyTo, happened: Happened, id: string, still: Still | undefined): Promise<boolean> {
-    const details = checkDetails(to, hosts);
+  /** How one place is told, by the way it travels; undefined for one this server does not post to. */
+  function senderOf(to: NotifyTo, happened: Happened, id: string): { place: string; send: () => Promise<Sent> } | undefined {
     const site = siteOf(to.site);
-    if (!details || !site) return false;
-    const one = keccak256(stringToBytes(`${id} ${details.token}`));
-    if (taken(one)) return false;
+    if (!site) return undefined;
     const { title, body } = WORDS[LANGS.find((lang) => lang === to.lang) ?? "en"][happened];
-    const note: Note = { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` };
-    const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
-    if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
-    if (still && (sent.rateLimited.length > 0 || sent.again)) tryAgain(one, details, note, still);
+    const targetUrl = `${site}${PATHS[happened]}`;
+    if (to.via === "webpush") {
+      const push = vapid && checkPush(to, pushHosts);
+      // The tag is the notification's id: what one person's two operators tell of one thing stands once.
+      return push && { place: push.endpoint, send: () => sendPush(push, { title, body, url: targetUrl, tag: `ahand-${id}` }, vapid!, fetchFn) };
+    }
+    const details = checkDetails(to, hosts);
+    const note: Note = { id: `ahand-${id}`, title, body, targetUrl };
+    return details && { place: details.token, send: () => sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn) };
+  }
+
+  /** Tells one place. True when the client or the push service took it. With `still`, a place that had no room or did not answer is tried once more. */
+  async function tellAt(to: NotifyTo, happened: Happened, id: string, still: Still | undefined): Promise<boolean> {
+    const sender = senderOf(to, happened, id);
+    if (!sender) return false;
+    const one = keccak256(stringToBytes(`${id} ${sender.place}`));
+    if (taken(one)) return false;
+    const sent = await sender.send();
+    if (sent.failed) log(`notify: a ${to.via === "webpush" ? "push service" : "client's URL"} failed (${sent.failed})`);
+    if (still && (sent.rateLimited.length > 0 || sent.again)) tryAgain(one, to, sender.send, still);
     if (sent.successful.length === 0) return false;
     remember(one);
     return true;
@@ -258,7 +277,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const method = what === "ready" ? "GET" : "POST";
     if (request.method !== method) return new Response(null, { status: 405, headers: { allow: method } });
     const key = config.key;
-    if (what === "ready") return key ? json(200, { ok: true, key: publicKeyOf(key) }) : json(503, { ok: false, why: "this server has no key" });
+    if (what === "ready") return key ? json(200, { ok: true, key: publicKeyOf(key), push: vapid!.publicKey }) : json(503, { ok: false, why: "this server has no key" });
     const text = await request.text();
     if (text.length > MAX_BODY) return json(413, { ok: false, why: "too large" });
     let body: unknown;

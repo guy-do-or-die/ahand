@@ -3,13 +3,14 @@ import type { Address } from "viem";
 
 import { chainPaid, type TipPlace } from "./chain.ts";
 import { NOTIFY_HOSTS } from "./farcaster.ts";
+import { PUSH_HOSTS } from "./push.ts";
 import type { NotifyConfig } from "./notify.ts";
 import { saidIn, type ListPlace } from "./said.ts";
 
 /**
  * The notify server's settings, from a deployment's public configuration (notify.json beside the
  * bundle, written by apps/web/deploy.ts) and the environment: NOTIFY_KEY, the server's own secret
- * key, 32 bytes of hex, the one secret it has.
+ * key, 32 bytes of hex, the one secret it has: its VAPID key for Web Push is drawn from it (push.ts).
  */
 export interface NotifySettings {
   relays: string[];
@@ -19,6 +20,8 @@ export interface NotifySettings {
   /** The site's AHandTip, where one stands: its tips are told of. */
   tip?: TipPlace;
   hosts?: string[];
+  /** The push services a subscription may name (push.ts); `*.` for any host under a name. */
+  pushHosts?: string[];
   /** The open lists whose comments are told of. */
   lists?: ListPlace[];
 }
@@ -30,6 +33,7 @@ export function checkSettings(value: unknown): NotifySettings {
   if (!Array.isArray(s.cores) || s.cores.length === 0 || !s.cores.every((c) => /^0x[0-9a-fA-F]{40}$/.test(c))) throw new Error("notify: the trusted Cores are needed");
   if (s.tip !== undefined && ![s.tip?.address, s.tip?.core].every((a) => /^0x[0-9a-fA-F]{40}$/.test(String(a)))) throw new Error("notify: a tip contract needs its address and its Core");
   if (s.hosts !== undefined && (!Array.isArray(s.hosts) || !s.hosts.every((h) => typeof h === "string" && /^[a-z0-9.-]+$/.test(h)))) throw new Error("notify: hosts must be host names");
+  if (s.pushHosts !== undefined && (!Array.isArray(s.pushHosts) || !s.pushHosts.every((h) => typeof h === "string" && /^(?:\*\.)?[a-z0-9.-]+$/.test(h)))) throw new Error("notify: push hosts must be host names");
   if (s.lists !== undefined && (!Array.isArray(s.lists) || !s.lists.every((l) => typeof l?.node === "string" && /^https?:\/\/[^/]+$/.test(l.node) && typeof l.community === "string"))) throw new Error("notify: a list needs its node's origin and its community");
   return s;
 }
@@ -51,6 +55,7 @@ export function configOf(settings: NotifySettings, env: Record<string, string | 
   return {
     relays: settings.relays,
     hosts: settings.hosts ?? [...NOTIFY_HOSTS],
+    pushHosts: settings.pushHosts ?? [...PUSH_HOSTS],
     key: keyOf(env.NOTIFY_KEY, log),
     readPaid: chainPaid(settings.rpc, settings.chainId, settings.cores, settings.tip),
     ...(settings.lists?.length ? { readSaid: saidIn(settings.lists, settings.rpc, settings.chainId, settings.cores) } : {}),

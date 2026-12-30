@@ -1,7 +1,7 @@
 {
   "name": "@ahand/notify",
   "version": "0.1.0",
-  "description": "The notify server: tells a person in a Farcaster client that something came to their Hand, without keeping who they are",
+  "description": "The notify server: tells a person in a Farcaster client or a browser that something came to their Hand, without keeping who they are",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -14,10 +14,12 @@
     "@ahand/abi": "workspace:*",
     "@ahand/deliver": "workspace:*",
     "@ahand/sdk": "workspace:*",
-    "viem": "2.58.4"
+    "viem": "2.58.4",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "@types/web-push": "3.6.4",
     "typescript": "5.9.3"
   }
 }

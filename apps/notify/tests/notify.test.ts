@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
-import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NostrEvent, type NotifyTo, type Watch } from "@ahand/deliver";
+import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NostrEvent, type FarcasterTo, type NotifyTo, type Watch, type WebPushTo } from "@ahand/deliver";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from "viem";
 
 import { chainPaid, thanksIn, tipsIn, type Thanks, type Tipped } from "../src/chain.ts";
@@ -9,7 +9,8 @@ import { checkDetails, sendNote, webhookEventOf, webhookShapeOf } from "../src/f
 import { AGAIN_SLACK_MS, API, FRESH_SECONDS, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import type { ReadSaid, SaidUnder } from "../src/said.ts";
 import { WORDS } from "../src/words.ts";
-import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
+import { checkPush, PUSH_TTL_SECONDS, vapidOf } from "../src/push.ts";
+import { fakeBrowser, fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const SITE = "https://ahand.test";
 const CLIENT = "https://api.farcaster.xyz/v1/frame-notifications";
@@ -206,7 +207,7 @@ describe("the server", () => {
     };
   };
 
-  const place = (token: string, over: Partial<NotifyTo> = {}): NotifyTo => ({ via: "farcaster", url: CLIENT, token, lang: "en", site: SITE, ...over });
+  const place = (token: string, over: Partial<FarcasterTo> = {}): NotifyTo => ({ via: "farcaster", url: CLIENT, token, lang: "en", site: SITE, ...over });
   const last = new Map<string, NostrEvent>();
   /** Puts a key's watch on a relay in the place of its last one. */
   const put = async (key: ChatKey, watch: Watch | undefined, to = server.pub) => {
@@ -653,5 +654,94 @@ describe("the server", () => {
     expect((await handle(post("sent", { id: "zz", to: "x", kind: "give" }))).status).toBe(400);
     expect((await handle(post("sent", null))).status).toBe(400);
     expect((await handle(post("thanked", { tx: "ab".repeat(32) }))).status).toBe(400);
+  });
+
+  describe("in a browser, by Web Push", () => {
+    const FCM = "https://fcm.googleapis.com/fcm/send/dK3-abc:APA91b";
+    const pushPlace = (browser: ReturnType<typeof fakeBrowser>, over: Partial<WebPushTo> = {}): WebPushTo => ({ via: "webpush", endpoint: browser.endpoint, p256dh: browser.p256dh, auth: browser.auth, lang: "en", site: SITE, ...over });
+    /** One fetch for both: Farcaster's client by its host, the browser's push service by every other. */
+    const both = (client: ReturnType<typeof fakeClient>, browser: ReturnType<typeof fakeBrowser>) => ((input: RequestInfo | URL, init?: RequestInit) => (new URL(String(input)).hostname === "api.farcaster.xyz" ? client.fetch(input, init) : browser.fetch(input, init))) as typeof fetch;
+
+    it("draws one VAPID key from the server's own, the same each time, and says it beside the server's key", async () => {
+      expect(vapidOf(server.secret)).toEqual(vapidOf(server.secret));
+      expect(vapidOf(server.secret).publicKey).not.toBe(vapidOf(newChatKey().secret).publicKey);
+      expect([Buffer.from(vapidOf(server.secret).publicKey, "base64url").length, Buffer.from(vapidOf(server.secret).privateKey, "base64url").length]).toEqual([65, 32]);
+      const said = (await (await serverWith().handle(new Request(`${SITE}${API}/ready`))).json()) as { push: string };
+      expect(said.push).toBe(vapidOf(server.secret).publicKey);
+    });
+
+    it("posts only to the push services of the list, over https, on their own port", () => {
+      const browser = fakeBrowser(FCM);
+      for (const endpoint of [FCM, "https://updates.push.services.mozilla.com/wpush/v2/gAAA", "https://web.push.apple.com/QGv", "https://wns2-par02p.notify.windows.com/w/?token=x"]) expect(checkPush(pushPlace(browser, { endpoint }))).toBeDefined();
+      for (const endpoint of ["https://evil.example/fcm/send/x", "https://notify.windows.com.evil.example/w", "https://notify.windows.com/w", "https://fcm.googleapis.com:8443/fcm/send/x", "https://u:p@fcm.googleapis.com/fcm/send/x", "http://fcm.googleapis.com/fcm/send/x", "not a url"]) expect(checkPush(pushPlace(browser, { endpoint }))).toBeUndefined();
+      expect(checkPush(pushPlace(browser, { endpoint: "https://push.test/x" }), ["push.test"])).toBeDefined();
+    });
+
+    it("tells a raiser of an answer in their browser beside their Farcaster client: encrypted to the browser's keys, signed by the server's VAPID key, opening their list", async () => {
+      const browser = fakeBrowser(FCM);
+      const client = fakeClient();
+      const on = serverWith({ fetch: both(client, browser) }, client);
+      const inbox = newChatKey();
+      const watch = await ask(inbox, { to: [place("tok"), pushPlace(browser, { lang: "ru" })] });
+      const wrap = await send(inbox.pub);
+      expect(await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" })).toEqual([200, 1]);
+      expect(browser.pushed.map((p) => p.url)).toEqual([FCM]);
+      const [pushed] = browser.pushed;
+      const bell = await bellOf(watch, server.secret, inbox.pub);
+      expect(browser.open(pushed!.body)).toEqual({ ...WORDS.ru.answer, url: `${SITE}/my/raised`, tag: `ahand-${bell}` });
+      expect(pushed!.headers).toMatchObject({ "content-encoding": "aes128gcm", ttl: String(PUSH_TTL_SECONDS), urgency: "high", topic: bell.slice(-32) });
+      const claims = browser.vapid(pushed!.headers.authorization!, vapidOf(server.secret).publicKey);
+      expect(claims).toMatchObject({ aud: "https://fcm.googleapis.com", sub: SITE });
+      // What the push service sees names no Hand, no words and no key.
+      expect(Buffer.from(pushed!.body).toString("latin1")).not.toMatch(/aHand|ответ|my\/raised/);
+      expect(JSON.stringify(pushed!.headers)).not.toContain(inbox.pub.slice(2));
+      expect(on.lines.some((line) => line.includes(FCM) || line.includes(browser.auth))).toBe(false);
+    });
+
+    it("tells no push service outside the list, and no subscription with no VAPID key to sign by", async () => {
+      const browser = fakeBrowser("https://push.evil.example/send/x");
+      const on = serverWith({ fetch: browser.fetch });
+      const inbox = newChatKey();
+      await ask(inbox, { to: [pushPlace(browser)] });
+      const wrap = await send(inbox.pub);
+      await on.handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }));
+      expect(browser.pushed).toEqual([]);
+      const stand = fakeBrowser("https://push.test/send/x");
+      const other = newChatKey();
+      await ask(other, { to: [pushPlace(stand)] });
+      const again = await send(other.pub);
+      await serverWith({ fetch: stand.fetch, pushHosts: ["push.test"] }).handle(post("sent", { id: again.id, to: other.pub, kind: "give" }));
+      expect(stand.pushed.length).toBe(1);
+    });
+
+    it("says one thing to a browser once on a running function, and a thanks the push service had no room for once more, half a minute later", async () => {
+      let status = 201;
+      const browser = fakeBrowser(FCM, () => status);
+      const run = runningWith({ fetch: browser.fetch });
+      const inbox = newChatKey();
+      await ask(inbox, { to: [pushPlace(browser)] });
+      const wrap = await send(inbox.pub);
+      for (let n = 0; n < 3; n++) await run.handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }));
+      expect(browser.pushed.length).toBe(1);
+      // Gone (410): not tried again, and nothing is deleted: the server keeps nothing, the page takes it out.
+      const gone = newChatKey();
+      await ask(gone, { to: [pushPlace(browser)] });
+      status = 410;
+      await run.handle(post("sent", { id: (await send(gone.pub)).id, to: gone.pub, kind: "give" }));
+      await run.host.run();
+      expect(browser.pushed.length).toBe(2);
+      // Over the limit for a thanks: once more, after the pause.
+      const chat = newChatKey();
+      const signer = "0x1111111111111111111111111111111111111111";
+      const dataHash = `0x${"ab".repeat(32)}`;
+      await ask(chat, { role: "giver", to: [pushPlace(browser)], thanks: { ...HAND, signer, dataHash } });
+      run.thanks.thanks.push({ chainId: HAND.chainId, core: CORE, handId: 12n, signer, dataHash } as unknown as Thanks);
+      status = 429;
+      await run.handle(post("thanked", { tx: "cd".repeat(32), to: chat.pub }));
+      status = 201;
+      await run.host.run();
+      expect(browser.pushed.length).toBe(4);
+      expect(browser.open(browser.pushed[3]!.body)).toMatchObject({ ...WORDS.en.thanks, url: `${SITE}/my/given` });
+    });
   });
 });

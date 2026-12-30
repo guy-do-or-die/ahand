@@ -1,4 +1,6 @@
-/** Test helpers: ports in this package's range, the stand relay as its own process, a stand-in Farcaster client. */
+/** Test helpers: ports in this package's range, the stand relay as its own process, a stand-in Farcaster client, a stand-in browser with its push service. */
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+
 import type { Subprocess } from "bun";
 
 const RELAY = `${import.meta.dir}/../../../infra/relay/relay.ts`;
@@ -69,4 +71,53 @@ export function fakeClient(answer?: (tokens: string[]) => Record<string, unknown
     return new Response(JSON.stringify({ result }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
   return { fetch: fetchFn, posted };
+}
+
+export interface Pushed {
+  url: string;
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
+
+/**
+ * A stand-in for a browser and its push service: a subscription with its own keys, and a `fetch`
+ * that records each POST to the service and answers 201 unless `answer` says otherwise. `open`
+ * decrypts what was posted as the browser does (RFC 8291, aes128gcm).
+ */
+export function fakeBrowser(endpoint: string, answer?: () => number) {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const auth = randomBytes(16);
+  const pushed: Pushed[] = [];
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    pushed.push({ url: String(input), headers: Object.fromEntries([...(new Headers(init?.headers) as unknown as Iterable<[string, string]>)]), body: new Uint8Array(init?.body as ArrayBuffer) });
+    return new Response(null, { status: answer?.() ?? 201 });
+  }) as typeof fetch;
+  const open = (body: Uint8Array): unknown => {
+    const all = Buffer.from(body);
+    const salt = all.subarray(0, 16);
+    const idLength = all[20]!;
+    const from = all.subarray(21, 21 + idLength);
+    const sealed = all.subarray(21 + idLength);
+    const shared = ecdh.computeSecret(from);
+    const info = Buffer.concat([Buffer.from("WebPush: info\0"), ecdh.getPublicKey(), from]);
+    const ikm = Buffer.from(hkdfSync("sha256", shared, auth, info, 32));
+    const cek = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16));
+    const nonce = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: nonce\0"), 12));
+    const decipher = createDecipheriv("aes-128-gcm", cek, nonce);
+    decipher.setAuthTag(sealed.subarray(sealed.length - 16));
+    const plain = Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - 16)), decipher.final()]);
+    return JSON.parse(plain.subarray(0, plain.lastIndexOf(2)).toString("utf8"));
+  };
+  /** The VAPID header's JWT, when it verifies with `publicKey` (base64url, 65 bytes): its claims. */
+  const vapid = (header: string, publicKey: string): Record<string, unknown> | undefined => {
+    const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(header) ?? [];
+    if (!jwt || k !== publicKey) return undefined;
+    const [head, claims, signature] = jwt.split(".");
+    const point = Buffer.from(publicKey, "base64url");
+    const key = createPublicKey({ key: { kty: "EC", crv: "P-256", x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33).toString("base64url") }, format: "jwk" });
+    const good = verify("sha256", Buffer.from(`${head}.${claims}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(signature!, "base64url"));
+    return good ? JSON.parse(Buffer.from(claims!, "base64url").toString("utf8")) : undefined;
+  };
+  return { endpoint, p256dh: ecdh.getPublicKey().toString("base64url"), auth: auth.toString("base64url"), fetch: fetchFn, pushed, open, vapid };
 }
