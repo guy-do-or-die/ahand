@@ -23,7 +23,9 @@
  * - an answer confirmed by a one-time key: its helper is asked nothing, its raiser reads whose the marks are;
  * - a small phone: what was sent, and the row just opened, are in the window;
  * - a person with less money than 1 % of the reward, with exactly that, and with none once the form stood open;
- * - the Hands that take no 👎: in another token, and with no reward.
+ * - the Hands that take no 👎: in another token, and with no reward;
+ * - ✋, 🤝 and 🙏 waiting in the person's own sheet, and on a second browser of the account that keeps
+ *   no answer and no pass: 🙏 from the raise's record the sheet reads, 🤝 from the thanked route.
  *
  * With FUND_SHOTS_DIR set, the moments are kept there at phone size, in both languages and themes.
  */
@@ -36,9 +38,12 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
-import { devicePut, handKey } from "../lib/feat-my/store";
+import { deviceAll, devicePut, handKey } from "../lib/feat-my/store";
 import { BATCH_WALLET_NAME, injectBatchWallet, type BatchWallet, logInFrom } from "../lib/feat-raise/batch-wallet";
 import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
+import { compose, copied } from "../lib/feat-raise/raise";
+import { holdDown } from "../lib/people";
+import { allowClipboard } from "../lib/clipboard";
 import { lensOn } from "../lib/lens";
 import { abiOf, balanceOf, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, runProgram, standFile, standSlot, tokenOf, type StandInfo } from "../lib/stand";
@@ -1227,7 +1232,7 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   const context = await browser.newContext(PHONE);
   const theirs = await context.newPage();
   await theirs.goto("/");
-  // The device's own record of the pass: no log is searched for the Hands an account passed on.
+  // The device's own record of the pass: read before the chain's thanked routes, so it is among the first taken.
   await devicePut(theirs, [{ store: "shaken", value: { id: `fund-shaken-${handId}`, hand: handKey(stand.chainId, stand.core, handId), chainId: stand.chainId, core: stand.core, handId: handId.toString(), position: 0, payee: SHAKER.address } }]);
   await theirs.reload();
   await pickDevAccount(theirs, 2);
@@ -1250,16 +1255,6 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
     await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
   }
   await context.close();
-
-  // A browser with no record of the pass is offered nothing: the counts stand, and no disc carries a figure.
-  const bare = await browser.newContext(PHONE);
-  const other = await bare.newPage();
-  await other.goto("/");
-  await pickDevAccount(other, 2);
-  await other.getByTestId("shell-person-open").click();
-  await expect(other.getByTestId("shell-person-signals")).toHaveAttribute("data-value", /\d/, { timeout: 30_000 });
-  await expect(other.getByTestId("shell-person-signals").locator('[data-signal="🤝"] .ah-signal__more')).toHaveCount(0);
-  await bare.close();
 });
 
 test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to a fund: a press on the disc mints it with the helper's 🙌, and a browser that keeps none of the hand's answers is offered nothing", async ({ browser }) => {
@@ -1297,6 +1292,78 @@ test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to 
   await expect(page.getByTestId("shell-person-thank-waiting")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/27-thank-recorded.png` });
   await context.close();
+});
+
+test("a second browser of the account, with no answer kept and no pass of its own, is offered the 🙏 and the 🤝 once its sheet opens", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const [asking, helping] = [await newcomer(20n * USD), await newcomer(0n)];
+  const title = `Who restores a cello bow ${Date.now() % 1_000_000}`;
+  // The second browser was here before, when the account had one other hand: its unlock is kept, and what the account had then is all it read.
+  raisedBy(asking, "0");
+  const later = await injected(browser, { as: asking });
+  const before = await later.context.newPage();
+  await before.goto("/my/raised");
+  await comesIn(before);
+  await before.getByTestId("my-unlock").click({ timeout: 20_000 });
+  await expect(before.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+  await before.close();
+  await later.page.close();
+
+  // The first browser raises a hand with words, and its record goes to the account's other devices.
+  const first = await injected(browser, { as: asking });
+  await allowClipboard(first.context);
+  await first.page.goto("/raise");
+  await comesIn(first.page);
+  await compose(first.page, { title, details: "Horsehair, a Pernambuco stick.", reward: "5", mode: "hidden" });
+  await holdDown(first.page, "raise-swipe");
+  const up = first.page.getByTestId("raise-up");
+  await expect(up).toBeVisible({ timeout: 45_000 });
+  const raised = BigInt((await up.getAttribute("data-hand-id"))!);
+  await expect.poll(async () => (await deviceAll(first.page, "copies")).length, { timeout: 20_000 }).toBeGreaterThan(0);
+  const address = await copied(first.page);
+  // Answered by somebody new, and thanked from the first browser with nothing sent to a fund.
+  const link = craft<{ address: string }>("give", address, "--key", helping.privateKey).address;
+  await thanks(first.page, link, true);
+  await first.context.close();
+
+  // A hand of somebody else's, passed on with this account as the Shake's payee, answered and thanked: no browser of the account keeps that pass.
+  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5");
+  const passed = craft<{ address: string }>("shake", made.address, "--margin", "1000", "--payee", asking.address);
+  const given = craft<{ address: string }>("give", passed.address, "--giver", "4");
+  const raiser = await browser.newContext(PHONE);
+  await thanks(await raiser.newPage(), given.address);
+  await raiser.close();
+  const shook = BigInt(made.handId);
+  expect(await read<boolean>("shakeMinted", [shook, asking.address])).toBe(false);
+  expect((await read<readonly [Address, boolean]>("minted", [raised]))[0]).toBe("0x0000000000000000000000000000000000000000");
+
+  // Back in the second browser: the sheet opens, and both wait.
+  const page = await later.context.newPage();
+  await page.goto("/");
+  await comesIn(page);
+  // Nothing on this screen reads the account's shelf of raises: the hand's record is not here yet.
+  await page.waitForTimeout(3000);
+  expect((await deviceAll<{ handId?: string }>(page, "hands")).map((record) => record.handId)).not.toContain(raised.toString());
+  await page.getByTestId("shell-person-open").click();
+  const row = page.getByTestId("shell-person-signals");
+  await expect(row.locator('[data-signal="🙏"] .ah-signal__more')).toHaveText("+1", { timeout: 45_000 });
+  await expect(row.locator('[data-signal="🤝"] .ah-signal__more')).toHaveText("+1", { timeout: 45_000 });
+  await expect(page.getByTestId("shell-person-signal-said")).toHaveCount(0);
+  // What it had: the raise's record, which came from the first browser; no answer and no pass.
+  expect((await deviceAll<{ handId?: string }>(page, "hands")).map((record) => record.handId)).toContain(raised.toString());
+  expect(await deviceAll(page, "inbox")).toEqual([]);
+  expect(await deviceAll(page, "shaken")).toEqual([]);
+
+  await row.locator('[data-signal="🙏"]').click();
+  await expect(page.getByTestId("shell-person-thank-taken")).toHaveText("Recorded: 1.", { timeout: 45_000 });
+  await expect.poll(async () => (await read<readonly [Address, boolean]>("minted", [raised]))[0], { timeout: 20_000 }).toBe(asking.address);
+  await expect(row.locator('[data-signal="🙏"] .ah-signal__more')).toHaveCount(0, { timeout: 20_000 });
+  await expect(row.locator('[data-signal="🤝"]')).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
+  await row.locator('[data-signal="🤝"]').click();
+  await expect(page.getByTestId("shell-person-shake-taken")).toHaveText("Recorded: 1.", { timeout: 45_000 });
+  await expect.poll(() => read<boolean>("shakeMinted", [shook, asking.address]), { timeout: 20_000 }).toBe(true);
+  await expect(row.locator('[data-signal="🤝"] .ah-signal__more')).toHaveCount(0, { timeout: 20_000 });
+  await later.context.close();
 });
 
 /** Somebody new who raised `n` hands with no reward, and whose ✋ nobody recorded. */
