@@ -4,7 +4,7 @@ import type { ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import type { CardModel, Shape } from "./og.tsx";
-import { GENERIC, SITE, inkOf, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
+import { GENERIC, SITE, inkOf, isHandPath, isTransient, readerFor, withoutMark, type Preview, type Reader } from "./preview.ts";
 import { isImageQuery } from "./tags.ts";
 import { langOf, type Lang } from "./words.ts";
 
@@ -134,8 +134,7 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
       return answer(head, 405, indexCsp, { Allow: "GET, HEAD", "Content-Type": TEXT }, "only GET and HEAD\n");
     }
     const url = new URL(request.url);
-    const pathname = url.pathname;
-    const rawQuery = url.search.slice(1);
+    const { pathname, rawQuery } = withoutMark(url.pathname, url.search.slice(1));
     const lang = langOf(url.searchParams, request.headers.get("accept-language") ?? undefined);
     const dark = url.searchParams.get("th") === "d";
 

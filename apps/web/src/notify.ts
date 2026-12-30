@@ -9,7 +9,7 @@ import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } f
 /**
  * Being told without opening the app (docs/notify.md). The site's notify server (apps/notify, at
  * /api/notify when the configuration says `notify`) sends a Farcaster notification when a gift
- * wrap reaches a watched key or a watched Give is thanked. It keeps nothing: the wish to be told is a
+ * wrap reaches a watched key or a watched Give is thanked or tipped. It keeps nothing: the wish to be told is a
  * watch on the relays (@ahand/deliver notify.ts), and this page writes it. This module is all the
  * app does for it:
  *
@@ -26,6 +26,7 @@ import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } f
  *   - `toldSent`: any page, in a client or not, says a wrap it sent was taken by a relay. The
  *     server reads that wrap from a relay before it tells anyone.
  *   - `toldThanked`: the raiser's page says which transaction thanked a Hand, and the chat key of the answer.
+ *   - `toldTipped`: the same from the page of whoever tipped an answer that came to them.
  *
  * The device keeps each watch as it was signed (store/db.ts `watches`), so a reload writes nothing
  * anew, and one lost by every relay is given again word for word. What was read is kept beside it
@@ -42,6 +43,8 @@ export const AGAIN_MS = [0, 5_000, 30_000] as const;
 /** A watch with less than this left is written anew when its page opens. */
 export const RENEW_LEFT_SECONDS = 60 * 24 * 3600;
 
+/** What a page says to the server: each a literal path on this site. */
+type NotifyPath = "/api/notify/sent" | "/api/notify/thanked" | "/api/notify/tipped";
 type Details = { url: string; token: string };
 type Client = Pick<typeof Sdk, "on" | "actions"> & { context: Promise<{ client: { notificationDetails?: Details } }> };
 
@@ -51,7 +54,7 @@ export interface NotifyPorts {
   client: () => Promise<Client | undefined>;
   /** The server's public key; undefined while it has none or does not answer. */
   server: () => Promise<string | undefined>;
-  post: (path: "/api/notify/sent" | "/api/notify/thanked", body: unknown) => Promise<boolean>;
+  post: (path: NotifyPath, body: unknown) => Promise<boolean>;
   relays: readonly string[];
   /** What this device keeps for a key, and changing it in one step (two tabs may): undefined takes it away. */
   kept: (key: string) => Promise<WatchRecord | undefined>;
@@ -67,7 +70,7 @@ export interface NotifyPorts {
 
 export interface WatchOptions {
   ask?: boolean;
-  /** The Give a thanks is waited for; null once none can come; absent leaves what the watch says. */
+  /** The Give a thanks or a tip is waited for; null for none; absent leaves what the watch says. */
   thanks?: ThanksWatch | null;
   /** The gift wrap of a genuine message this device read for the first time. */
   read?: string;
@@ -234,12 +237,12 @@ export function notifier(ports: NotifyPorts) {
    * Says one thing: at once, after a pause while the server has no answer to it, and whatever it
    * answered once more at the end. Its answer does not say whether anyone was told, since anybody may
    * ask, so the page cannot know that a relay was slow or the client had too many at once. Said
-   * twice it rings once: the notification's id is the same. For a thanks, a client that had too many
+   * twice it rings once: the notification's id is the same. For a thanks or a tip, a client that had too many
    * at once, or did not answer, is tried again by the server itself after it answered, so a page
    * closed before the last saying loses nothing of that. For a wrap the last saying here is the
    * only second try.
    */
-  async function say(id: string, path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<void> {
+  async function say(id: string, path: NotifyPath, body: unknown): Promise<void> {
     told.add(id);
     let heard = false;
     for (const [time, ms] of AGAIN_MS.entries()) {
@@ -314,6 +317,13 @@ export function notifier(ports: NotifyPorts) {
       if (!ports.on || !to || told.has(id)) return;
       void say(id, "/api/notify/thanked", { tx: id, to });
     },
+
+    /** Says that transaction `tx` tipped that answer, as `toldThanked` says a thanks. */
+    toldTipped(tx: Hex, to: string | undefined): void {
+      const id = tx.toLowerCase();
+      if (!ports.on || !to || told.has(id)) return;
+      void say(id, "/api/notify/tipped", { tx: id, to });
+    },
   };
 }
 
@@ -322,10 +332,10 @@ export function notifier(ports: NotifyPorts) {
  * answered, a server with no key (503) too; not while no relay or node it reads has what the
  * page speaks of (404), it is asked too often (429) or none of them answered.
  */
-async function postNotify(path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<boolean> {
+async function postNotify(path: NotifyPath, body: unknown): Promise<boolean> {
   const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true };
   try {
-    const answer = await (path === "/api/notify/sent" ? fetch("/api/notify/sent", init) : fetch("/api/notify/thanked", init));
+    const answer = await (path === "/api/notify/sent" ? fetch("/api/notify/sent", init) : path === "/api/notify/thanked" ? fetch("/api/notify/thanked", init) : fetch("/api/notify/tipped", init));
     return answer.status === 503 || (answer.status < 500 && answer.status !== 404 && answer.status !== 429);
   } catch {
     return false;
@@ -365,3 +375,4 @@ const here = notifier({
 export const watchKey = here.watchKey;
 export const toldSent = here.toldSent;
 export const toldThanked = here.toldThanked;
+export const toldTipped = here.toldTipped;

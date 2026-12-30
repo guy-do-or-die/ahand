@@ -97,6 +97,26 @@ export function isHandPath(pathname: string): boolean {
   return isCardPath(pathname) || BARE_PATH.test(pathname);
 }
 
+/** Punctuation a sentence puts right after an address (the app's own list, apps/web/src/link-intake.ts). */
+const TRAILING = /[.,;:!?)\]»"'”’]+$/u;
+
+/** `text` without the marks at its end, plain or escaped; as it came when there are none. */
+function unmarked(text: string): string {
+  const tail = /(?:[.,;:!?)\]»"'”’]|%[0-9A-Fa-f]{2})+$/u.exec(text)?.[0];
+  if (!tail) return text;
+  try {
+    return decodeURIComponent(tail).replace(TRAILING, "") === "" ? text.slice(0, -tail.length) : text;
+  } catch {
+    return text;
+  }
+}
+
+/** A Hand's address without the marks a sentence left at its end, after the path or after `d`; any other address as it came. */
+export function withoutMark(pathname: string, rawQuery = ""): { pathname: string; rawQuery: string } {
+  const plain = unmarked(pathname);
+  return isHandPath(plain) ? { pathname: plain, rawQuery: unmarked(rawQuery) } : { pathname, rawQuery };
+}
+
 /** How long a short link's open part may take to arrive from the relays. */
 export const SHORT_DEADLINE_MS = 2_000;
 

@@ -7,7 +7,10 @@ const en = {
   "hand.who": "Who could help?",
   "hand.shakesLeft": "Room for {n, plural, one {# more pass} other {# more passes}}.",
   "hand.shakesNone": "This route can't go further. You can still help.",
-  "hand.noLink": "To pass it on or help, open the link you were sent.",
+  // An address with nothing after `#`: copied from the address bar, or this page after a reload. {button} is common.word.shake.
+  "hand.noLink": "This address has no key, so you can't help or pass the hand on from here.",
+  "hand.noLink.what": "Open the link you were sent once more. If this is all you were sent, ask the sender to press “{button}” and send you the new link.",
+  "hand.noLink.hands": "Or look for it among the open hands",
   "hand.nothing.title": "No link here",
   "hand.nothing.body": "A hand opens from the link you were sent. Paste it on the start page, or open the message it came in.",
   "hand.toStart": "To the start",

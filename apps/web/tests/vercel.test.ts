@@ -524,6 +524,13 @@ describe("link previews: a Hand's address and its card reach the view server's V
       expect({ path, status: answer.status, fn: answer.fn }).toEqual({ path, status: 200, fn: true });
       expect(answer.headers).toEqual(app);
     }
+    // A mark a sentence put after the link, as typed or as a browser escapes it, does not stop it.
+    for (const path of HANDS.filter((hand) => hand !== "/h/").flatMap((hand) => [".", ",", "...", "!", ")", ".)", "%22", ".%C2%BB", "%E2%80%9D."].map((mark) => hand + mark))) {
+      expect({ path, status: serve(path).status, fn: serve(path).fn }).toEqual({ path, status: 200, fn: true });
+    }
+    // The build's own files, and files that are not there, are nobody's link.
+    for (const path of ["/sw.js", "/exit.html", "/ahand.html"]) expect(serve(path).file).toBe(join(dist, path.slice(1)));
+    for (const path of ["/missing.js", "/AAECAwQFBgcI.js", "/12.png", "/assets/missing.js"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
     // Not a Hand's address: the app as built, or a 404 for a file that is not there.
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12", "/h/x"]) {
       expect({ path, ...serve(path) }).toMatchObject({ path, status: 200, file: join(dist, "index.html") });
@@ -683,6 +690,11 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     expect(numbered.text).not.toContain("Not for robots");
     expect(numbered.text).toContain("<title>aHand</title>");
 
+    // A full stop after the address: the same card, under the address without it.
+    const stopped = await call(`${before.split("?")[0]!}.`);
+    expect(stopped.text).toBe(numbered.text);
+    expect((await call(`${before}.`)).text).toBe((await call(before)).text);
+
     const open = await raise({ mode: "public", title: "Who can fix a 1978 Vespa?", content: "It stalls at idle.", reward: 0n });
     const page = await call(open.before);
     expect(unescape(metaOf(page.text, "og:title"))).toBe(isolate("Who can fix a 1978 Vespa?"));
@@ -769,7 +781,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
   test("every /api/notify/… address reaches it, with the app's headers, before the app's own paths; nothing else does", () => {
     expect(config.notify).toBe(true);
     expect(vercel.rewrites[0]).toEqual({ source: NOTIFY_PATHS, destination: NOTIFY_URL });
-    for (const path of ["/api/notify/ready", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
+    for (const path of ["/api/notify/ready", "/api/notify/sent", "/api/notify/thanked", "/api/notify/tipped", "/api/notify/farcaster", "/api/notify/other"]) {
       expect({ path, ...serve(path) }).toEqual({ path, status: 200, notify: true, headers: appOf() });
     }
     for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
@@ -791,7 +803,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     const copied = await lambda("lambda-notify");
     const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, ...(config.lists ? { lists: config.lists.map(({ node, community, name }: { node: string; community: string; name?: string }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) });
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, tip: { address: config.tip, core: config.cores.canonical }, ...(config.lists ? { lists: config.lists.map(({ node, community, name }: { node: string; community: string; name?: string }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) });
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
     const script = join(scratch, "call-notify.mjs");
@@ -803,7 +815,8 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       const ready = await handler.fetch(new Request("https://ahand.in/api/notify/ready"));
       const other = await post("other", {});
       const commented = await post("commented", {});
-      console.log(JSON.stringify({ hook: hook.status, ready: [ready.status, await ready.json()], other: other.status, commented: commented.status }));
+      const tipped = await post("tipped", {});
+      console.log(JSON.stringify({ hook: hook.status, ready: [ready.status, await ready.json()], other: other.status, commented: commented.status, tipped: tipped.status }));
     `);
     const { NOTIFY_KEY: _own, ...env } = process.env;
     const call = (more: Record<string, string>) => {
@@ -811,9 +824,9 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       expect(run.stderr).toBe("");
       return JSON.parse(run.stdout.trim().split("\n").pop()!) as unknown;
     };
-    expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404, commented: 503 });
+    expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404, commented: 503, tipped: 503 });
     const key = newChatKey();
-    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404, commented: 400 });
+    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404, commented: 400, tipped: 400 });
   }, 120_000);
 
   test("node hands the second try to the host's waitUntil, read from the request's context, and the second post goes; with no context it says so and the try runs on in the process", async () => {

@@ -411,6 +411,7 @@ export const TID = {
     tabOnly: "hand-tab-only",
     lost: "hand-lost",
     noLink: "hand-no-link",
+    noLinkHands: "hand-no-link-hands",
     closed: "hand-closed",
     newerLook: "hand-newer-look",
     newerCount: "hand-newer-count",

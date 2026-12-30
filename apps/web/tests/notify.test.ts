@@ -168,6 +168,15 @@ describe("what a page says it sent", () => {
     expect(posted).toEqual(Array(2).fill({ path: "/api/notify/thanked", body: { tx: `0x${"ab".repeat(32)}`, to: CHAT } }));
   });
 
+  test("a tip's transaction and whose answer it was for", async () => {
+    const { notify, posted } = stand({ inside: false });
+    notify.toldTipped(`0x${"AB".repeat(32)}`, CHAT);
+    notify.toldTipped(`0x${"ab".repeat(32)}`, CHAT);
+    notify.toldTipped(`0x${"ef".repeat(32)}`, undefined);
+    await until(() => posted.length === 2);
+    expect(posted).toEqual(Array(2).fill({ path: "/api/notify/tipped", body: { tx: `0x${"ab".repeat(32)}`, to: CHAT } }));
+  });
+
   test("what the server had no answer to is said again after a pause, three times at most", async () => {
     const { notify, posted, state } = stand({ inside: false });
     state.answers = [false, false];

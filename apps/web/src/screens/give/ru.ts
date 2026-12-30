@@ -90,6 +90,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.thread.title": "Сообщения",
   "give.thread.empty": "Здесь появятся ответы поднявшего руку.",
   "give.thread.raiser": "Поднявший руку",
+  "give.thread.tip": "Чаевые за ваш ответ: {amount}",
   "give.thread.reply": "Написать поднявшему руку",
   "give.gist.waits": "Подробности уйдут после ответа поднявшего руку, пока открыта эта страница.",
   "give.gist.good": "Ответ поднявшего руку оставляет вам право поставить 👎.",

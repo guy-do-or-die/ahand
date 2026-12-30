@@ -37,7 +37,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.handy.q.raise.1": "Кто увидит мою просьбу?",
   "common.handy.q.raise.2": "Что будет, если никто не поможет?",
   "common.handy.q.raise.3": "Как устроена награда?",
-  "common.handy.q.hand.1": "Передать или помочь — в чём разница?",
+  "common.handy.q.hand.1": "Кто-то из знакомых или я — в чём разница?",
   "common.handy.q.hand.2": "Что я получу, если передам?",
   "common.handy.q.hand.3": "Кто прислал мне это?",
   "common.handy.q.give.1": "Что будет после моего ответа?",

@@ -299,9 +299,17 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
         {chain.offline && !closed ? <OtherNetwork /> : null}
         {actions ? <Actions left={left ?? 0} until={until} funded={funded} inBar={bar} off={cut} /> : null}
         {state === "open" && !opened ? (
-          <p className="ah-note m-0" data-testid={TID.hand.noLink}>
-            {t("hand.noLink")}
-          </p>
+          // True of both ways here: the address bar's copy was sent on, or the reader reloaded. A public
+          // Hand hides nothing and may stand in the open lists, where its row opens it with its key.
+          <div className="flex flex-col gap-2" data-testid={TID.hand.noLink}>
+            <p className="ah-note m-0">{t("hand.noLink")}</p>
+            <p className="ah-label m-0">{t("hand.noLink.what", { button: t("common.word.shake") })}</p>
+            {talk && config.lists?.length ? (
+              <a href="/hands" className="ah-label self-start underline underline-offset-[3px]" data-testid={TID.hand.noLinkHands}>
+                {t("hand.noLink.hands")}
+              </a>
+            ) : null}
+          </div>
         ) : null}
         {state === "open" && !opened ? <LinkAgain /> : null}
         {!opened && !closed ? (

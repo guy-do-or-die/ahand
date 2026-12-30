@@ -98,13 +98,14 @@ export interface CardWords {
   genericLine: string;
   /** The site's own card (its start page and every page that is not a Hand's): the landing's own words. */
   site: { heading: string; line: string; about: string };
-  /** At the foot of an open Hand's card: what opening the link is for. Words, not a button: a picture in a chat cannot be pressed, and the whole preview opens the link. */
+  /** At the foot of an open Hand's card: the question the Hand's page asks, with both of its answers in it, since in a chat the picture stands alone. Words, not a button: a picture cannot be pressed, and the whole preview opens the link. */
   invite: string;
   /** Beside the amount of an open Hand: whose it becomes and when (the card's `hand.raiser.ifHelp`). A reward is paid by the raiser's thanks alone, so the amount never stands without it. */
   ifHelp: string;
   /**
    * The one button under the card in a Farcaster cast (the `fc:miniapp` embed): it opens the link
-   * inside the client. At most 32 characters, as the embed allows.
+   * inside the client. On a Hand it answers the question on the picture above it, in the words of the
+   * page's two buttons. At most 32 characters, as the embed allows.
    */
   open: { hand: string; site: string };
   /** The whole reward (`route.reward`), the amount on amber. */
@@ -134,9 +135,9 @@ export const WORDS: Record<Lang, CardWords> = {
       line: "Your people take it from there.",
       about: "Ask for what you need and put a reward on it. Whoever passes the link on can keep a share, and the one who helps gets the rest.",
     },
-    invite: "Open it to help or pass it on.",
+    invite: "Can you help? Or someone you know?",
     ifHelp: "Whoever helps and is thanked",
-    open: { hand: "Help or pass it on", site: "Raise a hand" },
+    open: { hand: "Someone I know, or me", site: "Raise a hand" },
     reward: (amount) => ({ before: "Reward ", amount, after: "" }),
     noReward: "No reward: a thank-you only",
     unknownToken: "A reward in a token aHand does not list",
@@ -159,9 +160,9 @@ export const WORDS: Record<Lang, CardWords> = {
       line: "Дальше — ваши люди.",
       about: "Попросите о том, что нужно, и предложите награду. Кто передаст ссылку, может взять долю, остальное получит тот, кто поможет.",
     },
-    invite: "Откройте, чтобы помочь или передать дальше.",
+    invite: "Можете помочь? Или кто-то из знакомых?",
     ifHelp: "Кто поможет и кого поблагодарят",
-    open: { hand: "Помочь или передать дальше", site: "Поднять руку" },
+    open: { hand: "Кто-то из знакомых или я", site: "Поднять руку" },
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
     noReward: "Без награды: только спасибо",
     unknownToken: "Награда в токене, которого aHand не знает",

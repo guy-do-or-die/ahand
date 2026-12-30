@@ -110,8 +110,13 @@ export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
  * OG_PATH, generic.png and site.png too). Every other page is index.html as built, which carries
  * the site's own card (vite.shared.ts `siteCard`). Unnamed groups, so Vercel adds nothing to the
  * query: `d` arrives as written.
+ *
+ * A Hand's address may have a mark a sentence put after it, plain or escaped (`%22`): the view
+ * server reads the address without it (preview.ts `withoutMark`), and so does the page
+ * (link-intake.ts). Without this a full stop there made the last part a file's name to APP_PATHS,
+ * and the host answered with its own 404.
  */
-export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})";
+export const HAND_PATHS = "/((?:h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})(?:[.,;:!\\)\\]']|%[0-9A-Fa-f]{2})*)";
 export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
@@ -126,7 +131,7 @@ export const VIEW_DIR = join(REPO_ROOT, "apps/view");
  * The notify server's Vercel Function (the configuration's `notify`): apps/web/api/notify.mjs
  * re-exports apps/web/notify/handler.mjs, which the build bundles from apps/notify
  * (src/function-entry.ts) beside notify.json, its settings from the public configuration. Its
- * five addresses (/api/notify/ready, sent, thanked, commented, farcaster) are rewritten to it before the
+ * six addresses (/api/notify/ready, sent, thanked, tipped, commented, farcaster) are rewritten to it before the
  * app's own paths; any other /api/notify/… reaches it too and is its own 404. Its one secret, its
  * own key (NOTIFY_KEY), is in the project's environment, never in a file here.
  */
@@ -136,7 +141,7 @@ export const NOTIFY_PATHS = "/api/notify/(.*)";
 export const NOTIFY_DIR = "notify";
 /**
  * One call reads the relays (up to 2.5 s) and, at the same time, a receipt and its block (6.5 s at
- * worst), then posts to a client (3 s). A thanks the client had no room for, or that it did not
+ * worst), then posts to a client (3 s). A thanks or a tip the client had no room for, or that it did not
  * answer, is tried once more after the answer, 32 s on, reading the relays and posting again: about
  * 50 s in all. A try that comes later than 37 s on is not made. A call about a wrap (`sent`) gets no
  * such try and ends with its answer, some 6 s at most.
@@ -176,6 +181,8 @@ export const SPONSOR_SRC = join(REPO_ROOT, "apps/sponsor");
 interface PublicConfig {
   chain: { id: number; local?: boolean; rpcUrls: string[] };
   cores: { trusted: { chainId: number; core: string }[]; canonical?: string };
+  /** AHandTip beside the canonical Core. */
+  tip?: string | null;
   relays: string[];
   /** Relays that keep only the first event sent to one key: a short link's records go there first (infra/short-relay). */
   firstRelays?: string[];
@@ -195,7 +202,7 @@ interface PublicConfig {
   names?: { resolver: string } | null;
   /** The open lists for public Hands: the app's pages name their nodes in their CSP. */
   lists?: { node: string; community: string; name?: string }[] | null;
-  /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply or a thanks. */
+  /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply, a thanks or a tip. */
   notify?: boolean;
   /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
   count?: boolean;
@@ -568,12 +575,12 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
   copyResvg(outDir);
 }
 
-/** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, one RPC and trusted Cores. */
-export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[]; lists?: { node: string; community: string; name?: string }[] } {
+/** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, one RPC, trusted Cores and Tip. */
+export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[]; tip?: { address: string; core: string }; lists?: { node: string; community: string; name?: string }[] } {
   const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
   if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
   if (config.relays.length === 0) throw new Error("the notify server reads wraps and watches from relays: the public configuration names none");
-  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores, ...(config.lists?.length ? { lists: config.lists.map(({ node, community, name }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) };
+  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores, ...(config.tip && config.cores.canonical ? { tip: { address: config.tip, core: config.cores.canonical } } : {}), ...(config.lists?.length ? { lists: config.lists.map(({ node, community, name }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) };
 }
 
 /** The notify server's folder (apps/web/notify on Vercel): apps/notify bundled for Node.js by Bun, and notify.json. */

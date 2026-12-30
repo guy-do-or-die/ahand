@@ -32,7 +32,7 @@
       "destination": "/api/count"
     },
     {
-      "source": "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})",
+      "source": "/((?:h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})(?:[.,;:!\\)\\]']|%[0-9A-Fa-f]{2})*)",
       "destination": "/api/view"
     },
     {
@@ -88,7 +88,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-mJQ9Vc0OsJ239QHAa55FZrpXd/Ru7O1OR0yCRZznJ5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://base-rpc.publicnode.com https://base.gateway.tenderly.co https://mainnet.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus wss://relay.ahand.in https://public.pimlico.io https://api.web3.bio https://list.ahand.in https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-v1H+IDYrZFuBZ703kt2Sve1fEWycmFhc2YBa9reRvl0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://base-rpc.publicnode.com https://base.gateway.tenderly.co https://mainnet.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus wss://relay.ahand.in https://public.pimlico.io https://api.web3.bio https://list.ahand.in https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },

@@ -9,6 +9,7 @@ import { useCopyState } from "../../store/copies";
 import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { useDecimals } from "../hand/useHeld";
+import { TipWords, useTips } from "../my/tips";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { openGivenLines, relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
@@ -17,7 +18,8 @@ import { keepHeld, signedReplyFileOf, useHeld, useSignedReplyState } from "./sig
 /**
  * The giver's conversation with the raiser (ui/Chat.tsx): the giver's own words and notes, read
  * from the outbox (each keeps the Give's chat key), and the raiser's replies over that chat key,
- * kept on the device as they arrive. The answer is its first message. Shown on /give once the
+ * kept on the device as they arrive. The answer is its first message, and a tip to it stands among
+ * them as a line of its own, read from Tip's events (my/tips.tsx). Shown on /give once the
  * answer is written, and on /my for every answer this device sent, so it survives a reload and a
  * closed tab. Its order and marks are conversation.ts's.
  */
@@ -45,12 +47,14 @@ export function AnswerThread(props: {
   useEffect(() => {
     if (chatKey && inbox && relayCount() > 0) void openGivenLines(chatKey);
   }, [chatKey, inbox, copies]);
+  const give = sent.find((entry) => entry.envelope.kind === "give");
+  const giveLink = give?.envelope.giveLink;
+  const tips = useTips(hand, giveLink ? { kind: "giver", giveLink } : undefined);
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
   }
 
-  const give = sent.find((entry) => entry.envelope.kind === "give");
   const lines = conversation(
     sent
       .filter((entry) => entry.envelope.text)
@@ -62,6 +66,7 @@ export function AnswerThread(props: {
       }),
     replies,
     give ? msOf(give) : undefined,
+    tips?.tips.map((tip) => ({ id: tip.id, at: tip.at, event: "tip", words: <TipWords amount={tips.say(tip.amount)} /> })),
   );
 
   function answer() {

@@ -32,7 +32,7 @@ import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
 import { allowClipboard } from "../lib/clipboard";
-import { HOLD_PRESS_MS, way } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -269,6 +269,61 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   expect(give.payee).toBe(me);
   expect(give.wrapped6492).toBe(false);
   expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
+});
+
+test("whoever makes a link and then goes Back passes on and answers from the link they came by, never from their own", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await allowClipboard(context);
+  const hand = fixtures.twoShakes;
+  type Opened = { ok: boolean; route: { payee: Address | null; marginBps: number }[] };
+  const came = craft<Opened>(["open", hand.address]).route;
+  // The Hand's route shows the raiser first, then everyone who passed it on.
+  const arrived = String(came.length + 1);
+  await page.goto(hand.address);
+  await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", arrived);
+
+  /** Presses "Someone I know", keeps nothing and names PASTED; resolves with what the made screen copies. */
+  const pass = async (): Promise<string> => {
+    await page.getByTestId("hand-shake").click();
+    await page.getByRole("radio", { name: "Someone else" }).click();
+    await page.getByLabel("The address", { exact: true }).fill(PASTED);
+    await page.getByTestId("shake-swipe").click();
+    await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-shakes", String(came.length + 1), { timeout: 20_000 });
+    await way(page, "short-long");
+    const made = (await linkIn(page.getByTestId("short-long-row"))).trim();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("short-long-row")).toHaveCount(0);
+    return made;
+  };
+  // The made screen hands on the new link: one more place on the route, the one just made.
+  const own = [...came, expect.objectContaining({ payee: PASTED, marginBps: 0 })];
+  const first = await pass();
+  expect(craft<Opened>(["open", first]).route).toEqual(own);
+
+  // Back on the Hand: the route is the one the person arrived by.
+  await page.goBack();
+  await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", arrived);
+  // A second link starts from there too, beside the first one and not on top of it.
+  expect(craft<Opened>(["open", await pass()]).route).toEqual(own);
+  // Forward and Back again: the made screen still has its own link.
+  await page.goBack();
+  await page.goForward();
+  await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-shakes", String(came.length + 1), { timeout: 20_000 });
+  await page.goBack();
+
+  // "Me": the answer holds nobody the person did not come through.
+  await page.getByTestId("hand-give").click();
+  await page.getByTestId("give-words").fill("I can do it myself.");
+  await page.getByRole("radio", { name: "Me", exact: true }).click();
+  await pickDevAccount(page, 4);
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+  expect(craft<Opened>(["open", await produced(page)]).route).toEqual(came);
+
+  // Their own new link, opened as a link, is shown as it is.
+  await page.goto(first);
+  await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", String(came.length + 2));
 });
 
 test("an account not set up yet: the set-up sentence, a wrapped answer Core accepts with the setup and refuses bare", async ({ page }) => {

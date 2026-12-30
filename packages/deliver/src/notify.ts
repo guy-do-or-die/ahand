@@ -46,7 +46,7 @@ const MAX_WATCH_CHARS = 16 * 1024;
 
 export type NotifyRole = "raiser" | "giver";
 
-/** The Give a giver waits to be thanked for: what Core logs in `Given` beside `Thanked`. */
+/** The Give a giver waits to be thanked or tipped for: what Core logs in `Given` beside `Thanked`. */
 export interface ThanksWatch {
   chainId: number;
   core: string;
@@ -183,11 +183,11 @@ function isWatch(value: unknown): value is Watch {
 
 /**
  * The id of a notification: about a message, the same until the person reads something genuine; about
- * a thanks, its transaction's (`tx`) alone. Keyed by what only the two sides of the watch share, so
+ * a thanks or a tip, that and its transaction alone (`paid`: `thanks <tx>`, `tip <tx>`). Keyed by what only the two sides of the watch share, so
  * the client that shows the notification cannot match it to a Hand, a message or a transaction.
  */
-export function bellOf(watch: Watch, secret: Hex, other: string, tx?: string): Promise<string> {
-  return bell(secret, other, tx ? `thanks ${tx}` : [...watch.read].sort().join(","));
+export function bellOf(watch: Watch, secret: Hex, other: string, paid?: string): Promise<string> {
+  return bell(secret, other, paid ?? [...watch.read].sort().join(","));
 }
 
 /**

@@ -26,8 +26,10 @@ export interface ChatLine {
    * for a message the other person has answered.
    */
   state?: "waiting" | "sent" | "seen";
-  /** A line under the message for what a mark cannot say. */
+  /** A line under the message for what a mark cannot say; an event's own words. */
   note?: ReactNode;
+  /** Not a message: something that happened, said by `note` in the middle of the conversation, with its time. */
+  event?: "tip";
   /** The other side is writing it: three dots stand in the message until its words come, as in any messenger. */
   writing?: boolean;
 }
@@ -59,6 +61,22 @@ export function Chat({ lines, label, their, peer, testId, replies, links = true 
         const before = lines[index - 1];
         const date = line.at !== undefined ? day(line.at, lang) : undefined;
         const newDay = date !== undefined && (before?.at === undefined || day(before.at, lang) !== date);
+        const time =
+          line.at !== undefined ? (
+            <button type="button" className="ah-chat__time" aria-expanded={exact === line.id} onClick={() => setExact(exact === line.id ? undefined : line.id)}>
+              {exact === line.id ? second(line.at, lang) : clockTime(line.at, lang)}
+            </button>
+          ) : null;
+        if (line.event) {
+          return (
+            <li key={line.id} className="ah-chat__line" data-event={line.event}>
+              {newDay ? <span className="ah-chat__day">{date}</span> : null}
+              <p className="ah-chat__event">
+                {line.note} {time}
+              </p>
+            </li>
+          );
+        }
         return (
           <li key={line.id} className="ah-chat__line" data-from={line.mine ? "you" : peer} data-state={line.state}>
             {newDay ? <span className="ah-chat__day">{date}</span> : null}
@@ -84,11 +102,7 @@ export function Chat({ lines, label, their, peer, testId, replies, links = true 
               )}
               {line.at !== undefined || line.state ? (
                 <span className="ah-chat__meta">
-                  {line.at !== undefined ? (
-                    <button type="button" className="ah-chat__time" aria-expanded={exact === line.id} onClick={() => setExact(exact === line.id ? undefined : line.id)}>
-                      {exact === line.id ? second(line.at, lang) : clockTime(line.at, lang)}
-                    </button>
-                  ) : null}
+                  {time}
                   {line.state ? <Mark state={line.state} label={words[line.state]} /> : null}
                 </span>
               ) : null}

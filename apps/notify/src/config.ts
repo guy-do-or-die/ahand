@@ -1,7 +1,7 @@
 import { publicKeyOf, type Hex } from "@ahand/deliver";
 import type { Address } from "viem";
 
-import { chainThanks } from "./chain.ts";
+import { chainPaid, type TipPlace } from "./chain.ts";
 import { NOTIFY_HOSTS } from "./farcaster.ts";
 import type { NotifyConfig } from "./notify.ts";
 import { saidIn, type ListPlace } from "./said.ts";
@@ -16,6 +16,8 @@ export interface NotifySettings {
   chainId: number;
   rpc: string;
   cores: Address[];
+  /** The site's AHandTip, where one stands: its tips are told of. */
+  tip?: TipPlace;
   hosts?: string[];
   /** The open lists whose comments are told of. */
   lists?: ListPlace[];
@@ -26,6 +28,7 @@ export function checkSettings(value: unknown): NotifySettings {
   if (!s || !Array.isArray(s.relays) || !s.relays.every((r) => typeof r === "string" && /^wss?:\/\//.test(r))) throw new Error("notify: relays must be ws(s) URLs");
   if (!Number.isSafeInteger(s.chainId) || typeof s.rpc !== "string" || !/^https?:\/\//.test(s.rpc)) throw new Error("notify: a chain id and an RPC are needed");
   if (!Array.isArray(s.cores) || s.cores.length === 0 || !s.cores.every((c) => /^0x[0-9a-fA-F]{40}$/.test(c))) throw new Error("notify: the trusted Cores are needed");
+  if (s.tip !== undefined && ![s.tip?.address, s.tip?.core].every((a) => /^0x[0-9a-fA-F]{40}$/.test(String(a)))) throw new Error("notify: a tip contract needs its address and its Core");
   if (s.hosts !== undefined && (!Array.isArray(s.hosts) || !s.hosts.every((h) => typeof h === "string" && /^[a-z0-9.-]+$/.test(h)))) throw new Error("notify: hosts must be host names");
   if (s.lists !== undefined && (!Array.isArray(s.lists) || !s.lists.every((l) => typeof l?.node === "string" && /^https?:\/\/[^/]+$/.test(l.node) && typeof l.community === "string"))) throw new Error("notify: a list needs its node's origin and its community");
   return s;
@@ -49,7 +52,7 @@ export function configOf(settings: NotifySettings, env: Record<string, string | 
     relays: settings.relays,
     hosts: settings.hosts ?? [...NOTIFY_HOSTS],
     key: keyOf(env.NOTIFY_KEY, log),
-    readThanks: chainThanks(settings.rpc, settings.chainId, settings.cores),
+    readPaid: chainPaid(settings.rpc, settings.chainId, settings.cores, settings.tip),
     ...(settings.lists?.length ? { readSaid: saidIn(settings.lists, settings.rpc, settings.chainId, settings.cores) } : {}),
     ...(log ? { log } : {}),
   };

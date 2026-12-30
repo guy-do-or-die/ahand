@@ -487,10 +487,36 @@ test("a described address with no link is the public view: the title matched aga
   await page.goto(open.address.slice(0, open.address.indexOf("#")));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toContainText(open.title);
-  await expect(page.getByTestId("hand-no-link")).toHaveText("To pass it on or help, open the link you were sent.");
+  // Why there is nothing to press, and where a whole link is from: true after a reload and of a copied address alike.
+  const note = page.getByTestId("hand-no-link");
+  await expect(note).toContainText("This address has no key, so you can't help or pass the hand on from here.");
+  await expect(note).toContainText("ask the sender to press “Someone I know” and send you the new link.");
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expect(page.getByTestId("hand-tab-only")).toHaveCount(0);
+});
+
+test("a mark a sentence left after a link does not stop it: the hand opens with both its buttons", async ({ page }) => {
+  const open = fixture("public");
+  for (const mark of [".", ",", ")", "».", "?"]) {
+    await page.goto("about:blank");
+    await page.goto(open.address + mark);
+    await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "link");
+    await expect(page.getByTestId("hand-shake")).toBeEnabled();
+    await expect(page.getByTestId("hand-give")).toBeEnabled();
+  }
+  // The address with nothing after #: the same public view as without the mark.
+  const bare = open.address.slice(0, open.address.indexOf("#"));
+  for (const address of [`${bare.split("?")[0]!}.`, `${bare}.`]) {
+    await page.goto(address);
+    await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
+    await expect(page.getByTestId("hand-no-link")).toBeVisible();
+  }
+  // A link broken in its middle is still refused.
+  await page.goto("about:blank");
+  await page.goto(`${open.address.slice(0, -6)}.${open.address.slice(-6)}`);
+  await expect(page.getByTestId("hand-shake")).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("This link is damaged.");
 });
 
 test("a hand with no reward says so and never shows $0; the address bar keeps no fragment", async ({ page }) => {

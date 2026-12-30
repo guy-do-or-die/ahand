@@ -90,6 +90,7 @@ const en = {
   "give.thread.title": "Messages",
   "give.thread.empty": "The raiser's replies appear here.",
   "give.thread.raiser": "The raiser",
+  "give.thread.tip": "Tip for your answer: {amount}",
   "give.thread.reply": "Write to the raiser",
   "give.gist.waits": "The details go after the raiser replies, while this page is open.",
   "give.gist.good": "The raiser's reply leaves you the right to a 👎.",
