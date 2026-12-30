@@ -97,6 +97,15 @@ describe("a thanked Hand's list from the record of its raise", () => {
     expect(await raisedListOf(CHAIN, CORE, 9n, dataHash, () => ({ master: LATER, turn: 1, repeats: true }) as Unlocked)).toBeUndefined();
   });
 
+  test("a Hand raised where no relay was set up names no inbox: its record gives the list from its words alone, with no keys here", async () => {
+    await fresh();
+    const { record } = await raisedUnder(FIRST, 12n);
+    const { dataHash } = describeHand({ mode: "hidden", title: TITLE, salt: SALT });
+    await put("hands", record);
+    const list = await raisedListOf(CHAIN, CORE, 12n, dataHash, () => undefined);
+    expect(list && holdsList(dataHash, list)).toBe(true);
+  });
+
   test("a sealed or empty record is passed over", async () => {
     await fresh();
     const { record, dataHash } = await raisedUnder(FIRST, 10n);

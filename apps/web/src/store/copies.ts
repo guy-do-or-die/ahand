@@ -633,19 +633,18 @@ export async function isRaised(r: HandRecord, at: Pick<Opening, "signed" | "sess
 /**
  * The description a Hand's record stands for, made again from the raiser's own words and the
  * Hand's keys (its own secrets where the record carries them, else the master of its turn), the
- * one of its three shapes whose dataHash is `dataHash`: undefined when none is, or when the record
- * has neither the secrets nor a master here. A Hand raised where no relay was set up names no
- * inbox, and an older one no reply key. Throws for words or keys that make no Hand.
+ * one of its three shapes whose dataHash is `dataHash`: undefined when none is. A Hand raised where
+ * no relay was set up names no inbox, and an older one no reply key; so a record with neither the
+ * secrets nor a master here is tried in that shape alone, from its words. Throws for words or keys
+ * that make no Hand.
  */
 export async function describedOf(r: HandRecord, session: Pick<Unlocked, "master" | "turn" | "earlier"> | undefined, dataHash: Hex): Promise<Described | undefined> {
   const master = session && masterFor(session, r);
   const inboxSecret = r.inboxSecret ?? (master && (await inboxSecretOf(master, r.book, r.n)));
-  if (!inboxSecret) return undefined;
-  const { publicKeyOf } = await import("@ahand/deliver");
-  const inbox = publicKeyOf(inboxSecret) as Hex;
-  const secret = r.replySecret ?? (master && (await replySecretOf(master, r.book, r.n)));
+  const inbox = inboxSecret ? ((await import("@ahand/deliver")).publicKeyOf(inboxSecret) as Hex) : undefined;
+  const secret = inbox ? (r.replySecret ?? (master && (await replySecretOf(master, r.book, r.n)))) : undefined;
   const reply = secret && replyAddressOf(secret);
-  for (const names of [...(reply ? [{ inbox, reply }] : []), { inbox }, {}]) {
+  for (const names of [...(inbox && reply ? [{ inbox, reply }] : []), ...(inbox ? [{ inbox }] : []), {}]) {
     const described = describeHand({ mode: r.mode, title: r.title, ...(r.content !== undefined ? { content: r.content } : {}), ...(r.salt && r.mode !== "public" ? { salt: r.salt } : {}), ...names });
     if (described.dataHash.toLowerCase() === dataHash.toLowerCase()) return described;
   }
