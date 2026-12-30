@@ -47,10 +47,10 @@ A `getHand` for `openAddress` and `viewOf` that fails closed: any chain or Core 
 ### `readHand`
 
 ```ts
-readHand(client: PublicClient, core: Address, handId: bigint): Promise<{ coreHand: CoreHand; hand: Hand; stateAt(now: number): HandState; }>
+readHand(client: PublicClient, core: Address, handId: bigint): Promise<{ coreHand: CoreHand; hand: Hand; stateAt(now: number): HandState; shakesCount?: number; }>
 ```
 
-Reads `hands(id)`. `stateAt(now)` takes a block's timestamp, never the device's clock. (`src/chain.ts`)
+Reads `hands(id)`, and `thanks(id)` for a closed Hand. `stateAt(now)` takes a block's timestamp, never the device's clock. `shakesCount` is there for a thanked Hand only: the number of Shakes on the route Core paid, as `thanks(id)` keeps it. (`src/chain.ts`)
 
 ### `readDescription`
 
@@ -1991,10 +1991,10 @@ A Hand's events from `fromBlock` to `toBlock` (default: the latest), window by w
 ### `readThank`
 
 ```ts
-readThank(client: PublicClient, core: Address, handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex; }>
+readThank(client: PublicClient, core: Address, handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex; shakesCount: number; }>
 ```
 
-Reads `thanks(id)`: the hash of the thanked Give and what the raiser stated with the thank; zero hashes while nothing was thanked. (`src/chain.ts`)
+Reads `thanks(id)`: the hash of the thanked Give, what the raiser stated with the thank and the number of Shakes on the route Core paid (Shake entries, not people); zero hashes and 0 while nothing was thanked. (`src/chain.ts`)
 
 ### `setLogWindow`
 

@@ -1055,7 +1055,7 @@ class Life {
       this.held("what a payee has after a thank", { came, waits }, { came: is.has - was.has, waits: is.waits - was.waits }, { ...detail, payee });
     }
 
-    this.held("what a thank left", { giveHash: judged.hash, dataHash: stated ?? zeroHash }, await readThank(client, stage.core, raised.id));
+    this.held("what a thank left", { giveHash: judged.hash, dataHash: stated ?? zeroHash, shakesCount: signedShakes.length }, await readThank(client, stage.core, raised.id));
     this.held("whom a thank names", { giveHash: judged.hash, giver: signedGive.give.signer, claimBps: signedGive.give.claimBps, shakesCount: signedShakes.length }, await readThankedGiver(client, stage.core, raised.id));
     this.held("a thank read back from its input", { signedShakes: written.signedShakes, signedGive: written.signedGive }, thankInputOf(call.data, raised.hand, judged.hash!), detail);
   }
