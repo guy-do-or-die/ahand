@@ -3,7 +3,7 @@ import { CORE_ABI, TIP_ABI, type Give, type HandLog, type SignedShake } from "@a
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
 import { readMoney } from "../../ui/judge";
-import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, passersKept, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, tipStops, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, tipPaysPasses, tipStops, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -268,19 +268,32 @@ describe("a helper who tips the passes after the thanks", () => {
   });
 });
 
-describe("passersKept: the passes a tip along the route pays", () => {
+describe("tipPaysPasses: whether a tip from the helper pays a pass anything", () => {
+  const TIP = "0x00000000000000000000000000000000000071b0" as Address;
+  const SIGNALS = "0x00000000000000000000000000000000000051a1" as Address;
+  const ctx = { tipper: GIVER, tip: TIP, core: CORE, raiser: RAISER, token: TOKEN, signals: SIGNALS };
+
   test("no share, no pass to tip", () => {
-    expect(passersKept([])).toBe(0);
-    expect(passersKept([shake(A, 10_000, 10_000), shake(B, 10_000, 10_000, KEY2)])).toBe(0);
+    expect(tipPaysPasses([], give(10_000), ctx)).toBe(false);
+    expect(tipPaysPasses([shake(A, 10_000, 10_000), shake(B, 10_000, 10_000, KEY2)], give(10_000), ctx)).toBe(false);
   });
 
-  test("each pass that kept a share and names its payee counts", () => {
-    expect(passersKept([shake(A, 10_000, 9_500), shake(B, 9_500, 9_500, KEY2)])).toBe(1);
-    expect(passersKept([shake(A, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)])).toBe(2);
+  test("a pass that kept a share for someone else is paid", () => {
+    expect(tipPaysPasses([shake(A, 10_000, 9_500), shake(B, 9_500, 9_500, KEY2)], give(9_500), ctx)).toBe(true);
+  });
+
+  test("a share for the helper themself stays, so it pays no pass", () => {
+    expect(tipPaysPasses([shake(GIVER, 10_000, 9_500)], give(9_500), ctx)).toBe(false);
+    expect(tipPaysPasses([shake(GIVER, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)], give(9_200), ctx)).toBe(true);
+  });
+
+  test("a route that pays Signals' or the token's own address is not tipped at all", () => {
+    expect(tipPaysPasses([shake(SIGNALS, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)], give(9_200), ctx)).toBe(false);
+    expect(tipPaysPasses([shake(TOKEN, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)], give(9_200), ctx)).toBe(false);
   });
 
   test("a share with no payee is not counted (Core refuses it as AnonymousMargin)", () => {
-    expect(passersKept([shake(zeroAddress, 10_000, 9_500)])).toBe(0);
+    expect(tipPaysPasses([shake(zeroAddress, 10_000, 9_500)], give(9_500), ctx)).toBe(false);
   });
 });
 

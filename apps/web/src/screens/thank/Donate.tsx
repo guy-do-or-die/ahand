@@ -19,13 +19,13 @@ import { baresTitle, countAfter } from "../down/model";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
 import { donatedIn, donorOf, fundsFor, marksOf, marksText, minterOf, readDonationPlace } from "./donation";
-import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
+import { useThankedGive } from "./thanked";
 
 /**
  * What either side of a thanked Hand can still leave in Signals: a quiet row that opens under
  * itself, never by itself. It stands under the raiser's receipt on /thank and last on the raiser's
  * page of the Hand, and last on the page of the helper's own thanked answer, under the line that
- * says it was thanked (`HelperDonate`). Nothing is asked of a person who leaves it shut.
+ * says it was thanked (give/Mine.tsx `HelperThanked`). Nothing is asked of a person who leaves it shut.
  *
  * Where the Hand has a reward in the token Signals counts in, the row is money to a fund (Signals
  * `donate`), with the marks that appear with it. The sum is always 1 % of the reward, which
@@ -373,23 +373,4 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
 export function RaiserDonate({ chainId, core, handId, hand, state }: { chainId: number; core: Address; handId: bigint; hand: CoreHand; state: string | undefined }) {
   const { give, list } = useThankedGive(chainId, core, handId, config.signals ? state : undefined, hand.dataHash);
   return give ? <Donate side="asking" chainId={chainId} core={core} handId={handId} hand={hand} give={give} list={list} /> : null;
-}
-
-/**
- * On the page of an answer this device sent, once the Hand was thanked for that very answer: the
- * line that says so, which the page says nowhere else, and under it the row. The line stands where
- * the row does not too: with a one-time key, with its 🙌 recorded already.
- */
-export function HelperDonate({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
-  const handId = BigInt(hand.handId);
-  const read = useHand(config.signals ? (hand.core as Address) : undefined, handId, hand.chainId);
-  const give = useOwnThanked(config.signals ? read.data?.state : undefined, hand, giveLink);
-  return give && read.data ? (
-    <div className="flex flex-col">
-      <p className="ah-label m-0 pt-3" data-testid={TID.my.givenThanked}>
-        {t("thank.fund.thanked")}
-      </p>
-      <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={read.data.coreHand} give={give} />
-    </div>
-  ) : null;
 }

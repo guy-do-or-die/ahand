@@ -3,13 +3,12 @@ import { useEffect } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
-import { config } from "../../config";
+import { config, PAYEE_CONTRACTS } from "../../config";
 import { navigate } from "../../router";
 import { rememberText } from "../../store/memory";
 import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
-import { navigate } from "../../router";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang, Loading } from "../../ui";
 import { handPath } from "../../chain/paths";
@@ -21,9 +20,9 @@ import { useHeld } from "./signed-reply";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
-import { HelperDonate } from "../thank/Donate";
+import { Donate } from "../thank/Donate";
 import { CameByLink, OpenShelf, OtherDevice } from "./OtherDevice";
-import { passersKept } from "../thank/model";
+import { tipPaysPasses } from "../thank/model";
 import { useOwnThankedRoute, type PlaceOfHand } from "../thank/thanked";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
@@ -173,8 +172,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
       </div>
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand)} label={t("my.openHand")} />
-        <HelperDonate hand={hand} giveLink={record.giveLink} />
-        <HelperTip hand={hand} giveLink={record.giveLink} />
+        <HelperThanked hand={hand} giveLink={record.giveLink} />
       </Rows>
     </div>
   );
@@ -258,28 +256,57 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
 
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand)} label={t("my.openHand")} />
-        <HelperDonate hand={hand} giveLink={envelope.giveLink} />
-        <HelperTip hand={hand} giveLink={envelope.giveLink} />
+        <HelperThanked hand={hand} giveLink={envelope.giveLink} />
       </Rows>
     </div>
   );
 }
 
 /**
- * Once the Hand was thanked for this answer, a tip from the helper's own money to those who passed
- * it on: one quiet row that hands this answer's own link to /tip, as the raiser's card does
- * (my/Answer.tsx). It stands only where Tip stands over the build's Core and a pass on the answer's
- * route kept a share, since a tip pays each pass its kept share and nothing more, and a share for
- * the helper stays with the helper. Before the thanks it would put the route on the chain early.
+ * On the page of an answer this device sent, once the Hand was thanked for that very answer: the
+ * line that says so, which the page says nowhere else, then a tip from the helper's own money to
+ * those who passed it on, then what can still be left in Signals (thank/Donate.tsx). The Hand and
+ * the thanks are read once for all three, so none of them stands before the others are known. The
+ * line stands where neither row does too: with a one-time key, with its 🙌 recorded already.
+ *
+ * The tip is one quiet row that hands this answer's own link to /tip, as the raiser's card does
+ * (my/Answer.tsx). It stands only where Tip stands over the build's Core and a tip from the helper
+ * would pay a pass on the answer's route (model.ts `tipPaysPasses`): a tip pays each pass its kept
+ * share and nothing more, and a share for the helper stays with the helper. The helper is the
+ * Give's payee, and the account in, if one is, must be that payee: from any other the Give's own
+ * share would leave as well. Before the thanks it would put the route on the chain early. Donate
+ * comes last, after its own reads, so nothing that already stands moves for it.
  */
-function HelperTip({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
+function HelperThanked({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
+  const handId = BigInt(hand.handId);
   const tippable = config.tip !== null && config.cores.canonical !== null && hand.chainId === config.chain.id && isAddressEqual(hand.core as Address, config.cores.canonical);
-  const read = useHand(tippable ? (hand.core as Address) : undefined, BigInt(hand.handId), hand.chainId);
-  const route = useOwnThankedRoute(tippable ? read.data?.state : undefined, hand, giveLink);
-  if (!route || !giveLink || passersKept(route.signedShakes) === 0) return null;
+  const reads = config.signals !== undefined || tippable;
+  const read = useHand(reads ? (hand.core as Address) : undefined, handId, hand.chainId);
+  const route = useOwnThankedRoute(reads ? read.data?.state : undefined, hand, giveLink);
+  const wallet = useWallet();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
+  if (!route || !read.data) return null;
+  const { give, signedShakes } = route;
+  const coreHand = read.data.coreHand;
+  const tipper = account ?? give.payee;
+  const tips =
+    tippable &&
+    giveLink !== undefined &&
+    isAddressEqual(tipper, give.payee) &&
+    tipPaysPasses(signedShakes, give, { tipper, tip: config.tip!, core: hand.core as Address, raiser: coreHand.raiser, token: coreHand.token, signals: PAYEE_CONTRACTS.signals });
   const tip = () => {
-    rememberText(giveLink, "handover");
+    rememberText(giveLink!, "handover");
     navigate("/tip");
   };
-  return <Row label={t("my.mine.tipPassers")} onPress={tip} testId={TID.my.givenTip} />;
+  return (
+    <>
+      {config.signals ? (
+        <p className="ah-label m-0 pt-3" data-testid={TID.my.givenThanked}>
+          {t("thank.fund.thanked")}
+        </p>
+      ) : null}
+      {tips ? <Row label={t("my.mine.tipPassers")} onPress={tip} testId={TID.my.givenTip} /> : null}
+      {config.signals ? <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={coreHand} give={give} /> : null}
+    </>
+  );
 }

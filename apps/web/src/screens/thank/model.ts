@@ -73,12 +73,14 @@ export function predictTip(amount: bigint, signedShakes: readonly SignedShake[],
 }
 
 /**
- * How many passes on a route kept a share and name who gets it: those a tip along the route pays
- * beside the Give's payee (AHandTip splits a tip only by the signed margins). With none, a tip from
- * the giver who is the Give's own payee moves nothing.
+ * Whether a tip along this route from `tipper` would pay a pass anything: a pass kept a share
+ * (AHandTip splits a tip only by the signed margins) for someone other than the tipper, Tip or
+ * Core, whose share would stay, and no payee on the route is one a tip is never sent to
+ * (`tipStops`). Any amount says it: the largest share of a tip is worked out of one this large.
  */
-export function passersKept(signedShakes: readonly SignedShake[]): number {
-  return signedShakes.filter(({ shake }) => shake.claimBps > shake.nextClaimBps && !isAddressEqual(shake.payee, zeroAddress)).length;
+export function tipPaysPasses(signedShakes: readonly SignedShake[], give: Give, ctx: PayeeContext & { tipper: Address; tip: Address }): boolean {
+  if (tipStops(predictPayouts(0n, signedShakes, give), ctx).length > 0) return false;
+  return predictTip(10n ** 30n, signedShakes, give, ctx).some((row) => row.kind === "passed" && row.amount > 0n && !isAddressEqual(row.payee, zeroAddress));
 }
 
 /**
