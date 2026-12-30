@@ -1,4 +1,4 @@
-import { CORE_ABI, DATA_FORMAT, findLaterHands, giveHash, handLogsAt, mintRaiseCall, mintShakeCall, mintThankCall, namesAuthor, readHand, routeOf, type Call, type CoreHand, type HandRecord, type SignalsList } from "@ahand/sdk";
+import { CORE_ABI, DATA_FORMAT, findLaterHands, giveHash, handLogsAt, LATER_HANDS_BATCH, LATER_HANDS_CAP, mintRaiseCall, mintShakeCall, mintThankCall, namesAuthor, readHand, routeOf, type Call, type CoreHand, type HandRecord, type SignalsList } from "@ahand/sdk";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { encodeAbiParameters, isAddressEqual, keccak256, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
@@ -82,9 +82,10 @@ export interface HandFacts {
 }
 
 /**
- * What waits to be recorded for the viewer, oldest first: the hands they raised whose ✋ nobody has
- * recorded, the thanked hands this device passed on for them whose 🤝 they have not taken, and the
- * thanked hands they raised whose 🙏 nobody has minted, the last two each with the call that takes it.
+ * What waits to be recorded for the viewer: the hands they raised whose ✋ nobody has recorded,
+ * oldest first, the thanked hands whose route names them as a Shake's payee and whose 🤝 they have
+ * not taken, and the thanked hands they raised whose 🙏 nobody has minted, the last two each with
+ * the call that takes it.
  */
 export interface Waiting {
   raise: bigint[];
@@ -128,11 +129,36 @@ export function isDowned(read: SignalsRead | undefined): boolean {
   return read !== undefined && (read.downed > 0n || (read.counts[SIGNAL_ROWS.findIndex((row) => row.id === SIGNAL_DOWN)] ?? 0n) > 0n);
 }
 
-/** Many reads in one request through the forwarder (Multicall3's `aggregate3`); each alone where there is none. */
+/** Many reads in one request through the forwarder (Multicall3's `aggregate3`), as many as `findLaterHands` puts in one, one request after another; each alone where there is none. */
 async function readEach<T>(client: PublicClient, forwarder: Address | null | undefined, contracts: { address: Address; abi: unknown; functionName: string; args: unknown[] }[]): Promise<T[]> {
   if (contracts.length === 0) return [];
-  if (forwarder) return (await client.multicall({ contracts: contracts as never, multicallAddress: forwarder, allowFailure: false })) as T[];
-  return (await Promise.all(contracts.map((one) => client.readContract(one as never)))) as T[];
+  if (!forwarder) return (await Promise.all(contracts.map((one) => client.readContract(one as never)))) as T[];
+  const read: T[] = [];
+  for (let from = 0; from < contracts.length; from += LATER_HANDS_BATCH) {
+    read.push(...((await client.multicall({ contracts: contracts.slice(from, from + LATER_HANDS_BATCH) as never, multicallAddress: forwarder, allowFailure: false, batchSize: 0 })) as T[]));
+  }
+  return read;
+}
+
+/** A Hand as the look for what waits needs it: whose it is, and whether it closed. */
+interface Numbered {
+  handId: bigint;
+  raiser: Address;
+  closedAt: number;
+}
+
+/**
+ * Every Hand of Core by its number, newest first, at most as many as `findLaterHands` reads: one
+ * read of `hands(id)` each, 200 a request through the forwarder, and no log. The same reads that
+ * find the account's own Hands (`handsOf`) say which Hands of others were closed, so the look for
+ * a 🤝 named on the chain costs no request more than the one for the account's ✋.
+ */
+async function everyHand(client: PublicClient, at: SignalsPlace): Promise<Numbered[]> {
+  const newest = await client.readContract({ address: at.core, abi: CORE_ABI, functionName: "handsCount" });
+  const reads = newest < BigInt(LATER_HANDS_CAP) ? Number(newest) : LATER_HANDS_CAP;
+  const ids = Array.from({ length: reads }, (_, back) => newest - BigInt(back));
+  const hands = await readEach<readonly [Address, number, number, number]>(client, at.forwarder, ids.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "hands", args: [handId] })));
+  return ids.map((handId, index) => ({ handId, raiser: hands[index]![0], closedAt: Number(hands[index]![3]) }));
 }
 
 /**
@@ -233,38 +259,45 @@ export interface WaitingWays {
  * What waits for the viewer, read once when their sheet opens and again after something was
  * recorded, never on every block.
  *
- * ✋: the hands the account raised (`handsOf`), less those Signals holds a ✋ for (`raiseMinted`,
- * all in one request).
+ * ✋: the hands the account raised, found by their numbers with every other Hand of Core
+ * (`everyHand`), less those Signals holds a ✋ for (`raiseMinted`, all in one request).
  *
- * 🤝: the Hands this device passed on with the account as the Shake's payee (`passes`, the device's
- * own record: no log is searched for them, so a Hand passed on from another device is not found
- * here), one a Hand and none of the account's own. Core is asked which were thanked, then Signals
- * which of those it holds a 🤝 for, each in one request: so no node hears which account passed on a
- * Hand before the thank has made that public. Only for what is left the route is read where
- * the thank is (`shakeCallOf`), one Hand after another, until a batch is found.
+ * 🤝, from two places, one a hand and none of the account's own:
+ *
+ * - the Hands this device passed on with the account as the Shake's payee (`passes`, the device's
+ *   own records and those of the pass that came from the account's other devices). Core is asked
+ *   which were thanked, then Signals which of those it holds a 🤝 for, each in one request: so no
+ *   node hears which account passed on a Hand before the thank has made that public. Only for what
+ *   is left the route is read where the thank is (`shakeCallOf`), one Hand after another, until a
+ *   batch is found.
+ * - every other thanked Hand of Core that is not the account's own, for a pass this device has no
+ *   record of (made on a device whose records never came here). Asked the same way, Core which
+ *   were thanked and Signals which of those it holds a 🤝 of the account's for, then the route of
+ *   each where its thank is, newest first, `SHAKE_BATCH` of them a look at most. This tells the
+ *   node nothing it does not learn already: the account is named to it on every block
+ *   (`readSignals`), the same is asked of every thanked Hand alike, and the Hands whose route is
+ *   read are picked by their number, not by anything this device knows of a pass. A route is
+ *   public since its thank, whose `Shaken` names each payee.
  *
  * 🙏: of the same hands the account raised, those Core says were thanked and for which Signals
  * records nobody as having asked (`minted`), each in one request. Only for what is left the call is
  * made (`thankCallOf`), one Hand after another, until a batch is found.
  *
  * A Hand whose read fails is left out, and waits for the next look. A Hand of which nothing can ever
- * come here, thanked along a route that does not name the account, or whose list names an author,
- * goes into `never`, which the caller keeps, and is not read again, so such Hands neither stand in
- * the way of the ones that can be taken nor cost a read each look.
+ * come here, thanked along a route that does not name the account, whose 🤝 Signals holds already,
+ * or whose list names an author, goes into `never`, which the caller keeps, and is not read again,
+ * so such Hands neither stand in the way of the ones that can be taken nor cost a read each look.
  */
 export async function readWaiting(client: PublicClient, at: SignalsPlace, account: Address, passes: readonly bigint[], ways: WaitingWays = {}): Promise<Waiting> {
   const { never = new Set<bigint>(), listOf, shakeOf = shakeCallOf, thankOf = thankCallOf } = ways;
-  const raised = await handsOf(client, at, account);
+  const every = await everyHand(client, at);
+  const raised = every.filter((hand) => isAddressEqual(hand.raiser, account)).map((hand) => hand.handId).reverse();
   const recorded = await readEach<boolean>(client, at.forwarder, raised.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [handId] })));
   const raise = raised.filter((_, index) => !recorded[index]);
 
-  const passed = [...new Set(passes)].filter((handId) => !raised.includes(handId) && !never.has(handId));
-  const thanks = await readEach<readonly [Hex, Hex]>(client, at.forwarder, passed.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] })));
-  const thanked = passed.filter((_, index) => thanks[index]![0] !== zeroHash);
-  const taken = await readEach<boolean>(client, at.forwarder, thanked.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] })));
-  const open = thanked.filter((_, index) => !taken[index]);
   const shake: Waiting["shake"] = [];
-  for (const handId of open) {
+  const passed = [...new Set(passes)].filter((handId) => !raised.includes(handId) && !never.has(handId));
+  for (const handId of await untaken(client, at, account, passed)) {
     if (shake.length === SHAKE_BATCH) break;
     try {
       const call = await shakeOf(client, at.signals, at.core, handId, account);
@@ -273,6 +306,22 @@ export async function readWaiting(client: PublicClient, at: SignalsPlace, accoun
     } catch {
       // Not read: the next look asks again.
     }
+  }
+  const named = every.filter((hand) => hand.closedAt !== 0 && !isAddressEqual(hand.raiser, account) && !passes.includes(hand.handId) && !never.has(hand.handId)).map((hand) => hand.handId);
+  try {
+    const open = await untaken(client, at, account, named, never);
+    for (const handId of open.slice(0, SHAKE_BATCH)) {
+      if (shake.length === SHAKE_BATCH) break;
+      try {
+        const call = await shakeOf(client, at.signals, at.core, handId, account);
+        if (call) shake.push({ handId, call });
+        else never.add(handId);
+      } catch {
+        // Not read: the next look asks again.
+      }
+    }
+  } catch {
+    // Not read: what this device passed on is offered all the same.
   }
 
   const own = raised.filter((handId) => !never.has(handId));
@@ -292,6 +341,19 @@ export async function readWaiting(client: PublicClient, at: SignalsPlace, accoun
     }
   }
   return { raise, shake, thank };
+}
+
+/**
+ * Of these Hands, those Core says were thanked and Signals holds no 🤝 of the account's for, in
+ * their order: Core is asked first, so the account is named to Signals only with a Hand whose thank
+ * made its route public. Those Signals holds one for go into `taken`.
+ */
+async function untaken(client: PublicClient, at: SignalsPlace, account: Address, hands: bigint[], taken?: Set<bigint>): Promise<bigint[]> {
+  const thanks = await readEach<readonly [Hex, Hex]>(client, at.forwarder, hands.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] })));
+  const thanked = hands.filter((_, index) => thanks[index]![0] !== zeroHash);
+  const held = await readEach<boolean>(client, at.forwarder, thanked.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] })));
+  for (const [index, handId] of thanked.entries()) if (held[index]) taken?.add(handId);
+  return thanked.filter((_, index) => !held[index]);
 }
 
 type SignalRow = (typeof SIGNAL_ROWS)[number];

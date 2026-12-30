@@ -135,6 +135,74 @@ describe("the 🤝 one look finds", () => {
   });
 });
 
+describe("the 🤝 the chain names", () => {
+  test("a thanked Hand of somebody else whose route names the account is offered with no pass kept here, newest first and a batch of routes a look; one that names another is read once", async () => {
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 30n;
+      // Hand 1 is the account's own; the rest somebody else's, all closed.
+      if (name === "hands") return handOf(args[0] === 1n ? ACCOUNT : OTHER);
+      if (name === "raiseMinted") return true;
+      // Hand 2 went back to its raiser; every other one was thanked.
+      if (name === "thanks") return [args[0] === 2n ? ZERO : THANKED, ZERO];
+      // Hand 29's 🤝 is the account's already.
+      if (name === "shakeMinted") return args[0] === 29n && args[1] === ACCOUNT;
+      if (name === "minted") return [ACCOUNT, false];
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const asked: bigint[] = [];
+    // The routes of Hands 3 and 27 name the account; Hand 26's could not be read.
+    let down = true;
+    const shakeOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => {
+      asked.push(handId);
+      if (handId === 26n && down) throw new Error("no answer");
+      return handId === 3n || handId === 27n ? { to: SIGNALS, data: "0x" } : undefined;
+    }) as never;
+    const never = new Set<bigint>();
+    const first = await readWaiting(client, PLACE, ACCOUNT, [], { never, shakeOf });
+    // Newest first, Hand 29 left out as taken, eight routes read.
+    expect(asked).toEqual([30n, 28n, 27n, 26n, 25n, 24n, 23n, 22n]);
+    expect(first.shake.map(({ handId }) => handId)).toEqual([27n]);
+    expect([...never].sort((a, b) => Number(a - b))).toEqual([22n, 23n, 24n, 25n, 28n, 29n, 30n]);
+    // Signals is asked of every thanked Hand alike, the account's own and the one that went back left out.
+    const held = seen.reads.filter(({ name }) => name === "shakeMinted");
+    expect(held).toHaveLength(28);
+
+    down = false;
+    asked.length = 0;
+    const second = await readWaiting(client, PLACE, ACCOUNT, [], { never, shakeOf });
+    expect(asked).toEqual([27n, 26n, 21n, 20n, 19n, 18n, 17n, 16n]);
+    expect(second.shake.map(({ handId }) => handId)).toEqual([27n]);
+    asked.length = 0;
+    for (let look = 0; look < 3; look++) await readWaiting(client, PLACE, ACCOUNT, [], { never, shakeOf });
+    // Hand 3 comes in its turn, on the fourth look, and the misses are never read again.
+    expect(asked.filter((handId) => handId === 3n)).toHaveLength(2);
+    expect(asked.filter((handId) => handId === 16n)).toHaveLength(0);
+  });
+
+  test("a Hand this device passed on is read the device's way, and is not read twice; a node that fails the chain's look leaves those offered", async () => {
+    const { client } = node((name, args) => {
+      if (name === "handsCount") return 3n;
+      if (name === "hands") return handOf(OTHER);
+      if (name === "raiseMinted") return true;
+      if (name === "thanks") return [THANKED, ZERO];
+      // The chain's look fails at Signals; the device's own pass was asked first.
+      if (name === "shakeMinted") {
+        if (args[0] !== 2n) throw new Error("no answer");
+        return false;
+      }
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const asked: bigint[] = [];
+    const shakeOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => {
+      asked.push(handId);
+      return { to: SIGNALS, data: "0x" };
+    }) as never;
+    const waiting = await readWaiting(client, PLACE, ACCOUNT, [2n], { shakeOf });
+    expect(waiting.shake.map(({ handId }) => handId)).toEqual([2n]);
+    expect(asked).toEqual([2n]);
+  });
+});
+
 describe("the 🙏 one look finds", () => {
   test("of the thanked Hands the account raised, those that record nobody as having asked; a list that names an author is read once, a read that failed is asked again", async () => {
     const { client, seen } = node((name, args) => {

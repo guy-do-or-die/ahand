@@ -586,8 +586,9 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
 }
 
 /**
- * For each account in on this page, the Hands of which nothing can ever wait for it here: those it
- * passed on that were thanked along another route, and those it raised whose list names an author.
+ * For each account in on this page, the Hands of which nothing can ever wait for it here: those
+ * thanked along a route that does not name it, those whose 🤝 it took, and those it raised whose
+ * list names an author.
  * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
 const NEVER = new Map<Address, Set<bigint>>();
@@ -630,7 +631,8 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
     };
   }, [judged, place, address]);
 
-  // The Hands this device passed on with this account as the Shake's payee: where a 🤝 can come from.
+  // The Hands this device passed on with this account as the Shake's payee, its own and those that came
+  // from the account's other devices: read first for a 🤝, before the chain's thanked routes are.
   // Only in the viewer's own sheet: anyone else's reads nothing this device keeps.
   const shaken = useShaken(own);
   // The account's records of its raises, which its other devices give this one: a 🙏 takes the
