@@ -5,6 +5,6 @@ import { join } from "node:path";
 test("the own sheet stands under the name its own page read, and names turned off ask nothing and forget it", () => {
   const run = Bun.spawnSync([process.execPath, "test", join(import.meta.dir, "person-names.case.tsx")], { cwd: join(import.meta.dir, "../..") });
   const said = `${run.stdout}${run.stderr}`;
-  expect(said).toMatch(/^ 2 pass$/m);
+  expect(said).toMatch(/^ 3 pass$/m);
   expect(run.exitCode, said).toBe(0);
 }, 60_000);

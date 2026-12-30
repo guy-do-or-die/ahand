@@ -77,17 +77,25 @@ export async function nameFits(name: string, source: ReadSource): Promise<boolea
 
 /**
  * Screens that ask no index while they are on (a hidden Hand's): one count of them, so a layer over
- * them (the person sheet) asks none either, whatever is pressed there.
+ * them (the person sheet) asks none either, whatever is pressed there. The count changes in a
+ * screen's effects, after the screen that follows it has already been drawn once, so whatever reads
+ * it while drawing is told again when it changes (`useIndexQuiet`).
  */
 let quietScreens = 0;
+const quietListeners = new Set<() => void>();
+function tellQuiet(): void {
+  for (const listener of quietListeners) listener();
+}
 
-/** While `on`, the page under it asks the index nothing (`indexQuietHere`). */
+/** While `on`, the page under it asks the index nothing (`useIndexQuiet`). */
 export function useQuietIndex(on: boolean): void {
   useEffect(() => {
     if (!on) return;
     quietScreens++;
+    tellQuiet();
     return () => {
       quietScreens--;
+      tellQuiet();
     };
   }, [on]);
 }
@@ -95,6 +103,16 @@ export function useQuietIndex(on: boolean): void {
 /** Whether a screen now on asks the index nothing: a layer over it then asks none either. */
 export function indexQuietHere(): boolean {
   return quietScreens > 0;
+}
+
+/** `indexQuietHere`, drawing the caller again when it changes: a screen that went away a moment after the next one came no longer keeps it quiet. */
+export function useIndexQuiet(): boolean {
+  return useSyncExternalStore(watchQuiet, indexQuietHere, indexQuietHere);
+}
+
+function watchQuiet(listener: () => void): () => void {
+  quietListeners.add(listener);
+  return () => quietListeners.delete(listener);
 }
 
 /** Whether a Farcaster name may stand on screen as it came: the same check as `nameFits`, at once. */

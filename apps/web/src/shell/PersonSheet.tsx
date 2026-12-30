@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, farcasterNameFits, forgetOwnName, indexQuietHere, keepOwnName, setNamesAsked, useNames, useNamesAsked, useOwnNameKept, type AccountName, type NameSource } from "../names";
+import { NAME_SOURCE, farcasterNameFits, forgetOwnName, keepOwnName, setNamesAsked, useIndexQuiet, useNames, useNamesAsked, useOwnNameKept, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
@@ -533,7 +533,7 @@ export function Other({ address, name: given, nameFrom: givenFrom, role, page = 
   const asks = page && given === undefined;
   const asked = useMemo(() => (asks ? [address] : []), [asks, address]);
   // Over a hidden Hand's screen nothing is asked: the name is then the worked-out one, as readers there see it.
-  const quiet = indexQuietHere();
+  const quiet = useIndexQuiet();
   const indexed = useNames(asked, asks && !quiet).get(address.toLowerCase());
   const inClient = useInMiniApp();
   // What the index said of the viewer's own account is kept, so their own sheet stands under it without asking.

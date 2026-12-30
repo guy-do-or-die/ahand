@@ -179,6 +179,38 @@ test("the own sheet stands under the name the index gave when the person pressed
   await act(async () => root.unmount());
 });
 
+test("the own page drawn in the same pass that takes a hidden Hand's screen away asks, keeps and shows its glyph once that screen is gone", async () => {
+  const { setNamesAsked, useQuietIndex, namesSaved, ownNameKept } = await import("../names");
+  const { TID } = await import("../testids");
+  const PersonScreen = (await import("../screens/person")).default;
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const settle = async () => {
+    for (let n = 0; n < 5; n++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  };
+  // Nothing kept from before: off forgets the own name, on asks again.
+  setNamesAsked(false);
+  setNamesAsked(true);
+  expect(ownNameKept(MILA as `0x${string}`)).toBeUndefined();
+  function Hidden() {
+    useQuietIndex(true);
+    return <p data-screen="hand" />;
+  }
+  // One root, as the router's: the page's code is loaded already, so it is drawn before the Hand's screen runs its cleanup.
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<Hidden />));
+  await act(async () => root.render(<PersonScreen params={{ account: MILA }} />));
+  await settle();
+  const block = host.querySelector(`[data-testid="${TID.person.block}"]`)!;
+  expect(block.querySelector("h2")!.textContent!.trim()).toBe("mila.eth");
+  expect(block.querySelector(`[data-testid="${TID.shell.personLink}"]`)).not.toBeNull();
+  await namesSaved();
+  expect(ownNameKept(MILA as `0x${string}`)?.name).toBe("mila.eth");
+  await act(async () => root.unmount());
+});
+
 test("a choice to ask no names, kept on a device whose storage answers late, holds from the first screen; one made in the visit is not undone by it", async () => {
   const { initNames, namesAsked, namesSaved, setNamesAsked, useNames } = await import("../names");
   const { createRoot } = await import("react-dom/client");
