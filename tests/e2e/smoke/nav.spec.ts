@@ -223,7 +223,7 @@ test("logging in from the header brings the person sheet connected: the header c
   const rows = sheet.locator(`[id="${await settings.getAttribute("aria-controls")}"] .ah-person__row > span:first-child`);
   expect((await rows.allTextContents()).slice(0, 5)).toEqual(["Language", "Theme", "Details", "Names from other services", "Keep links and replies unlocked"]);
   // At the right of "Details", before its switch, quiet words name the lens's key, only with a keyboard and a fine pointer (none on a phone);
-  // the switch itself names it for a screen reader. They are lighter than the language's word, so they do not read as the row's value.
+  // the switch itself names it for a screen reader. They are lighter than the language's word, and smaller and lighter than the hands' counts in the same quiet ink, so they do not read as the row's value.
   const key = sheet.getByTestId("shell-person-lens-key");
   const lens = sheet.getByTestId("shell-person-lens");
   await expect(key).toHaveText("key ?");
@@ -237,11 +237,14 @@ test("logging in from the header brings the person sheet connected: the header c
     const look = (el: Element) => {
       const style = getComputedStyle(el);
       const parts = style.color.match(/[\d.]+/g) ?? [];
-      return { weight: Number(style.fontWeight), alpha: parts.length > 3 ? Number(parts[3]) : 1 };
+      return { weight: Number(style.fontWeight), alpha: parts.length > 3 ? Number(parts[3]) : 1, size: parseFloat(style.fontSize) };
     };
     const [hint, word] = [await key.evaluate(look), await sheet.getByTestId("shell-person-lang").evaluate(look)];
     expect(hint.weight).toBeLessThan(word.weight);
     expect(hint.alpha).toBeLessThan(word.alpha);
+    const count = await sheet.getByTestId("shell-person-hands").locator(".ah-row__value").evaluate(look);
+    expect(hint.weight).toBeLessThan(count.weight);
+    expect(hint.size).toBeLessThan(count.size);
   } else await expect(key).toBeHidden();
   await expect(lens).toHaveAttribute("aria-keyshortcuts", "?");
 
