@@ -550,6 +550,40 @@ test("the hand that is up stays on its history entry: Back from the card and the
   await context.close();
 });
 
+test("the form is kept as it is typed: a reload brings the words and the choices back, and once the hand is up the form is empty", async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  const title = `A ladder for a day ${Date.now() % 100000}`;
+  const details = "Three metres, near the station.";
+  await compose(page, { title, details, reward: "50", days: 7 });
+  const chosen = (kind: string) => page.locator(`[data-testid="${kind}"][aria-checked="true"]`);
+
+  // A reload, as a social login's way back or a phone that dropped the tab makes one.
+  await page.reload();
+  await expect(page.getByTestId("raise-what")).toHaveValue(title, { timeout: 20_000 });
+  await expect(page.getByTestId("raise-details")).toHaveValue(details);
+  await expect(chosen("raise-reward-chip")).toHaveAttribute("data-value", "50");
+  await expect(chosen("raise-expiry-chip")).toHaveAttribute("data-value", "7");
+
+  // Emptied, it is not kept.
+  await page.getByTestId("raise-what").fill("");
+  await page.getByTestId("raise-details").fill("");
+  await page.reload();
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("raise-what")).toHaveValue("");
+
+  // Raised: the form left the tab before the hand went up, so it never comes back to be raised twice.
+  await compose(page, { title, details, reward: "5" });
+  await swipe(page, 1);
+  const { handId } = await upOf(page);
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`/my/raised/${handId}$`));
+  await page.goto("/raise");
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("raise-what")).toHaveValue("");
+  await expect(page.getByTestId("raise-details")).toHaveValue("");
+  await context.close();
+});
+
 test("the empty question field shows examples in turn: the landing's own set, held while the field has the focus, going on when it is left", async ({ browser }) => {
   const { context, page } = await fresh(browser);
   const field = page.getByTestId("raise-what");

@@ -58,8 +58,8 @@ import { privyReturning } from "./wallet/privy-mark";
 /**
  * How long a carried link stays good: ten minutes, by this device's clock. The trip is Privy's
  * window, the provider's own sign-in (a password, a second factor) and back: a minute or two. The
- * raise form's `KEPT_MS` (30 minutes) is the login window's whole limit, which covers fetching an
- * email code; no inbox lies on a social trip, and a link is a secret where the form is not.
+ * raise form is kept a day (screens/raise/kept.ts `KEPT_MS`) and across any reload: a link is a
+ * secret where the form is not.
  */
 export const CARRY_MS = 10 * 60_000;
 

@@ -20,7 +20,7 @@ import { ConnectSheet, connectedWallet, freeAccount, freeAtPress, ownWindow, use
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
-import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
+import { dropKeptRaise, keepRaise, takeKeptRaise } from "./kept";
 import {
   droppedSeen,
   lastDropped,
@@ -43,13 +43,6 @@ import { MODE_WORD, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
-
-/** This build logs in through Privy: the way in is "Log in", not "Connect a wallet". */
-const LOG_IN = config.privy !== undefined;
-
-/** The form kept across a social login, taken out of storage once per page load (React may mount the screen twice). */
-let kept: Promise<(RaiseForm & { used?: boolean }) | undefined> | undefined;
-const keptOnce = (): Promise<(RaiseForm & { used?: boolean }) | undefined> => (kept ??= takeKeptRaise());
 
 /**
  * /raise: one screen from a thought to a link. The compose surface, then the swipe,
@@ -182,33 +175,31 @@ export default function RaiseScreen() {
   const [raiseSent, setRaiseSent] = useState(false);
   const busy = useRef(false);
 
-  // Back from a social login (Privy's Google, Apple or X load /raise afresh): the form written
-  // before it comes back (kept.ts). Taken once as the screen opens; a form already typed into wins.
-  const typed = useRef(false);
-  typed.current = poster !== "" || details !== "";
-  /** This hand's first word was counted (count.ts): typing it again after a login is no second beginning. */
+  // The form as it was typed in this tab (kept.ts): back after a reload, a social login (Privy's
+  // Google, Apple or X load /raise afresh) or another screen. Taken out as the screen opens, at
+  // once, so the second mount React may make finds nothing to take twice.
+  /** This hand's first word was counted (count.ts): typing it again after a reload is no second beginning. */
   const begun = useRef(false);
   useEffect(() => {
-    if (!LOG_IN) return;
-    let open = true;
-    void keptOnce().then((form) => {
-      if (!open || !form || typed.current || form.used) return;
-      form.used = true;
-      begun.current = true;
-      const kept = splitPoster(form.poster, form.details);
-      setPoster(kept.title);
-      setDetails(kept.content);
-      setRewardKey(form.rewardKey);
-      if (form.custom !== undefined && /^[0-9]+$/.test(form.custom)) setCustom({ status: "ok", amount: BigInt(form.custom) });
-      setDays(form.days);
-      setMode(form.mode);
-      setMinClaimBps(form.minClaimBps);
-      setPayoutGasK(form.payoutGasK);
-    });
-    return () => {
-      open = false;
-    };
+    const form = takeKeptRaise();
+    if (!form) return;
+    begun.current = true;
+    const kept = splitPoster(form.poster, form.details);
+    setPoster(kept.title);
+    setDetails(kept.content);
+    setRewardKey(form.rewardKey);
+    if (form.custom !== undefined) setCustom({ status: "ok", amount: BigInt(form.custom) });
+    setDays(form.days);
+    setMode(form.mode);
+    setMinClaimBps(form.minClaimBps);
+    setPayoutGasK(form.payoutGasK);
   }, []);
+  // Written while the screen shows the form; emptied, removed. The swipe removes it as it leaves the form.
+  const keptCustom = rewardKey === "custom" && custom.status === "ok" ? custom.amount.toString() : undefined;
+  useEffect(() => {
+    if (phase.kind !== "compose") return;
+    keepRaise({ poster, details, rewardKey, ...(keptCustom !== undefined ? { custom: keptCustom } : {}), days, mode, minClaimBps, payoutGasK });
+  }, [phase.kind, poster, details, rewardKey, keptCustom, days, mode, minClaimBps, payoutGasK]);
 
   const ctx = useMemo<RaiseContext>(
     () => ({
@@ -377,22 +368,7 @@ export default function RaiseScreen() {
     setRaiseSent(false);
     void droppedSeen(ctx).catch(() => undefined);
     try {
-      // A social login leaves the page and comes back by a fresh load: the form goes with it (kept.ts).
-      const carry = LOG_IN && !(wallet.status === "connected" && wallet.address);
-      if (carry) {
-        void keepRaise({
-          poster,
-          details,
-          rewardKey,
-          ...(rewardKey === "custom" && custom.status === "ok" ? { custom: custom.amount.toString() } : {}),
-          days,
-          mode,
-          minClaimBps,
-          payoutGasK,
-        });
-      }
       const raiser = await ensureWallet();
-      if (carry) void dropKeptRaise();
       if (!raiser) {
         setPhase({ kind: "compose" });
         return;
@@ -408,6 +384,9 @@ export default function RaiseScreen() {
         setProblem({ id: "common.error.notFree" });
         return;
       }
+      // The form leaves the tab before the Hand can go up: a raised Hand never comes back to be raised
+      // again. A raise that fails brings the form back, and the screen writes it again.
+      dropKeptRaise();
       const outcome = await raise(draft, { ...ctx, maxExpiryPeriod: facts.cap }, {
         raiser,
         account: async () => (await connectedWallet())?.account.address,

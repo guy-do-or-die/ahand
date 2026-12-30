@@ -18,7 +18,7 @@ import type { Intent } from "../wallet/send";
  * | inbox   | Gives received or pasted, as give links, with first-seen times         | id             |
  * | outbox  | the giver's envelopes on their way (packages/deliver's OutboxStore)    | any string     |
  * | shaken  | Hands this device passed on: chain, handId, position, payee            | id             |
- * | prefs   | language, lens, theme; a raise form across a social login (≤ 30 min); whether an unlock is asked on every visit | name |
+ * | prefs   | language, lens, theme; whether an unlock is asked on every visit | name |
  * | vault   | one AES-GCM key per device, made non-extractable; under it, an account's kept unlock and key-file secret | "device", "unlock:…", "own:…" |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
  * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
@@ -319,8 +319,6 @@ export interface Prefs {
   lang?: "en" | "ru";
   lens?: boolean;
   theme?: "light" | "dark";
-  /** The raise form while a social login through Privy leaves the page and comes back (screens/raise/kept.ts). */
-  raiseForm?: KeptRaise;
   /** The raiser has sent a signed reply, under the line that says what it gives (screens/my/Answer.tsx). */
   signedReplySaid?: boolean;
   /** A Farcaster client has been asked once on this device to add the app, for notifications (notify.ts). */
@@ -333,26 +331,6 @@ export interface Prefs {
   cardInk?: boolean;
   /** Links and replies are unlocked anew on every visit, and nothing of an unlock is kept (store/keys.ts "kept unlocks"). */
   askUnlock?: boolean;
-}
-
-/**
- * A raise form not yet sent, kept only for the trip a social login makes away from the page and
- * back (Google, Apple, X through Privy load the page afresh). The raiser's own words, as `hands`
- * keeps them once raised; no seed, no key, no link. Taken out as /raise opens, used only within
- * half an hour of being written.
- */
-export interface KeptRaise {
-  poster: string;
-  details: string;
-  rewardKey: string;
-  /** A custom reward in the token's smallest units, as decimal digits. */
-  custom?: string;
-  days: number;
-  mode: Mode;
-  minClaimBps: number;
-  payoutGasK: number;
-  /** When it was written (the device's clock, ms). */
-  at: number;
 }
 
 /**

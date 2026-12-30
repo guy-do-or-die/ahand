@@ -1,12 +1,21 @@
-import "fake-indexeddb/auto";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
-import { closeDb, configureDb, loadPrefs } from "../../store/db";
-import { dropKeptRaise, keepRaise, KEPT_MS, takeKeptRaise, type RaiseForm } from "./kept";
+import type { RaiseForm } from "./kept";
 
-let run = 0;
-beforeEach(() => configureDb({ name: `ahand-kept-${run++}` }));
-afterEach(() => closeDb());
+/**
+ * The raise form kept in this tab as it is typed (kept.ts). Run in a happy-dom window, whose
+ * session storage stands in for the tab's; what is kept is seen only through kept.ts itself.
+ */
+
+let kept: typeof import("./kept");
+
+beforeAll(async () => {
+  GlobalRegistrator.register({ url: "http://127.0.0.1/" });
+  kept = await import("./kept");
+});
+afterAll(() => GlobalRegistrator.unregister());
+beforeEach(() => kept.dropKeptRaise());
 
 const FORM: RaiseForm = {
   poster: "Who can fix my bike's gears?",
@@ -19,27 +28,52 @@ const FORM: RaiseForm = {
   payoutGasK: 250,
 };
 
-describe("the raise form across a social login", () => {
-  test("kept while the login is open, taken back once as /raise opens, and gone from storage after", async () => {
-    await keepRaise(FORM, 1_000);
-    expect((await loadPrefs()).raiseForm).toEqual({ ...FORM, at: 1_000 });
-    expect(await takeKeptRaise(1_000 + KEPT_MS - 1)).toEqual(FORM);
-    expect((await loadPrefs()).raiseForm).toBeUndefined();
-    expect(await takeKeptRaise(1_000 + KEPT_MS - 1)).toBeUndefined();
+describe("the raise form kept in this tab", () => {
+  test("kept as typed: the last write is the one taken back", () => {
+    kept.keepRaise({ ...FORM, poster: "Who can" }, 1_000);
+    kept.keepRaise(FORM, 2_000);
+    expect(kept.takeKeptRaise(3_000)).toEqual(FORM);
   });
 
-  test("a login that ended on the page leaves nothing", async () => {
-    await keepRaise(FORM, 1_000);
-    await dropKeptRaise();
-    expect(await takeKeptRaise(1_000)).toBeUndefined();
+  test("taken once: a second look finds nothing", () => {
+    kept.keepRaise(FORM, 1_000);
+    expect(kept.takeKeptRaise(1_000)).toEqual(FORM);
+    expect(kept.takeKeptRaise(1_000)).toBeUndefined();
   });
 
-  test("older than half an hour, or written by a clock ahead of this one: removed and not filled in", async () => {
-    await keepRaise(FORM, 1_000);
-    expect(await takeKeptRaise(1_000 + KEPT_MS)).toBeUndefined();
-    expect((await loadPrefs()).raiseForm).toBeUndefined();
-    await keepRaise(FORM, 5_000);
-    expect(await takeKeptRaise(4_000)).toBeUndefined();
-    expect((await loadPrefs()).raiseForm).toBeUndefined();
+  test("dropped as the swipe leaves the form: a raised Hand never comes back", () => {
+    kept.keepRaise(FORM, 1_000);
+    kept.dropKeptRaise();
+    expect(kept.takeKeptRaise(1_000)).toBeUndefined();
+  });
+
+  test("dropped when the words are emptied, whatever the other choices hold", () => {
+    kept.keepRaise(FORM, 1_000);
+    kept.keepRaise({ ...FORM, poster: "  ", details: "\n" }, 2_000);
+    expect(kept.takeKeptRaise(2_000)).toBeUndefined();
+  });
+
+  test("details alone are kept, and a form with no custom reward comes back without one", () => {
+    const { custom: _custom, ...plain } = FORM;
+    kept.keepRaise({ ...plain, poster: "", rewardKey: "5" }, 1_000);
+    expect(kept.takeKeptRaise(1_000)).toEqual({ ...plain, poster: "", rewardKey: "5" });
+  });
+
+  test("older than a day, or written by a clock ahead of this one: removed and not filled in", () => {
+    kept.keepRaise(FORM, 1_000);
+    expect(kept.takeKeptRaise(1_000 + kept.KEPT_MS - 1)).toEqual(FORM);
+    kept.keepRaise(FORM, 1_000);
+    expect(kept.takeKeptRaise(1_000 + kept.KEPT_MS)).toBeUndefined();
+    expect(kept.takeKeptRaise(1_000)).toBeUndefined();
+    kept.keepRaise(FORM, 5_000);
+    expect(kept.takeKeptRaise(4_000)).toBeUndefined();
+    expect(kept.takeKeptRaise(5_000)).toBeUndefined();
+  });
+
+  test("a mode or a reward that is not one of the form's own is not filled in", () => {
+    kept.keepRaise({ ...FORM, mode: "open" as RaiseForm["mode"] }, 1_000);
+    expect(kept.takeKeptRaise(1_000)).toBeUndefined();
+    kept.keepRaise({ ...FORM, custom: "12.5" }, 1_000);
+    expect(kept.takeKeptRaise(1_000)).toBeUndefined();
   });
 });
