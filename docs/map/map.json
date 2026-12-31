@@ -10,13 +10,25 @@
         "external": "not ours",
         "app": "the site",
         "contract": "the contract"
+      },
+      "read": {
+        "How it works, with numbers": "https://github.com/guy-do-or-die/ahand/blob/main/docs/how-it-works.md",
+        "What aHand can't promise": "https://github.com/guy-do-or-die/ahand/blob/main/docs/limits.md",
+        "The words aHand uses": "https://github.com/guy-do-or-die/ahand/blob/main/docs/glossary.md",
+        "The whitepaper": "https://www.ahand.in/paper"
       }
     },
     {
       "id": "dev",
       "title": "For developers",
       "lead": "What runs, what talks to what, where the code is, what to change and how to run it.",
-      "details": true
+      "details": true,
+      "read": {
+        "Set up and run": "https://github.com/guy-do-or-die/ahand/blob/main/README.md",
+        "Every written page": "https://github.com/guy-do-or-die/ahand/blob/main/docs/README.md",
+        "The glossary": "https://github.com/guy-do-or-die/ahand/blob/main/docs/glossary.md",
+        "How to contribute": "https://github.com/guy-do-or-die/ahand/blob/main/CONTRIBUTING.md"
+      }
     }
   ],
   "linkBases": {
@@ -63,7 +75,7 @@
   },
   "tags": {
     "off": "off",
-    "local": "local only",
+    "local": "not deployed",
     "money": "holds rewards"
   },
   "strings": {
@@ -82,6 +94,7 @@
     "does": "What it does",
     "lost": "What stops or still works",
     "package": "Package",
+    "inTests": "in tests",
     "usedBy": "Used by",
     "outside": "Outside the repository",
     "picture": "Picture",

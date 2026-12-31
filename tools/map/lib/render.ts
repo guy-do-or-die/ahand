@@ -31,6 +31,7 @@ export interface Strings {
   lost: string;
   package: string;
   usedBy: string;
+  inTests: string;
   outside: string;
   picture: string;
   filter: string;
@@ -51,6 +52,8 @@ export interface Entry {
   lead: string;
   /** The language of its words, when it is not the page's. */
   lang?: string;
+  /** What to read beside it, by name: addresses. */
+  read?: Record<string, string>;
   /** Boxes that open their code, docs and what their loss stops. */
   details?: boolean;
   strings?: Partial<Strings>;
@@ -383,6 +386,12 @@ class Renderer {
     return `<nav class="neighbours">${link(same[at - 1], s.prev, "prev")}${link(same[at + 1], s.next, "next")}</nav>`;
   }
 
+  /** "Read more": what is written elsewhere, by name. */
+  private sources(links: [title: string, url: string][], entry: string): string {
+    if (!links.length) return "";
+    return `<p class="sources">${esc(this.strings(entry).docs)}: ${links.map(([title, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(title)}</a>`).join(" · ")}</p>`;
+  }
+
   private viewSection(item: Item & { view: View }): string {
     const { view } = item;
     const s = this.strings(item.entry);
@@ -397,7 +406,7 @@ class Renderer {
     });
     const rows = view.nodes.filter((node) => node.children.length === 0).map((node) => this.row(node, item));
     const written = view.sourcePath === undefined ? undefined : this.options.viewFile(view.sourcePath);
-    const sources = (view.links ?? []).map((link) => `<a href="${esc(this.href(link.url, written))}" target="_blank" rel="noopener">${esc(link.title ?? link.url)}</a>`);
+    const sources = (view.links ?? []).map((link): [string, string] => [link.title ?? link.url, this.href(link.url, written)]);
     return this.section(
       item,
       `view v-${view._type}`,
@@ -406,7 +415,7 @@ class Renderer {
         (view._type === "dynamic" ? `<div class="words"><h2>${esc(inTurn(view) ? s.steps : s.ways)}</h2>${inTurn(view) ? `<ol class="steps">${steps.join("")}</ol>` : `<ul class="steps ways">${steps.join("")}</ul>`}</div>` : "") +
         `<div class="words"><h2>${esc(s.boxes)}</h2><ul class="rows">${rows.join("")}</ul></div>` +
         (view._type === "element" && view.edges.length ? `<details class="arrows"><summary>${esc(s.arrows)}</summary><ul>${view.edges.map((edge) => `<li>${said(edge)}</li>`).join("")}</ul></details>` : "") +
-        (sources.length ? `<p class="sources">${esc(s.docs)}: ${sources.join(" · ")}</p>` : "") +
+        this.sources(sources, item.entry) +
         this.neighbours(item),
     );
   }
@@ -442,7 +451,7 @@ class Renderer {
     const at = (folder: string) => Object.values(this.model.elements).find((element) => list(element, "code").includes(folder));
     const rows = this.options.uses.map(({ name, users }) => {
       const element = at(`packages/${name.slice("@ahand/".length)}`);
-      return [`<code>${esc(name)}</code>`, esc(text(element?.summary)), users.map((folder) => `${esc(at(folder)?.title ?? folder)} ${this.file(folder)}`).join("<br>")];
+      return [`<code>${esc(name)}</code>`, esc(text(element?.summary)), users.map(({ folder, tests }) => `${esc(at(folder)?.title ?? folder)} ${this.file(folder)}${tests ? ` <small>${esc(s.inTests)}</small>` : ""}`).join("<br>")];
     });
     return this.table([s.package, s.does, s.usedBy], rows);
   }
@@ -520,7 +529,7 @@ class Renderer {
         .join("")}</div>${this.legend()}`,
     );
     const sections = entries.flatMap((entry) => [
-      this.section({ id: entry.id, entry: entry.id }, "digest", `<h1>${esc(entry.title)}</h1><p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}`),
+      this.section({ id: entry.id, entry: entry.id }, "digest", `<h1>${esc(entry.title)}</h1><p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}`),
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (

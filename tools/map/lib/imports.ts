@@ -78,8 +78,8 @@ function end(value: string | { model: string }): string {
 export interface Uses {
   /** The package's name, `@ahand/sdk`. */
   name: string;
-  /** Folders whose `package.json` asks for it. */
-  users: string[];
+  /** Folders whose `package.json` asks for it; `tests`: only to be tested with. */
+  users: { folder: string; tests: boolean }[];
 }
 
 /**
@@ -88,16 +88,17 @@ export interface Uses {
  */
 export function packageUses(root: string, files = tracked(root)): Uses[] {
   const manifests = files.filter((file) => /^(apps|packages|infra|tools)\b.*(^|\/)package\.json$/.test(file) && !file.includes("/api/"));
-  const uses = new Map<string, string[]>();
+  const uses = new Map<string, Uses["users"]>();
   for (const file of manifests) {
     const manifest = JSON.parse(readFileSync(join(root, file), "utf8")) as { name?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
     if (file.startsWith("packages/") && manifest.name && !uses.has(manifest.name)) uses.set(manifest.name, []);
     const names = new Set(Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }));
+    const tests = (name: string) => name in (manifest.devDependencies ?? {}) && !(name in (manifest.dependencies ?? {}));
     const paths = join(root, dirname(file), "tsconfig.json");
     if (existsSync(paths)) for (const [, name] of readFileSync(paths, "utf8").matchAll(/"(@ahand\/[\w-]+)"\s*:\s*\[/g)) names.add(name!);
-    for (const name of names) if (name.startsWith("@ahand/")) uses.set(name, [...(uses.get(name) ?? []), dirname(file)]);
+    for (const name of names) if (name.startsWith("@ahand/")) uses.set(name, [...(uses.get(name) ?? []), { folder: dirname(file), tests: tests(name) }]);
   }
-  return [...uses].filter(([name]) => existsSync(join(root, "packages", name.slice("@ahand/".length)))).map(([name, users]) => ({ name, users: users.sort() }));
+  return [...uses].filter(([name]) => existsSync(join(root, "packages", name.slice("@ahand/".length)))).map(([name, users]) => ({ name, users: users.sort((a, b) => a.folder.localeCompare(b.folder)) }));
 }
 
 /** The element whose code is exactly a folder. */
@@ -116,7 +117,7 @@ export function packageDrift(root: string, model: Export): string[] {
       continue;
     }
     const from = new Set(drawn.filter((relation) => relation.target === library.id).map((relation) => relation.source));
-    for (const folder of users) {
+    for (const { folder } of users) {
       const user = partAt(model, folder);
       if (user && !from.has(user.id)) out.push(`${folder} uses ${name}, and the model has no arrow ${user.id} -> ${library.id}`);
       if (user) from.delete(user.id);
