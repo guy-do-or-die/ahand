@@ -102,30 +102,39 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     };
   }, [cornered]);
 
-  // On a wide screen the panel stands in the middle of the window as it first opens, and then
-  // keeps its top there: a part opened inside it grows it downward, so the row pressed stays under
-  // the pointer instead of the panel centring itself again around it (components.css reads it).
-  // A new size of the window centres it again.
+  // On a wide screen the panel stands in the middle of the window, centred again whenever what it
+  // holds comes in or changes by itself. A press inside it keeps its top where it stands at that
+  // moment: a part the press opens grows the panel downward, so the row pressed stays under the
+  // pointer instead of the panel centring itself again around it (components.css reads it). A press
+  // that puts other content in place of what was pressed (the next step of a sign-in, a logout)
+  // lets it go again, and so does a new size of the window.
   useEffect(() => {
     const element = dialog.current;
     const box = panel.current;
     if (corner || !element || !box || !window.matchMedia) return;
     const wide = window.matchMedia("(min-width: 768px)");
-    let frame = 0;
-    const pin = () => {
+    let pressed: Element | null = null;
+    const free = () => {
       element.style.removeProperty("--ah-sheet-top");
-      cancelAnimationFrame(frame);
-      if (!wide.matches) return;
-      frame = requestAnimationFrame(() => {
-        const top = box.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - (parseFloat(getComputedStyle(element).paddingTop) || 0);
-        element.style.setProperty("--ah-sheet-top", `${Math.max(0, Math.round(top))}px`);
-      });
+      pressed = null;
     };
-    pin();
-    window.addEventListener("resize", pin);
+    const pin = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!wide.matches || !target || !box.contains(target)) return;
+      const top = box.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - (parseFloat(getComputedStyle(element).paddingTop) || 0);
+      element.style.setProperty("--ah-sheet-top", `${Math.max(0, Math.round(top))}px`);
+      pressed = target.closest("button, a, input, select, textarea, label, summary") ?? target;
+    };
+    const watch = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => pressed && !pressed.isConnected && free());
+    watch?.observe(box);
+    element.addEventListener("pointerdown", pin, true);
+    element.addEventListener("keydown", pin, true);
+    window.addEventListener("resize", free);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", pin);
+      watch?.disconnect();
+      element.removeEventListener("pointerdown", pin, true);
+      element.removeEventListener("keydown", pin, true);
+      window.removeEventListener("resize", free);
     };
   }, []);
 

@@ -1449,7 +1449,7 @@ dialog.ah-sheet::backdrop {
     /* auto margins centre the panel while it fits and let it start at the top when it is
        taller than the window, so its first lines can always be scrolled to */
     flex-shrink: 0;
-    /* Once it has opened, its top stays where it stood (ui/Sheet.tsx): it grows downward. */
+    /* After a press inside it, its top stays where it stood (ui/Sheet.tsx): what the press opened grows it downward. */
     margin: var(--ah-sheet-top, auto) 0 auto;
     min-height: 0;
     width: var(--w-sheet);
