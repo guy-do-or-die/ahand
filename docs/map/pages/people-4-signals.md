@@ -29,4 +29,4 @@ The first one shows once a whole dollar is counted, and smaller sums add up from
 A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did
 not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.
 
-More: [Signals](../../signals.md).
+Longer, written for developers: [Signals](../../signals.md).

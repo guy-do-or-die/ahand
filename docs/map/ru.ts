@@ -15,7 +15,7 @@ const ru: Record<string, string> = {
   "Step by step": "По шагам",
   "Each way on its own": "Каждый путь сам по себе",
   "The arrows in words": "Стрелки словами",
-  "Read more": "Подробнее, по-английски",
+  "Longer, written for developers": "Подробнее, для разработчиков, по-английски",
   "The picture is wider than the screen: swipe it sideways.": "Картинка шире экрана: листайте вбок.",
   Contents: "Содержание",
   Before: "Раньше",
@@ -177,7 +177,7 @@ const ru: Record<string, string> = {
     "Первый появится, когда засчитан целый доллар, а меньшие суммы складываются от руки к руке. 1 % от 40 долларов это 40 центов, поэтому от одной такой руки не появится ни 👍, ни 👎. По руке без награды 👎 поставить нельзя.",
   "A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.":
     "Поставить 👎 можно в течение 30 дней после конца руки. Помощник ставит его поднявшему руку, если тот ему ответил, но его не поблагодарил. Поднявший руку ставит его помощнику, которого поблагодарил. Строку рядом с 👎 прочтёт любой, кто может прочесть руку.",
-  "More: [Signals](../../signals.md).": "Подробнее, по-английски: [Сигналы](../../signals.md).",
+  "Longer, written for developers: [Signals](../../signals.md).": "Подробнее, для разработчиков, по-английски: [Сигналы](../../signals.md).",
 
   // Where can the reward go?
   "Where can the reward go?": "Куда может уйти награда?",
@@ -235,12 +235,12 @@ const ru: Record<string, string> = {
     "| Серверы aHand | сколько раз что-то сделали за день, без имён; отметка о бесплатной руке: код, который никого не называет; отчёт о сбое, если вы его отправите | aHand | не дольше: числа 400 дней, код 200, отчёт 30 |",
   "| Handy, the guide, if you ask it | your questions and its answers | aHand, which does not know who asked unless you say so, and the company whose model answers | not for good: ask Handy, and it says how long |":
     "| Handy, гид, если вы его спросите | ваши вопросы и его ответы | aHand, не зная, кто спросил, если сами не скажете, и компания, чья модель отвечает | не навсегда: спросите Handy, он скажет, сколько |",
-  "More: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps), [what a free hand leaves](../../sponsor.md#what-it-keeps), [what the browser keeps](../../app.md#what-the-device-stores).":
-    "Подробнее, по-английски: [что видит реле](../../delivery.md#what-a-relay-sees), [что считается](../../count.md#what-the-server-keeps), [что оставляет бесплатная рука](../../sponsor.md#what-it-keeps), [что хранит браузер](../../app.md#what-the-device-stores).",
   "| Vercel, the host of the site | your IP address with the time of a visit and the page's address up to its #, an unlisted hand's title in it; and with whatever the page tells aHand's servers: which inbox an answer or a message went to, which answer was thanked or tipped, what you ask Handy, your account for a free hand. Not the words of answers and messages | Vercel | by its own rules |":
     "| Vercel, где размещён сайт | ваш IP-адрес рядом со временем захода и адресом страницы до знака #, а в нём и заголовком руки «по ссылке»; и рядом со всем, что страница сообщает серверам aHand: в какой ящик ушёл ответ или сообщение, за какой ответ сказали спасибо или дали чаевые, что вы спросили у Handy, ваш аккаунт для бесплатной руки. Слов ответов и сообщений там нет | Vercel | по своим правилам |",
   "| Others the page asks | servers that read the network: which hand you look at, and your account once you log in; web3.bio: whose name to show; Pimlico: what you send, if the cost is paid in USDC; a push service or Farcaster: that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |":
     "| Другие, кого спрашивает страница | серверы, которые читают сеть: какую руку вы смотрите, а если вы вошли, и ваш аккаунт; web3.bio: чьё имя показать; Pimlico: что вы отправляете, если стоимость платится в USDC; служба уведомлений или Farcaster: что вам что-то пришло, если вы просили сообщать | каждый только свою часть и ваш IP-адрес | по своим правилам |",
+  "Longer, written for developers: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps), [what a free hand leaves](../../sponsor.md#what-it-keeps), [what the browser keeps](../../app.md#what-the-device-stores).":
+    "Подробнее, для разработчиков, по-английски: [что видит реле](../../delivery.md#what-a-relay-sees), [что считается](../../count.md#what-the-server-keeps), [что оставляет бесплатная рука](../../sponsor.md#what-it-keeps), [что хранит браузер](../../app.md#what-the-device-stores).",
 
   // What if the site is gone?
   "What if the site is gone?": "Что, если сайта не станет?",

@@ -21,5 +21,5 @@ open to everyone for good.
 | Vercel, the host of the site | your IP address with the time of a visit and the page's address up to its #, an unlisted hand's title in it; and with whatever the page tells aHand's servers: which inbox an answer or a message went to, which answer was thanked or tipped, what you ask Handy, your account for a free hand. Not the words of answers and messages | Vercel | by its own rules |
 | Others the page asks | servers that read the network: which hand you look at, and your account once you log in; web3.bio: whose name to show; Pimlico: what you send, if the cost is paid in USDC; a push service or Farcaster: that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |
 
-More: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps),
+Longer, written for developers: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps),
 [what a free hand leaves](../../sponsor.md#what-it-keeps), [what the browser keeps](../../app.md#what-the-device-stores).

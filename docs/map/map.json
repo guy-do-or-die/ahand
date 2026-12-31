@@ -15,6 +15,9 @@
         "app": "aHand itself, in a browser",
         "external": "works apart from the site"
       },
+      "strings": {
+        "docs": "Longer, written for developers"
+      },
       "read": {
         "How it works, with numbers": "https://github.com/guy-do-or-die/ahand/blob/main/docs/how-it-works.md",
         "What aHand can’t promise": "https://github.com/guy-do-or-die/ahand/blob/main/docs/limits.md",
