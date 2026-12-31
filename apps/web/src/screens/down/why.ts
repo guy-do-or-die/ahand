@@ -79,11 +79,20 @@ function remember(hand: WhyHand, keys: WhyKeys): WhyKeys {
  * again (`sendKeptWhys`).
  */
 export async function putWhy(hand: WhyHand, keys: WhyKeys, text: string, tx: Hex, log: number): Promise<boolean> {
-  const record: WhyRecord = { v: 1, hand: whyHandOf(hand), kind: "down", text, tx, log };
-  const event = sealBlob({ sign: newBlobSigner(), ...keys.reader }, encodeWhy(record), { bucket: WHY_BUCKET });
+  const event = sealWhy(hand, keys, text, tx, log);
   const kept: WhyKept = { id: `${tx.toLowerCase()}:${log}`, hand: placeOf(hand), text, mode: keys.mode, event };
   await put("whys", kept).catch(() => undefined);
   return sendWhy(kept);
+}
+
+/**
+ * The record of a 👎's words, sealed under the Hand's tag: always in one bucket, and with its end
+ * counted from its back-dated `created_at`, so neither its length nor its end says the second it
+ * was made, which a 👎 on the chain would tie it to.
+ */
+export function sealWhy(hand: WhyHand, keys: WhyKeys, text: string, tx: Hex, log: number): NostrEvent {
+  const record: WhyRecord = { v: 1, hand: whyHandOf(hand), kind: "down", text, tx, log };
+  return sealBlob({ sign: newBlobSigner(), ...keys.reader }, encodeWhy(record), { bucket: WHY_BUCKET, fromCreated: true });
 }
 
 async function sendWhy(kept: WhyKept): Promise<boolean> {

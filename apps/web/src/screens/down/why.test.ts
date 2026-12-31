@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { newBlobSigner, openBlob, sealBlob } from "@ahand/deliver";
+import { BLOB_LIFETIME, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver";
 import { decodeWhy, encodeWhy, publicWhyKeys, textCommitOf, whyFits, whyHandOf, whyKeysOf, WHY_BUCKET, type DownLog } from "@ahand/sdk";
 import { getAddress, keccak256, pad, stringToBytes, type Hex } from "viem";
 
-import { recordOfComment, WHY_MARK } from "./why";
+import { recordOfComment, sealWhy, WHY_MARK } from "./why";
 
 const HAND = { chainId: 31337, core: getAddress(pad("0xc0", { size: 20 })), handId: 7n };
 const TX: Hex = `0x${"ab".repeat(32)}`;
@@ -24,6 +24,15 @@ describe("a 👎's words on the relays", () => {
     // Another hand's keys, or the public ones of this hand, open nothing.
     expect(openBlob(whyKeysOf("link", `0x${"5a".repeat(32)}`, { ...HAND, handId: 8n }).reader, event)).toBeUndefined();
     expect(openBlob(publicWhyKeys(`0x${"11".repeat(32)}`, HAND).reader, event)).toBeUndefined();
+  });
+
+  test("its end says no more than its back-dated time: never the second it was made", () => {
+    const keys = whyKeysOf("link", `0x${"5a".repeat(32)}`, HAND);
+    for (const _ of [1, 2, 3]) {
+      const event = sealWhy(HAND, keys, "ghosted", TX, 2);
+      const end = Number(event.tags.find(([name]) => name === "expiration")?.[1]);
+      expect(end - event.created_at).toBe(BLOB_LIFETIME);
+    }
   });
 
   test("a short why and a long one look the same on a relay", () => {
