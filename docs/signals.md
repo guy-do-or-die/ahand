@@ -27,7 +27,7 @@ A Down carries `textHash`, which Signals keeps in its `Down` event and never rea
 |---|---|---|---|
 | `textHash` | `keccak256` of the words | keyed by the Hand's salt: `keccak256(abi.encode(keccak256("aHand.down.text/1"), commitKey, keccak256(words)))` | the same as unlisted |
 | who reads the words | everyone: the key comes from the dataHash | whoever holds a link of the Hand, the raiser too: the key comes from the salt inside the link | the same as unlisted |
-| what is hidden | nothing | the words, from anyone without the link, and that a record is this Hand's | the same |
+| what is hidden | nothing | the words, from anyone without the link; that a record is this Hand's, except by the time it reaches the relays ([limits](limits.md#29-a-s-words-are-as-safe-as-the-relays-and-as-private-as-the-hands-link)) | the same |
 
 The words are trimmed, NFC, with line ends as LF, and zero stands for none. A record names its 👎's transaction and the place of its `Down` in it, so a reader proves it with one receipt (`verifyWhy`): Signals' own event, of this Hand, whose `textHash` these words make. A 👎's words are never anonymous: they commit to the account that put it.
 
