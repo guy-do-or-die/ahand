@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { follow, hold, reveal } from "./reveal";
+import { calm, drawIn, follow, hold, reveal } from "./reveal";
 
 /**
  * One source stands open at a time. A figure, a mark or a disclosure opens what it rests on when
@@ -33,11 +33,6 @@ function tell(): void {
   for (const listener of listeners) listener();
 }
 
-/** Whether the reader asked for less motion: what opens then lands in view at once. */
-function calm(): boolean {
-  return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 export interface OpenOne {
   id: string;
   open: boolean;
@@ -46,21 +41,6 @@ export interface OpenOne {
   headRef: (element: HTMLElement | null) => void;
   /** For what it opens. Left off, the element with the part's `id` is it. */
   body: { id: string; ref: (element: HTMLElement | null) => void };
-}
-
-/** The attribute that draws an opened part in (design/components.css), set for one drawing. */
-const UNFOLDING = "data-unfolding";
-
-function unfold(body: HTMLElement): void {
-  body.setAttribute(UNFOLDING, "");
-  const done = (event: AnimationEvent) => {
-    if (event.animationName !== "ah-unfold-words" && event.animationName !== "ah-unfold") return;
-    // The words end last; a part with no element of its own inside ends with its drawing.
-    if (event.animationName === "ah-unfold" && body.firstElementChild) return;
-    body.removeAttribute(UNFOLDING);
-    body.removeEventListener("animationend", done);
-  };
-  body.addEventListener("animationend", done);
 }
 
 export function useOpenOne(group = "source", { local = false, grows = false }: { local?: boolean; grows?: boolean } = {}): OpenOne {
@@ -109,7 +89,7 @@ export function useOpenOne(group = "source", { local = false, grows = false }: {
     else bodies.delete(id);
     if (!body || !pressed.current) return;
     pressed.current = false;
-    unfold(body);
+    drawIn(body);
     queueMicrotask(() => {
       const head = headOf();
       if (!head || !body.isConnected) return;

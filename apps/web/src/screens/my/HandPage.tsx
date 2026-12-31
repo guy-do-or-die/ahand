@@ -1,5 +1,5 @@
 import { publicWhyKeys, readDescription, openAddress, whyKeysOf } from "@ahand/sdk";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { withInk } from "@ahand/card";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
@@ -18,6 +18,7 @@ import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
+import { calm, drawIn, reveal } from "../../ui/reveal";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
@@ -392,6 +393,19 @@ function ShowLink({
   // The address as it is handed over: with this device's choice of the picture's ground in it (shell/card-ink.ts).
   const ink = useCardInk();
   const shown = useMemo<Shown>(() => (built.status === "ok" ? { ...built, address: withInk(built.address, ink) } : built), [built, ink]);
+  // Shut again by a second press; opened by a press, the link is drawn in and brought into view (ui/reveal.ts).
+  const [shut, setShut] = useState(false);
+  const head = useRef<HTMLButtonElement>(null);
+  const part = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  const partId = useId();
+  const opened = built.status === "ok" && !shut;
+  useLayoutEffect(() => {
+    if (!opened || !pressed.current || !head.current || !part.current) return;
+    pressed.current = false;
+    drawIn(part.current);
+    reveal(head.current, part.current, { smooth: !calm() });
+  }, [opened]);
   const show = async () => {
     if (!secrets) return;
     if (!secrets.seed) return setShown({ status: "no", id: secrets.noSeed === "no-book" ? "my.link.noBook" : "my.link.copyDropped" });
@@ -425,22 +439,29 @@ function ShowLink({
     }
   };
 
-  if (!secrets) return <Row label={t("my.link.show")} testId={TID.my.showLink} disabled />;
+  if (!secrets) return <Row label={t("my.link.show")} testId={TID.my.showLink} expanded={false} disabled />;
+  // The row opens the link under itself and a second press shuts it; built once, it opens again at once.
+  const open = shown.status === "ok" && !shut;
+  const press = () => {
+    pressed.current = shown.status !== "ok" || shut;
+    if (shown.status === "ok") setShut(!shut);
+    else void show();
+  };
   return (
-    <div className={shown.status === "idle" || shown.status === "building" ? "contents" : "flex flex-col gap-3 pb-3"}>
+    <div className={!open && shown.status !== "no" && !secrets.fromCopy ? "contents" : "flex flex-col gap-3 pb-3"}>
       {secrets.fromCopy ? (
         <p className="ah-note m-0" data-testid={TID.my.lockedCopy}>
           {t("my.link.lockedHere")}
         </p>
       ) : null}
-      {shown.status !== "ok" ? <Row label={t("my.link.show")} testId={TID.my.showLink} disabled={shown.status === "building"} onPress={() => void show()} /> : null}
+      <Row ref={head} label={t("my.link.show")} testId={TID.my.showLink} expanded={open} {...(open ? { controls: partId } : {})} disabled={shown.status === "building"} onPress={press} />
       {shown.status === "no" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.linkRefused} data-value={shown.id}>
           {t(shown.id)}
         </p>
       ) : null}
-      {shown.status === "ok" ? (
-        <div className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
+      {open ? (
+        <div ref={part} id={partId} className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
           {/* The same block as on the screen a Hand goes up on: one drawing of a ready link. */}
           <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} casting={castingOf(record.mode)} copyTestId={TID.my.linkCopy}
             qrTestId={TID.my.linkQr}
