@@ -90,11 +90,16 @@ export function plan(headTop: number, bodyBottom: number, within: Band, scrollTo
  * (design/sections.css `ah-moving`), or the snap would fight the move; once it is there, they are
  * not brought to rest again until the reader moves the page (ui/Sectioned.tsx `unsnapUntilTouched`).
  */
+/** Whether the window's glide under way is one of these, not a page in sections taking a press to its piece. */
+let ownGlide = false;
+
 function gliding(root: HTMLElement): void {
   root.classList.add("ah-moving");
+  ownGlide = true;
   const done = () => {
     clearTimeout(timer);
     window.removeEventListener("scrollend", done);
+    ownGlide = false;
     root.classList.remove("ah-moving");
     unsnapUntilTouched(root);
   };
@@ -121,6 +126,10 @@ export function drawIn(body: HTMLElement): void {
 /** Moves the page so that `body`, opened by a press on `head`, is in view (see `plan`). */
 export function reveal(head: Element, body: Element, { smooth }: { smooth: boolean }): void {
   const scroller = scrollerOf(body);
+  // A page in sections takes a press inside one to that piece itself (ui/Sectioned.tsx `move`,
+  // `ah-moving`): while it goes there, that is the one move, or the two glides would fight and the
+  // page stop between them, to jump to the piece at the next press.
+  if (isRoot(scroller) && !ownGlide && document.documentElement.classList.contains("ah-moving")) return;
   const by = plan(head.getBoundingClientRect().top, body.getBoundingClientRect().bottom, band(scroller), scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight);
   if (by === 0) return;
   if (isRoot(scroller)) gliding(document.documentElement);
