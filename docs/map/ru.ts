@@ -143,6 +143,8 @@ const ru: Record<string, string> = {
     "Первые четыре считают руки, а не то, насколько они были хороши. Каждый записывается по нажатию, это стоит меньше цента; вместе с 🙏 поднявшего руку записывается и 🙌 помощника.",
   "👍 and 👎 go by money and grow slowly: 4 dollars counted make 2, and 100 make 10. Half of what you send to a fund counts for you. When it is the raiser who sends, the other half counts for the helper.":
     "👍 и 👎 считаются по деньгам и растут медленно: 4 засчитанных доллара дают 2, а 100 дают 10. Вам засчитывается половина того, что вы отправили в фонд. Если отправил поднявший руку, вторая половина засчитывается помощнику.",
+  "The first one shows once a whole dollar is counted, and smaller sums add up from hand to hand. 1 % of 40 dollars is 40 cents, so one such hand alone shows neither. A hand with no reward takes no 👎.":
+    "Первый появится, когда засчитан целый доллар, а меньшие суммы складываются от руки к руке. 1 % от 40 долларов это 40 центов, поэтому от одной такой руки не появится ни 👍, ни 👎. По руке без награды 👎 поставить нельзя.",
   "A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.":
     "Поставить 👎 можно в течение 30 дней после конца руки. Помощник ставит его поднявшему руку, если тот ему ответил, но его не поблагодарил. Поднявший руку ставит его помощнику, которого поблагодарил. Строку рядом с 👎 прочтёт любой, кто может прочесть руку.",
   "More: [Signals](../../signals.md).": "Подробнее, по-английски: [Сигналы](../../signals.md).",
