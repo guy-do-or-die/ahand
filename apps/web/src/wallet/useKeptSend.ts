@@ -175,7 +175,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       else left.current = intent;
       if (ends(result) && id) {
         forgotten.delete(id);
-        await answered(remove("sends", id));
+        void answered(remove("sends", id));
       }
       return result;
     },
@@ -323,7 +323,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         setUnknown(undefined);
         return settled;
       }
-      if (ends(first) && id) await answered(before && !first.ok ? put("sends", { id, intent: before }) : remove("sends", id));
+      // Its end is told as the button comes free: the record's clearing may wait for the store, and the form would stand meanwhile as if nothing had gone.
+      if (ends(first) && id) void answered(before && !first.ok ? put("sends", { id, intent: before }) : remove("sends", id));
       if (!first.ok && first.reason === "stopped" && first.intent) left.current = first.intent;
       if (gone && !first.ok) letGo.current = true;
       return first;

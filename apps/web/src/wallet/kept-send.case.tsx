@@ -679,6 +679,24 @@ test("a store that never answers holds neither the button nor the send", async (
   await page.close();
 });
 
+test("the store says nothing any more once a send has left: how it ended is said as its button comes free, never after it, with the same sum still in the form", async () => {
+  const { transaction } = IDBDatabase.prototype;
+  const { act } = await import("react");
+  const page = await screen();
+  await page.until(() => !page.held());
+  const nothing = new Proxy({}, { get: () => () => nothing }) as never;
+  wallet = testWallet(chain, ME, { afterBroadcast: () => void (IDBDatabase.prototype.transaction = () => nothing) });
+  let said = false;
+  try {
+    await act(async () => void page.kept().send([call], { steps: [{ action: "transfer" }] }).then(({ ok }) => (said = ok)));
+    await page.until(() => wallet.sends() === 1 && !page.held());
+    expect(said).toBe(true);
+  } finally {
+    IDBDatabase.prototype.transaction = transaction;
+  }
+  await page.close();
+});
+
 /** A tip of two steps, the permission and the tip itself, on a place of its own, whose effect the probe reads. */
 async function tipScreen() {
   const { createRoot } = await import("react-dom/client");
