@@ -24,7 +24,8 @@ import { exactMoney } from "../raise/exact";
 import { baresTitle, downIn, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
-import { keptWhys, putWhy, sayWhy } from "./why";
+import { forgetWhy, keepWhy, keptWhyOf, sayWhy, sendKeptWhy } from "./why";
+import type { WhyKept } from "../../store/db";
 
 /**
  * /down: one screen for a Down on either role of an ended Hand (AHandSignals). A giver
@@ -183,7 +184,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 /** The words of this device's own 👎, as they were sent, and where they stand. */
-function Words({ text, mode, state, again }: { text: string; mode: WhyKeys["mode"]; state: "going" | "out" | "pending"; again: () => void }) {
+function Words({ kept: { text, mode }, state, again }: { kept: WhyKept; state: "going" | "out" | "pending"; again: () => void }) {
   return (
     <div className="flex flex-col gap-1" data-testid={TID.down.words} data-state={state}>
       <p className="m-0 whitespace-pre-line break-words">{text}</p>
@@ -213,8 +214,10 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const [pay, setPay] = useState<"money" | "counted">("money");
   const [asking, setAsking] = useState(false);
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
-  // The words of this device's own 👎 on the Hand, and whether the relays keep them.
-  const [words, setWords] = useState<{ text: string; mode: WhyKeys["mode"]; state: "going" | "out" | "pending" }>();
+  // The words of this device's own 👎 on the Hand, as kept, and whether the relays keep them.
+  const [words, setWords] = useState<{ kept: WhyKept; state: "going" | "out" | "pending" }>();
+  /** Words are on their way: one way at a time. */
+  const settling = useRef(false);
 
   const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}:${prepared.against}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account, prepared!.against), prepared?.chainId);
   const known = useDecimals(coreHand?.token, prepared?.chainId);
@@ -253,24 +256,32 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     return [...(prepared.before ? [prepared.before] : []), ...(needsApprove ? [approveCall(coreHand.token, signals.address, takes)] : []), call];
   }, [prepared, none, signals, coreHand?.token, takes, payNow, doneeId, text, needsApprove]);
 
-  // Words put before, from this device: shown with the 👎 already put, and sent again where no relay kept them.
-  useEffect(() => {
-    if (!prepared || !said || words) return;
-    let live = true;
-    void keptWhys(prepared.hand, true).then((kept) => {
-      const one = kept.at(-1);
-      if (live && one) setWords({ text: one.text, mode: one.mode, state: one.stored ? "out" : "pending" });
-    });
-    return () => {
-      live = false;
-    };
-  }, [prepared?.hand.handId, said]);
-  const sendWords = async () => {
-    if (!prepared) return;
-    setWords((now) => now && { ...now, state: "going" });
-    const kept = await keptWhys(prepared.hand, true);
-    setWords((now) => now && { ...now, state: kept.some((one) => !one.stored) ? "pending" : "out" });
+  /**
+   * Brings this device's words for its 👎 here as far as they go (why.ts `sendKeptWhy`): the ones
+   * given, or those kept from an earlier press. Pending while they are not on the relays.
+   */
+  const settleWords = async (given?: WhyKept, place?: { tx: Hex; log: number }) => {
+    if (!prepared || settling.current) return;
+    settling.current = true;
+    try {
+      const kept = given ?? (await keptWhyOf(prepared.hand, prepared.role, prepared.speaker));
+      if (!kept) return;
+      // Words sealed for an account that is not in say nothing here: a record sealed before still goes.
+      if (!kept.text) return void (await sendKeptWhy(kept, prepared.hand, prepared.why, prepared.against).catch(() => undefined));
+      setWords({ kept, state: "going" });
+      const out = await sendKeptWhy(kept, prepared.hand, prepared.why, prepared.against, place).catch(() => kept);
+      // A public Hand's why is said under its post in the lists too, for their other clients, once its place is known.
+      if (out?.mode === "public" && !kept.event && out.event && out.tx && out.log !== undefined) void sayWhy(prepared.hand, out.text, out.tx, out.log);
+      setWords(out && { kept: out, state: out.stored ? "out" : "pending" });
+    } finally {
+      settling.current = false;
+    }
   };
+  // Words put from here before, the press that put them closed or its end not known: shown with the 👎 the chain shows, and sent where no relay keeps them.
+  useEffect(() => {
+    if (!prepared || !said || busy.current || words) return;
+    void settleWords();
+  }, [prepared?.hand.handId, said, outcome]);
   const ready = calls !== undefined && window !== undefined && !said && isSpeaker && !(outcome?.kind === "failed" ? outcome.held : outcome);
   const cost = useCost(ready ? calls : undefined, ready ? account : undefined, prepared?.chainId);
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
@@ -293,33 +304,39 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const { steps } = shown;
 
   const putDown = async () => {
-    if (busy.current || !ready || !calls) return;
+    if (busy.current || !ready || !calls || !prepared) return;
     busy.current = true;
     setOutcome(undefined);
-    const result = await kept.send(calls, { steps: steps.map(({ action }) => ({ action })) });
-    busy.current = false;
-    const refused = t("down.failed.refused");
-    const failure = sendFailure(result, { refused, reverted: refused, "failed-check": refused });
-    // The common sentence speaks of two steps, and on a Hand with data there may be three.
-    if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
-    if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
-    if (!result.ok) return;
-    const put = downIn(result.receipt.logs, signals!.address, prepared!.handId, prepared!.speaker);
-    const at = { address: signals!.address, abi: SIGNALS_ABI } as const;
-    const [down, downed] = await Promise.all([
-      clientOf(prepared!.chainId).readContract({ ...at, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] }),
-      clientOf(prepared!.chainId).readContract({ ...at, functionName: "downed", args: [prepared!.against] }),
-    ]);
-    setOutcome(put ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put.weight) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
-    // The words go once the receipt names the 👎's place: the record proves itself by it.
-    const said = text.trim();
-    if (put && said && prepared!.why) {
-      const keys = prepared!.why;
-      setWords({ text: said, mode: keys.mode, state: "going" });
-      // A public Hand's why is said under its post in the lists too, for their other clients.
-      if (keys.mode === "public") void sayWhy(prepared!.hand, said, put.transactionHash, put.logIndex);
-      const out = await putWhy(prepared!.hand, keys, said, put.transactionHash, put.logIndex).catch(() => false);
-      setWords({ text: said, mode: keys.mode, state: out ? "out" : "pending" });
+    setWords(undefined);
+    try {
+      const at = prepared;
+      // The words are kept before the 👎 goes: a tab closed meanwhile, or a send whose end is not known, leaves them here for the next look.
+      const said = text.trim();
+      const words = said && at.why ? await keepWhy(at.hand, at.why, said, at.role, at.speaker) : undefined;
+      const result = await kept.send(calls, { steps: steps.map(({ action }) => ({ action })) });
+      const refused = t("down.failed.refused");
+      const failure = sendFailure(result, { refused, reverted: refused, "failed-check": refused });
+      // The common sentence speaks of two steps, and on a Hand with data there may be three.
+      if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
+      if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
+      if (!result.ok) return;
+      const put = downIn(result.receipt.logs, signals!.address, at.handId, at.speaker);
+      // The words go once the receipt names the 👎's place, before anything else is read: the record proves itself by it.
+      if (put && words) await settleWords(words, { tx: put.transactionHash, log: put.logIndex });
+      // A 👎 put without words leaves none kept from an earlier press.
+      if (put && !words) void forgetWhy(at.hand, at.role, at.speaker);
+      if (!put) return setOutcome({ kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+      const on = { address: signals!.address, abi: SIGNALS_ABI } as const;
+      const counts = await Promise.all([
+        clientOf(at.chainId).readContract({ ...on, functionName: "balanceOf", args: [at.against, SIGNAL_DOWN] }),
+        clientOf(at.chainId).readContract({ ...on, functionName: "downed", args: [at.against] }),
+      ]).catch(() => undefined);
+      // The 👎 is put even when its counts could not be read now: the chain's own reads say so on the next block.
+      if (!counts) return;
+      const [down, downed] = counts;
+      setOutcome({ kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put.weight) });
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -458,7 +475,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>
       )}
-      {words && (outcome?.kind === "done" || (said && !sending)) ? <Words {...words} again={() => void sendWords()} /> : null}
+      {words && (outcome?.kind === "done" || (said && !sending)) ? <Words {...words} again={() => void settleWords(words.kept)} /> : null}
     </Frame>
   );
 }

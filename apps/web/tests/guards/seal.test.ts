@@ -292,7 +292,7 @@ describe("what the device keeps for an account", () => {
     setStoreKey(BY, await keyOf(1));
     await put("hands", hand());
     const event = { id: "e", pubkey: "p", created_at: 1, kind: 1059, tags: [], content: "sealed record", sig: "s" };
-    const why = (id: string, at: string, text: string): WhyKept => ({ id, hand: at, text, mode: "link", event });
+    const why = (id: string, at: string, text: string): WhyKept => ({ id, hand: at, role: "giver", from: ASKER.toLowerCase(), text, mode: "link", textHash: `0x${"12".repeat(32)}`, tx: `0x${"ab".repeat(32)}`, log: 2, event });
     const other = handKey(CHAIN, CORE, 8n);
     await put("whys", why("raised", HAND, "Thanked someone else after a day"));
     await put("whys", why("helped", other, "Never answered the reply"));

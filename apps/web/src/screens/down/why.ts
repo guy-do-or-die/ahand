@@ -1,12 +1,13 @@
 import { BLOB_LIFETIME, fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
-import { decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
+import { decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, textCommitOf, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
 import { getAddress, type Address, type Hex, type TransactionReceipt } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 
 import { clientOf } from "../../chain";
 import { config } from "../../config";
 import { listingOf, type Comment } from "../../lists";
-import { all, deviceClock, forHand, handKey, put, type WhyKept } from "../../store/db";
+import { all, deviceClock, forHand, handKey, put, remove, type WhyKept } from "../../store/db";
+import type { Role } from "./model";
 import { GET_HAND, OPTIONS } from "../my/place";
 
 /**
@@ -18,9 +19,11 @@ import { GET_HAND, OPTIONS } from "../my/place";
  * the salt inside the link, which is never before `#` and never on the chain. The two read the same
  * way, for the salt is in every link of an unlisted Hand as of a hidden one.
  *
- * The author's device keeps the sealed event from the press on (store `whys`): it goes out once the
- * 👎's receipt names its place, again on the next look when no relay kept it, and is given back to
- * a relay that lost it whenever a reader of the Hand finds it.
+ * The author's device keeps the words from the press on (store `whys`), before the 👎 is sent: they
+ * are sealed and go out once the 👎's receipt names its place, or, when the tab closed or the send's
+ * end was not known, once /down finds that 👎 on the chain on the next look. A record no relay kept
+ * goes again on the next look, and is given back to a relay that lost it whenever a reader of the
+ * Hand finds it.
  */
 
 /** How long the relays are given to keep a record and serve it back. */
@@ -73,16 +76,31 @@ function remember(hand: WhyHand, keys: WhyKeys): WhyKeys {
 
 /* ------------------------------------------------------------------ writing */
 
+/** The words one account puts on one side of a Hand: Signals takes one 👎 there, so they are known by it from the press on. */
+export function whyIdOf(hand: WhyHand, role: Role, from: Address): string {
+  return `${placeOf(hand)}|${role}|${from.toLowerCase()}`;
+}
+
 /**
- * Seals the words of the 👎 put in `tx` at `log`, keeps the sealed record on this device and
- * gives it to the relays. True once the relays serve it back; false leaves it kept, to be sent
- * again (`sendKeptWhys`).
+ * Keeps the words of a 👎 before it is sent, with what they commit to: a tab closed while it goes,
+ * or a send whose end is not known, leaves them here, to go once the 👎's place is known
+ * (`sendKeptWhy`). Kept again, with other words, before another press.
  */
-export async function putWhy(hand: WhyHand, keys: WhyKeys, text: string, tx: Hex, log: number): Promise<boolean> {
-  const event = sealWhy(hand, keys, text, tx, log);
-  const kept: WhyKept = { id: `${tx.toLowerCase()}:${log}`, hand: placeOf(hand), text, mode: keys.mode, event };
+export async function keepWhy(hand: WhyHand, keys: WhyKeys, text: string, role: Role, from: Address): Promise<WhyKept> {
+  const kept: WhyKept = { id: whyIdOf(hand, role, from), hand: placeOf(hand), role, from: from.toLowerCase(), text, mode: keys.mode, textHash: textCommitOf(text, keys.commit) };
   await put("whys", kept).catch(() => undefined);
-  return sendWhy(kept);
+  return kept;
+}
+
+/** Lets go of words kept for a press that put a 👎 without them. */
+export async function forgetWhy(hand: WhyHand, role: Role, from: Address): Promise<void> {
+  await remove("whys", whyIdOf(hand, role, from)).catch(() => undefined);
+}
+
+/** The words this device kept for its own 👎 on one side of a Hand, if it kept any. */
+export async function keptWhyOf(hand: WhyHand, role: Role, from: Address): Promise<WhyKept | undefined> {
+  const id = whyIdOf(hand, role, from);
+  return (await forHand("whys", placeOf(hand)).catch(() => [])).find((one) => one.id === id);
 }
 
 /**
@@ -95,11 +113,49 @@ export function sealWhy(hand: WhyHand, keys: WhyKeys, text: string, tx: Hex, log
   return sealBlob({ sign: newBlobSigner(), ...keys.reader }, encodeWhy(record), { bucket: WHY_BUCKET, fromCreated: true });
 }
 
-async function sendWhy(kept: WhyKept): Promise<boolean> {
+/** Gives a sealed record to the relays: kept as stored once they serve it back. */
+async function sendWhy(kept: WhyKept): Promise<WhyKept> {
+  if (!kept.event) return kept;
   const stored = await storeBlobs(config.relays, [kept.event], { timeoutMs: STORE_MS }).catch(() => undefined);
-  if (!stored?.ok) return false;
-  await put("whys", { ...kept, stored: deviceClock() }).catch(() => undefined);
-  return true;
+  if (!stored?.ok) return kept;
+  const out = { ...kept, stored: deviceClock() };
+  await put("whys", out).catch(() => undefined);
+  return out;
+}
+
+/**
+ * The place of the 👎 that kept words were for, when the device did not see its receipt: among the
+ * Downs on `against` (`findDownsOn`), the one this account put on this Hand. "other" when that 👎
+ * commits to other words; undefined while none is found.
+ */
+async function placeOnChain(kept: WhyKept, hand: WhyHand, against: Address): Promise<{ tx: Hex; log: number } | "other" | undefined> {
+  const signals = config.signals;
+  if (!signals) return undefined;
+  const downs = await findDownsOn(clientOf(hand.chainId), signals.address, getAddress(against), signals.fromBlock === undefined ? {} : { fromBlock: BigInt(signals.fromBlock) }).catch(() => undefined);
+  const down = downs?.find((one) => one.handId === hand.handId && one.role === kept.role && one.from.toLowerCase() === kept.from);
+  if (!down) return undefined;
+  if (down.textHash.toLowerCase() !== kept.textHash.toLowerCase()) return "other";
+  return { tx: down.transactionHash, log: down.logIndex };
+}
+
+/**
+ * Brings kept words as far as they go now: once the 👎's place is known (given by its receipt, or
+ * found on the chain) sealed with it and kept so, then given to the relays until they serve it back.
+ * Undefined when the 👎 on the chain commits to other words: these are let go of. Words sealed for
+ * an account that is not in wait for it; a record sealed before goes out all the same.
+ */
+export async function sendKeptWhy(kept: WhyKept, hand: WhyHand, keys: WhyKeys | undefined, against: Address, place?: { tx: Hex; log: number }): Promise<WhyKept | undefined> {
+  if (kept.event) return kept.stored ? kept : sendWhy(kept);
+  if (!keys || !kept.text) return kept;
+  const at = place ?? (await placeOnChain(kept, hand, against));
+  if (at === "other") {
+    await remove("whys", kept.id).catch(() => undefined);
+    return undefined;
+  }
+  if (!at) return kept;
+  const sealed: WhyKept = { ...kept, tx: at.tx.toLowerCase() as Hex, log: at.log, event: sealWhy(hand, keys, kept.text, at.tx, at.log) };
+  await put("whys", sealed).catch(() => undefined);
+  return sendWhy(sealed);
 }
 
 /** How a 👎's why reads in a list: 👎, a space, the words, so the list's other clients read it as one. */
@@ -135,13 +191,6 @@ export function saysDown(text: string): boolean {
 export function recordOfComment(hand: WhyHand, comment: Pick<Comment, "text" | "down">): WhyRecord | undefined {
   if (!comment.down || !comment.text.startsWith(WHY_MARK)) return undefined;
   return { v: 1, hand: whyHandOf(hand), kind: "down", text: comment.text.slice(WHY_MARK.length), tx: comment.down.tx.toLowerCase() as Hex, log: comment.down.log };
-}
-
-/** The words this device put on a Hand, each with whether the relays keep them; those that did not go out are sent again. */
-export async function keptWhys(hand: WhyHand, again = false): Promise<WhyKept[]> {
-  const kept = await forHand("whys", placeOf(hand)).catch(() => []);
-  if (!again) return kept;
-  return Promise.all(kept.map(async (one) => (one.stored ? one : (await sendWhy(one)) ? { ...one, stored: deviceClock() } : one)));
 }
 
 /* ------------------------------------------------------------------ reading */

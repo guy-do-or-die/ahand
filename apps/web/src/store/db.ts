@@ -411,22 +411,32 @@ export interface VoiceRecord {
 }
 
 /**
- * The words of a 👎 this device put (screens/down/why.ts), from the press until the relays keep
- * them, and after: the sealed event itself, which only its writer and the Hand's readers can
- * open, so the device can give it back to a relay that lost it. `id` is the 👎's own place,
- * `<transaction>:<log>`. On a Hand this device raised the words are sealed for its raiser, as
- * everything else of it is: whoever uses the device after the account reads none of them. A
- * helper's words have no account here to seal for and stay as they were sent.
+ * The words of a 👎 this device puts (screens/down/why.ts), from the press on, before the 👎 is
+ * sent: once its place is known, with the sealed event itself, which only its writer and the Hand's
+ * readers can open, so the device can give it back to a relay that lost it. `id` names the Hand,
+ * the side and the account (`whyIdOf`): Signals takes one 👎 there. On a Hand this device raised the
+ * words are sealed for its raiser, as everything else of it is: whoever uses the device after the
+ * account reads none of them. A helper's words have no account here to seal for and stay as they
+ * were sent.
  */
 export interface WhyKept {
   id: string;
   /** `handKey` of the Hand. */
   hand: string;
+  /** The side the 👎 is put on. */
+  role: "raiser" | "giver";
+  /** The account that puts it, lower case. */
+  from: string;
   text: string;
   /** Who reads them: everyone, or the holders of the Hand's link. */
   mode: "public" | "link";
-  /** The sealed record, signed once by a key nobody keeps. */
-  event: NostrEvent;
+  /** What the words commit to, as the 👎 carries it: how its 👎 is told on the chain. */
+  textHash: Hex;
+  /** The 👎's transaction and the place of its `Down`, once known. */
+  tx?: Hex;
+  log?: number;
+  /** The sealed record, signed once by a key nobody keeps; absent until the place is known. */
+  event?: NostrEvent;
   /** When the relays last served it back (ms, `deviceClock`); absent while it has not gone out. */
   stored?: number;
 }
