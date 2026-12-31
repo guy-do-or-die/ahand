@@ -54,7 +54,7 @@ const ru: Record<string, string> = {
     "Вы поднимаете руку: просите о том, что нужно, и предлагаете награду. Рука идёт от одного к другому, через людей и агентов, пока не дойдёт до того, кто может помочь. Вы благодарите за ответ, который помог, и награда делится между теми, кто передавал, и тем, кто помог.",
   "How it works, step by step": "Как это работает, по шагам",
   "Raise, pass on, answer and thank, in the browser": "Поднять руку, передать, ответить и поблагодарить, в браузере",
-  "Six small servers, one of them aHand’s, where sealed answers wait": "Шесть небольших серверов, один из них у aHand: там ждут запечатанные ответы",
+  "Six small servers, one of them aHand’s, where sealed answers wait": "Шесть небольших серверов, где ждут запечатанные ответы; один из них у aHand",
   "The contract on Base": "Контракт в сети Base",
   "Holds each reward until thanks, or sends it back": "Держит награду до спасибо или возвращает её",
   sends: "шлёт",
@@ -91,7 +91,7 @@ const ru: Record<string, string> = {
   // How does a hand reach someone who can help?
   "How does a hand reach someone who can help?": "Как рука доходит до того, кто поможет?",
   "People send its link on, from one to the next. A pass is made on the page, with no account and at no cost. Whoever passes it on may keep a share of the reward and says where it goes. A helper who is thanked still gets at least the part the raiser set: 70 % unless they chose another.":
-    "Ссылку на руку передают от одного к другому. Передача делается прямо на странице, без аккаунта и бесплатно. Кто передаёт, может взять долю награды и тогда указывает, куда ей прийти. Помощнику, которого поблагодарят, достанется не меньше, чем задал поднявший руку: 70 %, если он не выбрал другое.",
+    "Ссылку на руку передают от одного к другому. Передача делается прямо на странице, без аккаунта и бесплатно. Кто передаёт, может взять долю награды и тогда указывает, куда ей прийти. Помощнику, которого поблагодарят, достанется не меньше, чем задал поднявший руку: 70 %, если поднявший не выбрал другое.",
   "sends the link": "отправляет ссылку",
   "may pass it on again, keeping a share": "может передать ещё дальше и взять долю",
   "sends it to someone who knows": "отправляет тому, кто знает, как помочь",
@@ -103,16 +103,16 @@ const ru: Record<string, string> = {
     "Саму руку, прямо в браузере, без аккаунта и без установки: кто её поднял, что ему нужно, какая награда, до какого дня рука открыта и сколько достанется тому, кто поможет, если его поблагодарят.",
   "Under it stands one question, “Who could help?”, with two answers:": "Под ней один вопрос, «Кто мог бы помочь?», и два ответа:",
   "**Someone I know**: the page makes them a link of their own to send on. They may keep a share of the reward, and then say where it goes.":
-    "**Кто-то из знакомых**: страница сделает ему собственную ссылку, чтобы отправить дальше. Он может взять долю награды и тогда указывает, куда ей прийти.",
+    "**Кто-то из знакомых**: страница сделает тому, кто её открыл, собственную ссылку, чтобы отправить дальше. Открывший может взять долю награды и тогда указывает, куда ей прийти.",
   "**Me**: they write how they can help and choose who gets the thanks, and the reward with them: their own account, or an address in another app or at an exchange that accepts Base.":
-    "**Я**: он пишет, чем поможет, и выбирает, кого благодарить, а с благодарностью придёт и награда: на его аккаунт или на адрес в другом приложении или на бирже, которая принимает Base.",
+    "**Я**: открывший пишет, чем поможет, и выбирает, кого благодарить, а с благодарностью придёт и награда: на его аккаунт или на адрес в другом приложении или на бирже, которая принимает Base.",
   "They can answer without an account, or name another address, but then they can't put a [👎](people-4-signals.md) later or get a 🙌. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
     "Ответить можно и без аккаунта или назвав другой адрес, но тогда потом не получится ни поставить [👎](people-4-signals.md), ни получить 🙌. Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
   "Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer. An answer can't be taken back once it is sent.":
-    "Через шесть реле: это небольшие серверы, один из них у aHand, где сообщение ждёт поднявшего руку. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Отправленный ответ забрать назад нельзя.",
+    "Через шесть реле. Это небольшие серверы, где сообщение ждёт поднявшего руку; один из них у aHand. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Отправленный ответ забрать назад нельзя.",
   "If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who helped, not the words. Words sent beside it are open to whoever carries them.":
     "Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
   "How answers travel": "Как ходят ответы",
@@ -122,7 +122,7 @@ const ru: Record<string, string> = {
   "hands it to the raiser’s page": "отдаёт странице поднявшего руку",
   "shows it; a notification if asked for": "показывает; если просили, шлёт уведомление",
   replies: "отвечает",
-  "shows the rest, which comes only after the reply": "показывает остальное: оно приходит только после его ответа",
+  "shows the rest, which comes only after the reply": "показывает остальное: оно приходит лишь после ответа поднявшего",
 
   // Who gets the reward?
   "Who gets the reward?": "Кому достанется награда?",
@@ -152,7 +152,7 @@ const ru: Record<string, string> = {
   // How do I add money, and take it out?
   "How do I add money, and take it out?": "Как добавить деньги и как их вывести?",
   "A reward is in USDC, a digital dollar, on the network called Base. aHand doesn't sell it or change it for other money: an exchange or another app does that. Your account on [ahand.in](https://ahand.in) has a button for each way.":
-    "Награда в USDC, это цифровой доллар, в сети Base. aHand его не продаёт и не меняет на другие деньги: это делает биржа или другое приложение. В вашем аккаунте на [ahand.in](https://ahand.in) есть по кнопке на каждый путь.",
+    "Награда в USDC, это цифровой доллар, в сети Base. aHand его не продаёт и не меняет на другие деньги: это делает биржа или другое приложение. В вашем аккаунте на [ahand.in](https://ahand.in) для этого есть две кнопки.",
   "**Add money** says where to send it: USDC on Base, from an exchange or another app, to your account's address.":
     "**Добавить** показывает, куда отправить: USDC в сети Base, с биржи или из другого приложения, на адрес вашего аккаунта.",
   "**Take out** sends it on, to an exchange or a card that accepts Base. On another network the money can be lost.":
@@ -199,7 +199,7 @@ const ru: Record<string, string> = {
   "The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may, after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180.":
     "Вся награда вернётся к поднявшему руку, когда кто-нибудь нажмёт «Вернуть награду»: это может сделать кто угодно, когда срок вышел. Рука открыта 7 дней или столько, сколько выбрал поднявший её, до 180.",
   "After that it can't be thanked any more, so a raiser who needs longer keeps it open longer before the end, from My hands: each time up to 180 days ahead.":
-    "После этого поблагодарить по ней уже нельзя. Кому нужно больше времени, продлевает руку до конца срока на странице «Мои руки», каждый раз не дальше чем на 180 дней вперёд.",
+    "После этого поблагодарить по ней уже нельзя. Кому нужно больше времени, продлевает руку заранее, пока срок не вышел, на странице «Мои руки», каждый раз не дальше чем на 180 дней вперёд.",
   "may keep it open longer, or add to it": "может продлить её или добавить к награде",
   "once time’s up: “Send the reward back”": "когда срок вышел: «Вернуть награду»",
   "asks for the reward back": "просит вернуть награду",
@@ -210,7 +210,7 @@ const ru: Record<string, string> = {
   "Then you get nothing from the reward. It goes to another answer, if the raiser thanks that one, or back to the raiser once the hand's time is up. Whether to thank, and whom, is for the raiser alone to decide. Nobody can make them, and aHand can't either.":
     "Тогда вы ничего не получите из награды. Она уйдёт за другой ответ, если поднявший руку поблагодарит за него, или вернётся к поднявшему руку, когда срок выйдет. Благодарить ли и кого, решает только он. Заставить его не может никто, и aHand тоже.",
   "So before you do much:": "Поэтому, прежде чем браться за большое дело:",
-  "Send the first line and wait for a reply. The details of your answer go only after it.": "Отправьте первую строку и дождитесь ответа. Подробности вашего ответа уйдут только после него.",
+  "Send the first line and wait for a reply. The details of your answer go only after it.": "Отправьте первую строку и дождитесь, что напишет поднявший руку: подробности уйдут только после этого.",
   "Look until when the hand is open. After that it can't be thanked, so if you need longer, ask the raiser to keep it open.":
     "Посмотрите, до какого дня рука открыта. Потом поблагодарить по ней уже нельзя, поэтому, если нужно больше времени, попросите поднявшего руку её продлить.",
   "If you were let down all the same:": "Если вас всё-таки подвели:",
@@ -228,9 +228,9 @@ const ru: Record<string, string> = {
   "| This browser | your hands, answers and messages | whoever uses this browser; what a raiser wrote and got, only until the raiser logs out | until you clear the site's data; some browsers do it after a week without a visit |":
     "| Этот браузер | ваши руки, ответы и сообщения | кто пользуется этим браузером; то, что писал и получал поднявший руку, только пока он не вышел из аккаунта | пока вы не сотрёте данные сайта; некоторые браузеры стирают их после недели без захода |",
   "| The contracts on Base | the reward, the dates and the account that raised; after thanks, who helped and who was named on the way; tips and [Signals](people-4-signals.md). Of the words, only a fingerprint; once 🙏 is recorded or a 👎 is put on the raiser, anyone can check a guess of an unlisted hand's title against it | everyone | for good |":
-    "| Контракты в сети Base | награда, сроки и аккаунт, который поднял руку; после спасибо и те, кто помог или назван на пути; чаевые и [сигналы](people-4-signals.md). От слов только отпечаток; когда записан 🙏 или поднявшему руку поставлен 👎, по нему любой может проверить догадку о заголовке руки «по ссылке» | все | навсегда |",
+    "| Контракты в сети Base | награда, сроки и аккаунт, который поднял руку; после спасибо и те, кто помог или назван на пути; чаевые и [сигналы](people-4-signals.md). От слов только отпечаток; когда записан 🙏 или поднявшему руку поставлен 👎, по этому отпечатку любой может проверить догадку о заголовке руки «по ссылке» | все | навсегда |",
   "| Relays, six small servers, one of them aHand's | all of it sealed: answers and messages, short links, copies for your other devices, the line beside a 👎, your wish to be told | only those it is for. A relay itself sees which inbox a message goes to, when it came and was fetched, and from which IP addresses | at aHand's a message a year, a short link or a 👎's line 180 days; the others promise nothing |":
-    "| Реле, шесть небольших серверов, один из них у aHand | всё запечатано: ответы и сообщения, короткие ссылки, копии для других ваших устройств, строка рядом с 👎, ваша просьба об уведомлениях | только те, кому это адресовано. Само реле видит, в какой ящик идёт сообщение, когда его отправили и забрали и с каких IP-адресов | у aHand сообщение хранится год, короткая ссылка и строка рядом с 👎 180 дней; остальные ничего не обещают |",
+    "| Реле, шесть небольших серверов, один из них у aHand | всё запечатано: ответы и сообщения, короткие ссылки, копии для других ваших устройств, строка рядом с 👎, ваша просьба об уведомлениях | только те, кому это адресовано. Само реле видит, в какой ящик идёт сообщение, когда оно пришло, когда его забрали и с каких IP-адресов | у aHand сообщение хранится год, короткая ссылка и строка рядом с 👎 180 дней; остальные ничего не обещают |",
   "| The open list | public hands, and the comments under them | everyone | until they are taken out; copies others made stay |":
     "| Открытый список | открытые руки и комментарии под ними | все | пока их не уберут; копии, сделанные другими, останутся |",
   "| Privy, once you press “Log in” in a browser | your IP address; how you log in, and the account made for it or picked from its list | Privy, and aHand through it | by Privy's rules |":
@@ -238,7 +238,7 @@ const ru: Record<string, string> = {
   "| aHand's servers | how often a thing was done that day, with no names; that a free hand was used, as a code that names nobody; a crash report, if you send one | aHand | at most: the counts 400 days, a code 200, a report 30 |":
     "| Серверы aHand | сколько раз что-то сделали за день, без имён; отметка о бесплатной руке: код, который никого не называет; отчёт о сбое, если вы его отправите | aHand | не дольше: числа 400 дней, код 200, отчёт 30 |",
   "| Handy, the guide, if you ask it | your questions and its answers | aHand, which does not know who asked unless you say so, and the company whose model answers | not for good: ask Handy, and it says how long |":
-    "| Handy, гид, если вы его спросите | ваши вопросы и его ответы | aHand, не зная, кто спросил, если сами не скажете, и компания, чья модель отвечает | не навсегда: спросите Handy, он скажет, сколько |",
+    "| Handy, гид, если вы его спросите | ваши вопросы и его ответы | aHand, который не знает, кто спросил, если вы сами не скажете, и компания, чья модель отвечает | не навсегда: спросите Handy, он скажет, сколько |",
   "| Vercel, the host of the site | your IP address with the time of a visit and the page's address up to its #, an unlisted hand's title in it; and with whatever the page tells aHand's servers: which inbox an answer or a message went to, which answer was thanked or tipped, what you ask Handy, your account for a free hand. Not the words of answers and messages | Vercel | by its own rules |":
     "| Vercel, где размещён сайт | ваш IP-адрес рядом со временем захода и адресом страницы до знака #, а в нём и заголовком руки «по ссылке»; и рядом со всем, что страница сообщает серверам aHand: в какой ящик ушёл ответ или сообщение, за какой ответ сказали спасибо или дали чаевые, что вы спросили у Handy, ваш аккаунт для бесплатной руки. Слов ответов и сообщений там нет | Vercel | по своим правилам |",
   "| Others the page asks | servers that read the network: which hand you look at, and your account once you log in; web3.bio: whose name to show; Pimlico: what you send, if the cost is paid in USDC; a push service or Farcaster: that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |":
