@@ -9,14 +9,30 @@ views 'How things happen' {
     '''
     link ../../../app.md 'Screen by screen'
 
-    raiser -> ahand.web 'writes the words; sets reward, time, mode'
-    ahand.web -> raiser 'asks for the keys confirmation'
-    ahand.web -> ahand.sdk 'derives keys, hashes the words'
-    ahand.web -> ahand.web 'keeps the intent on the device'
-    ahand.web -> ahand.contracts.core 'approve, then raise with the hash'
-    ahand.contracts.core -> ahand.web 'Raised: the hand’s number'
-    ahand.web -> relays 'stores the short link and a watch'
-    ahand.web -> raiser 'shows the link, short link and QR'
+    raiser -> ahand.web 'writes the words; sets reward, time, mode' {
+      notes 'apps/web/src/screens/raise/index.tsx'
+    }
+    ahand.web -> raiser 'asks for the keys confirmation' {
+      notes 'apps/web/src/store/keys.ts'
+    }
+    ahand.web -> ahand.sdk 'derives keys, hashes the words' {
+      notes 'packages/sdk/src/keys.ts packages/sdk/src/describe.ts'
+    }
+    ahand.web -> ahand.web 'keeps the intent on the device' {
+      notes 'apps/web/src/screens/raise/flow.ts apps/web/src/store/db.ts'
+    }
+    ahand.web -> ahand.contracts.core 'approve, then raise with the hash' {
+      notes 'apps/web/src/wallet/send.ts packages/sdk/src/tx.ts'
+    }
+    ahand.contracts.core -> ahand.web 'Raised: the hand’s number' {
+      notes 'apps/web/src/screens/raise/flow.ts'
+    }
+    ahand.web -> relays 'stores the short link and a watch' {
+      notes 'apps/web/src/short.ts apps/web/src/notify.ts'
+    }
+    ahand.web -> raiser 'shows the link, short link and QR' {
+      notes 'apps/web/src/screens/raise/share.tsx'
+    }
   }
 
   dynamic view dev-answer {
@@ -29,16 +45,36 @@ views 'How things happen' {
     link ../../../delivery.md 'Delivery'
     link ../../../notify.md 'Notifications'
 
-    helper -> ahand.web 'presses “I can help” on a live link'
-    ahand.web -> ahand.contracts.core 'checkGive: would it be paid?'
-    ahand.web -> relays 'gift wrap to six relays; two acks count'
-    ahand.web -> ahand.functions.notify 'POST /api/notify/sent'
-    ahand.functions.notify -> relays 'reads the wrap and the watch'
-    ahand.functions.notify -> raiser 'rings: Web Push or Farcaster'
-    raiser -> ahand.web 'opens My hands and unlocks'
-    ahand.web -> relays 'reads the inbox; Core judges each'
-    raiser -> ahand.web 'replies with the hand’s reply key'
-    ahand.web -> helper 'releases held details on the reply'
+    helper -> ahand.web 'presses “I can help” on a live link' {
+      notes 'apps/web/src/screens/give/index.tsx'
+    }
+    ahand.web -> ahand.contracts.core 'checkGive: would it be paid?' {
+      notes 'apps/web/src/screens/give/answer.ts'
+    }
+    ahand.web -> relays 'gift wrap to six relays; two acks count' {
+      notes 'apps/web/src/screens/give/deliver.ts packages/deliver/src/outbox.ts'
+    }
+    ahand.web -> ahand.functions.notify 'POST /api/notify/sent' {
+      notes 'apps/web/src/notify.ts'
+    }
+    ahand.functions.notify -> relays 'reads the wrap and the watch' {
+      notes 'apps/notify/src/notify.ts packages/deliver/src/notify.ts'
+    }
+    ahand.functions.notify -> raiser 'rings: Web Push or Farcaster' {
+      notes 'apps/notify/src/push.ts apps/notify/src/farcaster.ts'
+    }
+    raiser -> ahand.web 'opens My hands and unlocks' {
+      notes 'apps/web/src/screens/my/hooks.ts'
+    }
+    ahand.web -> relays 'reads the inbox; Core judges each' {
+      notes 'apps/web/src/screens/my/inbox.ts'
+    }
+    raiser -> ahand.web 'replies with the hand’s reply key' {
+      notes 'apps/web/src/screens/my/Answer.tsx'
+    }
+    ahand.web -> helper 'releases held details on the reply' {
+      notes 'apps/web/src/screens/give/release.ts'
+    }
   }
 
   dynamic view dev-thank {
@@ -50,15 +86,33 @@ views 'How things happen' {
     '''
     link ../../../core.md 'thank in Core'
 
-    raiser -> ahand.web 'opens an answer and presses Thank'
-    ahand.web -> ahand.contracts.core 'checkGive; sizes the worst gas'
-    ahand.web -> raiser 'shows every payout and any warning'
-    ahand.web -> ahand.contracts.core 'thank'
-    ahand.contracts.core -> passer 'each share kept on the way'
-    ahand.contracts.core -> helper 'the rest'
-    ahand.web -> ahand.web 'checks the receipt against the logs'
-    ahand.web -> ahand.functions.notify 'POST /api/notify/thanked'
-    ahand.functions.notify -> helper 'rings'
+    raiser -> ahand.web 'opens an answer and presses Thank' {
+      notes 'apps/web/src/screens/my/Answer.tsx apps/web/src/screens/thank/index.tsx'
+    }
+    ahand.web -> ahand.contracts.core 'checkGive; sizes the worst gas' {
+      notes 'apps/web/src/screens/thank/check.ts packages/sdk/src/gas.ts'
+    }
+    ahand.web -> raiser 'shows every payout and any warning' {
+      notes 'apps/web/src/screens/thank/Predicted.tsx'
+    }
+    ahand.web -> ahand.contracts.core 'thank' {
+      notes 'apps/web/src/screens/thank/Flow.tsx apps/web/src/wallet/send.ts'
+    }
+    ahand.contracts.core -> passer 'each share kept on the way' {
+      notes 'contracts/src/AHandCore.sol'
+    }
+    ahand.contracts.core -> helper 'the rest' {
+      notes 'contracts/src/AHandCore.sol'
+    }
+    ahand.web -> ahand.web 'checks the receipt against the logs' {
+      notes 'apps/web/src/screens/thank/model.ts'
+    }
+    ahand.web -> ahand.functions.notify 'POST /api/notify/thanked' {
+      notes 'apps/web/src/screens/thank/Flow.tsx'
+    }
+    ahand.functions.notify -> helper 'rings' {
+      notes 'apps/notify/src/chain.ts'
+    }
   }
 
   dynamic view dev-money {
@@ -71,15 +125,33 @@ views 'How things happen' {
     link ../../../core.md 'Core'
     link ../../../limits.md 'What cannot be promised'
 
-    raiser -> ahand.contracts.core 'raise, fund: the reward goes in'
-    ahand.contracts.core -> passer 'thank: each kept share'
-    ahand.contracts.core -> helper 'thank: the rest'
-    ahand.contracts.core -> raiser 'refund: from expiry, anyone sends'
-    ahand.contracts.core -> ahand.contracts.core 'a failed payout waits in pending'
-    helper -> ahand.contracts.core 'withdraw: take out what waits'
-    raiser -> ahand.contracts.tip 'tip: own money, the same route'
-    raiser -> ahand.contracts.signals 'donate or 👎: own money, 1 %'
-    ahand.contracts.signals -> funds 'passes it on to a fund'
+    raiser -> ahand.contracts.core 'raise, fund: the reward goes in' {
+      notes 'contracts/src/AHandCore.sol apps/web/src/screens/raise/flow.ts'
+    }
+    ahand.contracts.core -> passer 'thank: each kept share' {
+      notes 'contracts/src/AHandCore.sol'
+    }
+    ahand.contracts.core -> helper 'thank: the rest' {
+      notes 'contracts/src/AHandCore.sol'
+    }
+    ahand.contracts.core -> raiser 'refund: from expiry, anyone sends' {
+      notes 'apps/web/src/screens/hand/Refund.tsx'
+    }
+    ahand.contracts.core -> ahand.contracts.core 'a failed payout waits in pending' {
+      notes 'contracts/src/AHandCore.sol'
+    }
+    helper -> ahand.contracts.core 'withdraw: take out what waits' {
+      notes 'apps/web/src/screens/waiting/index.tsx'
+    }
+    raiser -> ahand.contracts.tip 'tip: own money, the same route' {
+      notes 'contracts/src/AHandTip.sol apps/web/src/screens/thank/TipFlow.tsx'
+    }
+    raiser -> ahand.contracts.signals 'donate or 👎: own money, 1 %' {
+      notes 'contracts/src/AHandSignals.sol apps/web/src/screens/thank/Donate.tsx'
+    }
+    ahand.contracts.signals -> funds 'passes it on to a fund' {
+      notes 'contracts/src/AHandSignals.sol'
+    }
   }
 
   dynamic view dev-gas {
@@ -91,11 +163,21 @@ views 'How things happen' {
     '''
     link ../../../sponsor.md 'The fee aHand pays, and its bounds'
 
-    ahand.web -> ahand.contracts.core 'any account: the fee in ETH'
-    ahand.web -> usdcfees 'Privy account: a UserOp, fee in USDC'
-    usdcfees -> ahand.contracts.core 'bundler lands it, paymaster takes USDC'
-    ahand.web -> ahand.functions.sponsor 'no reward: asks for a free send'
-    ahand.functions.sponsor -> ahand.contracts.core 'sends it itself, under a daily cap'
+    ahand.web -> ahand.contracts.core 'any account: the fee in ETH' {
+      notes 'apps/web/src/wallet/send.ts'
+    }
+    ahand.web -> usdcfees 'Privy account: a UserOp, fee in USDC' {
+      notes 'apps/web/src/wallet/userop.ts packages/sdk/src/usdcgas.ts'
+    }
+    usdcfees -> ahand.contracts.core 'bundler lands it, paymaster takes USDC' {
+      notes 'apps/web/src/wallet/userop.ts'
+    }
+    ahand.web -> ahand.functions.sponsor 'no reward: asks for a free send' {
+      notes 'apps/web/src/wallet/free.ts apps/web/src/wallet/freeop.ts'
+    }
+    ahand.functions.sponsor -> ahand.contracts.core 'sends it itself, under a daily cap' {
+      notes 'apps/sponsor/src/sponsor.ts apps/sponsor/src/rules.ts'
+    }
   }
 
   dynamic view dev-preview {
@@ -107,11 +189,21 @@ views 'How things happen' {
     '''
     link ../../../view.md 'The view server'
 
-    messengers -> ahand.functions.preview 'asks for the hand’s page'
-    ahand.functions.preview -> relays 'reads a short link’s record'
-    ahand.functions.preview -> ahand.contracts.core 'reads the hand and latest block'
-    ahand.functions.preview -> ahand.card 'draws a 1200 × 630 card'
-    ahand.functions.preview -> messengers 'title, words and picture'
+    messengers -> ahand.functions.preview 'asks for the hand’s page' {
+      notes 'apps/web/vercel.json apps/view/src/function.ts'
+    }
+    ahand.functions.preview -> relays 'reads a short link’s record' {
+      notes 'apps/view/src/preview.ts packages/deliver/src/short.ts'
+    }
+    ahand.functions.preview -> ahand.contracts.core 'reads the hand and latest block' {
+      notes 'apps/view/src/preview.ts'
+    }
+    ahand.functions.preview -> ahand.card 'draws a 1200 × 630 card' {
+      notes 'apps/view/src/og.tsx packages/card/src/Card.tsx'
+    }
+    ahand.functions.preview -> messengers 'title, words and picture' {
+      notes 'apps/view/src/tags.ts'
+    }
   }
 
   dynamic view dev-lists {
@@ -123,15 +215,25 @@ views 'How things happen' {
     '''
     link ../../../../infra/bitsocial-node/README.md 'The node'
 
-    ahand.web -> ahand.listnode 'offers a public hand after raising'
-    ahand.listnode -> ahand.contracts.core 'checks it on chain'
-    ahand.web -> ahand.listnode 'reads the list; posts comments'
-    ahand.listnode -> ahand.functions.notify 'tells of a new comment'
-    ahand.listnode -> ahand.contracts.core 'closes posts of ended hands'
+    ahand.web -> ahand.listnode 'offers a public hand after raising' {
+      notes 'apps/web/src/lists.ts apps/web/src/bitsocial.ts'
+    }
+    ahand.listnode -> ahand.contracts.core 'checks it on chain' {
+      notes 'infra/bitsocial-node/check.ts'
+    }
+    ahand.web -> ahand.listnode 'reads the list; posts comments' {
+      notes 'apps/web/src/screens/hands infra/bitsocial-node/talk.ts'
+    }
+    ahand.listnode -> ahand.functions.notify 'tells of a new comment' {
+      notes 'infra/bitsocial-node/tell.ts'
+    }
+    ahand.listnode -> ahand.contracts.core 'closes posts of ended hands' {
+      notes 'infra/bitsocial-node/watch.ts'
+    }
   }
 
   view dev-alone {
-    #dev
+    #dev #containers
     title 'How does money move without the site?'
     description '''
       Every money action can be done with any RPC and no server of ours: a saved copy of the app, the
@@ -147,23 +249,5 @@ views 'How things happen' {
     include ahand.exitpage -> ahand.contracts.core with { title 'thank, back, take out' }
     include ahand.exitsh -> ahand.contracts.core with { title 'the same, with cast' }
     autoLayout TopBottom 90 30
-  }
-
-  dynamic view dev-failures {
-    #dev
-    title 'How does money still move when parts fail?'
-    description '''
-      With the site down the saved copy or the script does it; with the relays down the answer link
-      goes by hand. Only the chain itself can stop money.
-    '''
-    link ../../../runbook.md 'The runbook'
-
-    raiser -> ahand.copy 'site down: opens the saved copy'
-    ahand.copy -> ahand.contracts.core 'thank, send back, take out'
-    raiser -> ahand.exitsh 'or runs the script from a clone'
-    ahand.exitsh -> ahand.contracts.core 'the same actions'
-    helper -> raiser 'relays down: answer link by hand'
-    raiser -> ahand.web 'pastes it into /thank'
-    ahand.web -> ahand.contracts.core 'Core checks it and pays'
   }
 }

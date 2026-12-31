@@ -1,7 +1,7 @@
 // Running it, shipping it, watching it.
 views 'Run, ship and watch' {
   view dev-local {
-    #dev
+    #dev #containers
     title 'What does the local stand run?'
     description '''
       `bun run stand up --slot N` brings up a chain of its own, a relay in memory and the built app
@@ -26,12 +26,20 @@ views 'Run, ship and watch' {
     '''
     link ../../../public-test-deployment.md 'The two sites'
 
-    maintainer -> ahand.gate 'bun run check'
+    maintainer -> ahand.gate 'bun run check' {
+      notes 'infra/gate/gate.ts'
+    }
     maintainer -> github 'pushes to main'
-    github -> ahand.ci 'runs check and the videos'
-    github -> vercel 'starts a build of main'
+    github -> ahand.ci 'runs check and the videos' {
+      notes '.github/workflows/check.yml .github/workflows/gallery.yml'
+    }
+    github -> vercel 'starts a build of main' {
+      notes 'apps/web/vercel.json'
+    }
     vercel -> ahand.web 'serves it on ahand.in'
-    ahand.watcher -> ahand.web 'compares build.json with main'
+    ahand.watcher -> ahand.web 'compares build.json with main' {
+      notes 'infra/watch/watch.ts .github/workflows/watch.yml'
+    }
   }
 
   deployment view dev-hosting {
@@ -57,12 +65,24 @@ views 'Run, ship and watch' {
     '''
     link ../../../watch.md 'What it checks'
 
-    ahand.watcher -> ahand.web 'pages, files, card, served commit'
-    ahand.watcher -> ahand.functions.notify 'is it ready; can the sponsor pay'
-    ahand.watcher -> relays 'does each relay answer'
-    ahand.watcher -> ahand.contracts.core 'holds at least what it owes'
-    ahand.watcher -> usdcfees 'do bundler, paymaster, login answer'
-    ahand.watcher -> github 'opens an issue on trouble'
+    ahand.watcher -> ahand.web 'pages, files, card, served commit' {
+      notes 'infra/watch/services.ts'
+    }
+    ahand.watcher -> ahand.functions.notify 'is it ready; can the sponsor pay' {
+      notes 'infra/watch/services.ts'
+    }
+    ahand.watcher -> relays 'does each relay answer' {
+      notes 'infra/watch/services.ts'
+    }
+    ahand.watcher -> ahand.contracts.core 'holds at least what it owes' {
+      notes 'infra/watch/money.ts'
+    }
+    ahand.watcher -> usdcfees 'do bundler, paymaster, login answer' {
+      notes 'infra/watch/services.ts'
+    }
+    ahand.watcher -> github 'opens an issue on trouble' {
+      notes 'infra/watch/issues.ts'
+    }
   }
 
   dynamic view dev-deploy {
@@ -74,16 +94,28 @@ views 'Run, ship and watch' {
     '''
     link ../../../deploy.md 'Deploy and how to check it'
 
-    maintainer -> ahand.deploy 'runs it for a network'
-    ahand.deploy -> ahand.contracts 'CREATE2: the same address everywhere'
-    ahand.deploy -> ahand.records 'writes address, commit, hashes'
-    ahand.deploy -> ahand.contracts 'checks what stands there'
-    ahand.records -> ahand.abi 'are built into the ABI package'
-    ahand.records -> ahand.web 'name the contracts it trusts'
+    maintainer -> ahand.deploy 'runs it for a network' {
+      notes 'contracts/script/deploy.sh'
+    }
+    ahand.deploy -> ahand.contracts 'CREATE2: the same address everywhere' {
+      notes 'contracts/script/Deploy.s.sol contracts/script/DeploySignals.s.sol'
+    }
+    ahand.deploy -> ahand.records 'writes address, commit, hashes' {
+      notes 'contracts/script/deploy.sh'
+    }
+    ahand.deploy -> ahand.contracts 'checks what stands there' {
+      notes 'contracts/script/check-deployment.sh contracts/script/check-signals-deployment.sh'
+    }
+    ahand.records -> ahand.abi 'are built into the ABI package' {
+      notes 'packages/abi'
+    }
+    ahand.records -> ahand.web 'name the contracts it trusts' {
+      notes 'apps/web/src/config'
+    }
   }
 
   view dev-checks {
-    #dev
+    #dev #containers
     title 'What checks a change?'
     description '''
       `bun run check` runs every suite, guard and typecheck on this computer; CI runs most of it

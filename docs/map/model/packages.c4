@@ -6,6 +6,7 @@ model {
       technology '@ahand/sdk'
       metadata {
         code 'packages/sdk'
+        owns ['packages/sdk/src/index.ts', 'packages/sdk/src/app.ts']
         docs ['packages/sdk/README.md', 'docs/sdk.md', 'docs/links.md']
       }
 
@@ -33,18 +34,21 @@ model {
         summary 'Passes and answers: signing and offline checks in Core’s order'
         metadata {
           code ['packages/sdk/src/sign.ts', 'packages/sdk/src/verify.ts', 'packages/sdk/src/steps.ts']
+          owns ['packages/sdk/src/types.ts', 'packages/sdk/src/hash.ts', 'packages/sdk/src/shaker.ts', 'packages/sdk/src/resign.ts', 'packages/sdk/src/payee.ts']
         }
       }
       reads = component 'Chain reads and costs' {
         summary 'Reads Core by chain time, bounds logs, sizes the thank'
         metadata {
           code ['packages/sdk/src/client.ts', 'packages/sdk/src/chain.ts', 'packages/sdk/src/gas.ts']
+          owns ['packages/sdk/src/errors.ts', 'packages/sdk/src/canonical.ts']
         }
       }
       tx = component 'Transactions' {
         summary 'Builds calls for Core and Tip; never sends them'
         metadata {
           code ['packages/sdk/src/tx.ts', 'packages/sdk/src/usdcgas.ts', 'packages/sdk/src/money.ts']
+          owns ['packages/sdk/src/attribution.ts', 'packages/sdk/src/wallet.ts']
         }
       }
       passport = component 'Passport' {
@@ -57,6 +61,7 @@ model {
         summary 'Signals reads and calls, gifts to funds, 👎 and the signed reply'
         metadata {
           code ['packages/sdk/src/down.ts', 'packages/sdk/src/donation.ts', 'packages/sdk/src/reply.ts']
+          owns ['packages/sdk/src/why.ts']
         }
       }
       openlist = component 'Open list posts' {
@@ -110,9 +115,19 @@ model {
   ahand.web -> ahand.abi 'reads addresses from'
   ahand.web -> ahand.card 'draws'
   ahand.functions.preview -> ahand.sdk 'reads hands with'
+  ahand.functions.preview -> ahand.abi 'reads Core by'
   ahand.functions.preview -> ahand.card 'draws'
   ahand.functions.preview -> ahand.deliver 'fetches short links with'
   ahand.functions.notify -> ahand.sdk 'checks with'
   ahand.functions.notify -> ahand.deliver 'opens wraps with'
+  ahand.functions.notify -> ahand.abi 'reads Core by'
   ahand.functions.sponsor -> ahand.abi 'calls Core by'
+  ahand.listnode -> ahand.deliver 'reads relays with'
+  ahand.shortrelay -> ahand.deliver 'checks records with'
+  ahand.watcher -> ahand.deliver 'asks relays with'
+  ahand.watcher -> ahand.abi 'reads contracts by'
+  ahand.stand -> ahand.sdk 'raises test hands with'
+  ahand.stand -> ahand.deliver 'fills its relay with'
+  ahand.stand -> ahand.abi 'deploys by'
+  ahand.tools -> ahand.abi 'reads Core by'
 }

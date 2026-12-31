@@ -33,7 +33,7 @@ model {
       }
       sponsor = server 'Sponsor server' {
         summary 'Pays the fee of a raise with no reward and of its thanks, up to a daily cap'
-        technology 'Vercel Function, own bundler'
+        technology 'own bundler'
         metadata {
           code 'apps/sponsor'
           docs 'docs/sponsor.md'

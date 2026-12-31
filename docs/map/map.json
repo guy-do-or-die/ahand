@@ -1,16 +1,22 @@
 {
   "title": "The aHand map",
-  "lead": "aHand in C4 pictures: what it is, how a hand goes from raise to thanks, and where everything lives.",
+  "lead": "What aHand is, how a hand goes from raise to thanks, and where everything lives.",
   "entries": [
     {
       "id": "people",
       "title": "For people",
-      "lead": "What aHand is and how one hand goes from raise to thanks, in plain words."
+      "lead": "What aHand is and how one hand goes from raise to thanks, in plain words.",
+      "kinds": {
+        "external": "not ours",
+        "app": "the site",
+        "contract": "the contract"
+      }
     },
     {
       "id": "dev",
       "title": "For developers",
-      "lead": "What runs, what talks to what, where the code is, what to change and how to run it."
+      "lead": "What runs, what talks to what, where the code is, what to change and how to run it.",
+      "details": true
     }
   ],
   "linkBases": {
@@ -18,18 +24,42 @@
     "docs": "https://github.com/guy-do-or-die/ahand/blob/main/"
   },
   "kinds": {
-    "person": "person",
-    "system": "aHand",
-    "external": "outside aHand",
-    "app": "web app",
-    "server": "service",
-    "contract": "contract",
-    "library": "package",
-    "component": "part",
-    "store": "storage",
-    "tool": "tool",
-    "infra": "machine",
-    "doc": "document"
+    "person": {
+      "name": "person",
+      "means": "someone who uses aHand, or an agent acting for them"
+    },
+    "system": {
+      "name": "aHand",
+      "means": "aHand as a whole"
+    },
+    "app": {
+      "name": "web app",
+      "means": "runs in the browser"
+    },
+    "server": {
+      "name": "service",
+      "means": "a service aHand runs"
+    },
+    "contract": {
+      "name": "contract",
+      "means": "a contract on the chain"
+    },
+    "library": {
+      "name": "package",
+      "means": "a package or a set of files in the repository"
+    },
+    "component": {
+      "name": "part",
+      "means": "a part inside one app, service or package"
+    },
+    "tool": {
+      "name": "tool",
+      "means": "builds, checks or runs aHand on a computer or in CI"
+    },
+    "external": {
+      "name": "outside aHand",
+      "means": "run by someone else"
+    }
   },
   "legend": {
     "person": "someone who uses aHand, or an agent acting as one",
@@ -43,21 +73,27 @@
     "external": "run by someone else"
   },
   "tags": {
-    "off": "off in production",
-    "local": "local only"
+    "off": "off",
+    "local": "local only",
+    "money": "holds rewards"
   },
   "strings": {
-    "home": "Start",
     "boxes": "In this picture",
-    "connections": "What connects",
     "steps": "Step by step",
+    "arrows": "The arrows in words",
     "code": "Code",
     "docs": "Read more",
     "down": "If it is down",
-    "shownIn": "Also in",
+    "also": "Also in",
     "inside": "Look inside",
-    "parts": "All parts",
-    "partsLead": "Every box of the developers' pictures, with its code.",
+    "up": "One step out",
+    "more": "Details",
+    "part": "Part",
+    "does": "What it does",
+    "lost": "What stops or still works",
+    "package": "Package",
+    "usedBy": "Used by",
+    "outside": "Outside the repository",
     "filter": "Filter by name or path",
     "built": "Built from docs/map,",
     "swipe": "The picture is wider than the screen: swipe it sideways.",
@@ -66,10 +102,14 @@
     "prev": "Before",
     "next": "Next",
     "legend": "How to read the pictures",
-    "solid": "an arrow says what the box at its tail does with the box at its head",
-    "dashed": "a reply, in a step-by-step picture",
-    "open": "press the box to look inside it",
-    "lost": "What stops or still works",
-    "part": "Part"
+    "arrow": "what the box at the tail does with the box at the head",
+    "press": "opens the picture of what is inside a box; a press on the box itself shows its code and docs"
+  },
+  "levels": {
+    "context": "C4 context",
+    "containers": "C4 containers",
+    "components": "C4 components",
+    "dynamic": "step by step",
+    "deployment": "where it runs"
   }
 }

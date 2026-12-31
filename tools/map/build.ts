@@ -4,15 +4,15 @@
  *   bun tools/map/build.ts                                   # docs/map/dist/index.html
  *   bun tools/map/build.ts --extra DIR --out OUT             # with another folder's model and pages
  *
- * OUT gets `index.html` (a whole document: open the file or serve the folder) and `fragment.html`
- * (the same page without its skeleton, for a host that wraps it in its own). The public build reads
- * nothing outside this repository.
+ * OUT gets `index.html`, one whole document with its fonts, styles and script inside: open the file or
+ * serve the folder. The public build reads nothing outside this repository.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import type { Export } from "./lib/export.ts";
+import { packageUses } from "./lib/imports.ts";
 import { MAP_DIR, ROOT, load, pages } from "./lib/project.ts";
 import { readConfig, render, type Source } from "./lib/render.ts";
 
@@ -54,7 +54,7 @@ function fonts(): string {
     .join("\n");
 }
 
-export function build({ extra, out, model = load(extra) }: BuildOptions): { document: string; fragment: string } {
+export function build({ extra, out, model = load(extra) }: BuildOptions): string {
   const own = pages(extra);
   const config = readConfig(MAP_DIR, extra);
   const extraRoot = extra ? git(extra, "rev-parse", "--show-toplevel") || resolve(extra) : "";
@@ -66,17 +66,17 @@ export function build({ extra, out, model = load(extra) }: BuildOptions): { docu
   const dirty = git(ROOT, "status", "--porcelain", "--", "docs/map", "tools/map") ? "+" : "";
   const day = new Date().toISOString().slice(0, 10);
   const more = extra ? ` and ${git(extra, "rev-parse", "--short", "HEAD") || "an uncommitted folder"}` : "";
-  const built = render(model, own, config, {
+  const html = render(model, own, config, {
     stamp: `${day} · commit ${commit}${dirty}${more}`,
     fonts: fonts(),
     css: readFileSync(join(HERE, "lib/page.css"), "utf8"),
     js: readFileSync(join(HERE, "lib/page.js"), "utf8"),
     source,
+    uses: packageUses(ROOT),
   });
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "index.html"), built.document);
-  writeFileSync(join(out, "fragment.html"), built.fragment);
-  return built;
+  writeFileSync(join(out, "index.html"), html);
+  return html;
 }
 
 if (import.meta.main) {
@@ -84,8 +84,8 @@ if (import.meta.main) {
   const extra = arg("--extra", argv);
   const out = arg("--out", argv) ?? join(MAP_DIR, "dist");
   try {
-    const built = build({ extra: extra && resolve(extra), out: resolve(out) });
-    process.stdout.write(`map: ${join(resolve(out), "index.html")} (${Math.round(built.document.length / 1024)} KB)\n`);
+    const html = build({ extra: extra && resolve(extra), out: resolve(out) });
+    process.stdout.write(`map: ${join(resolve(out), "index.html")} (${Math.round(html.length / 1024)} KB)\n`);
   } catch (error) {
     process.stderr.write(`map: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

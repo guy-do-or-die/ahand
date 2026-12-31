@@ -37,7 +37,7 @@ specification {
     }
   }
   element contract {
-    notation 'Contract on the chain: it holds money'
+    notation 'Contract on the chain'
     style {
       color amber_fill
     }
@@ -54,13 +54,6 @@ specification {
       color slate
     }
   }
-  element store {
-    notation 'Where data is kept'
-    style {
-      shape storage
-      color indigo
-    }
-  }
   element tool {
     notation 'Program for building, checking or running aHand'
     style {
@@ -74,4 +67,12 @@ specification {
   // Switched off on the public site; runs only on a developer's computer.
   tag off
   tag local
+  // Holds rewards. Drawn in an amber fill.
+  tag money
+  // A relation that happens while aHand runs and has no `import` behind it (checked: imports.ts).
+  tag runtime
+  // A view's C4 level: what aHand talks to, what runs, or what is inside one part.
+  tag context
+  tag containers
+  tag components
 }

@@ -18,7 +18,7 @@ model {
 
   base = external 'Base' {
     summary 'The chain the contracts run on, reached through public RPCs'
-    technology 'chain 8453, tests on 84532'
+    technology 'chain 8453'
     metadata {
       down 'Nothing that moves money works until it is back; a link still opens and reads.'
     }
@@ -42,7 +42,7 @@ model {
   }
   usdcfees = external 'Paymaster and bundler' {
     summary 'Circle and Pimlico: let an account pay the network fee in USDC'
-    technology 'ERC-4337, EIP-7702'
+    technology 'ERC-4337'
     metadata {
       down 'The fee is paid in ETH instead; an account without ETH cannot act.'
     }
@@ -65,7 +65,6 @@ model {
   handy = external 'Handy' {
     summary 'A chat that answers questions about aHand; runs apart from this repository'
     metadata {
-      code 'apps/web/src/screens/handy'
       down 'The chat says Handy is not answering; nothing else needs it.'
     }
   }
@@ -97,4 +96,5 @@ model {
 
   raiser -> passer 'sends the link to'
   passer -> helper 'passes it on to'
+  farcaster -> ahand.web 'opens it as a mini app'
 }

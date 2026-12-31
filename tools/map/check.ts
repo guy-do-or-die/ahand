@@ -9,14 +9,15 @@
  *
  * Exit code 1 when something is wrong. The checks that need no LikeC4 also run in `bun run test:docs`.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { build } from "./build.ts";
+import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
 import { load, MAP_DIR, ROOT } from "./lib/project.ts";
 import { readConfig } from "./lib/render.ts";
-import { budgets, leaks, missingPaths, peopleWords, privateStrings, unknownAddresses, uncovered, unshown } from "./lib/rules.ts";
+import { budgets, leaks, missingPaths, peopleWords, privateStrings, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--extra");
@@ -36,27 +37,28 @@ say("view", report.warnings, warnings);
 say("path", missingPaths(ROOT, MAP_DIR));
 say("coverage", uncovered(ROOT, MAP_DIR));
 say("address", unknownAddresses(ROOT, MAP_DIR));
+say("command", unknownCommands(ROOT, MAP_DIR));
+say("arrow", unbacked(ROOT, open));
+say("package", packageDrift(ROOT, open));
+say("file", ownerless(ROOT, open), warnings);
 say("people's words", peopleWords(open));
 say("never shown", unshown(open), warnings);
 
 const out = mkdtempSync(join(tmpdir(), "ahand-map-check-"));
 try {
-  const built = build({ model: open, out });
-  say("public page", leaks(built.document));
-  if (extra) say("public page holds a private string", privateStrings(full, open).filter((value) => built.document.includes(value)));
+  const html = build({ model: open, out });
+  say("public page", leaks(html));
+  if (extra) say("public page holds a private string", privateStrings(full, open).filter((value) => html.includes(value)));
   if (shots) {
-    const { shoot } = await import("./shots.ts");
+    const { shoot, findings } = await import("./shots.ts");
     const pictures = extra ? mkdtempSync(join(tmpdir(), "ahand-map-full-")) : out;
     if (extra) build({ model: full, extra, out: pictures });
     const { measures, errors: scripts } = await shoot(pictures, join(pictures, "shots"));
     for (const m of measures) {
-      if (m.pageOverflow > 0) errors.push(`browser ${m.width} ${m.page}: the page scrolls sideways by ${m.pageOverflow}px`);
-      if (m.clipped.length) errors.push(`browser ${m.width} ${m.page}: text does not fit in ${m.clipped.join(", ")}`);
-      if (m.crossings.length) errors.push(`browser ${m.width} ${m.page}: ${m.crossings.join("; ")}`);
-      if (m.width === "desk" && m.scale < 0.85) errors.push(`browser desk ${m.page}: the picture is shrunk to ${m.scale.toFixed(2)}`);
+      const found = findings(m);
+      if (found.length) errors.push(`browser ${m.width} ${m.page}: ${found.join("; ")}`);
     }
     say("script", scripts);
-    writeFileSync(join(pictures, "shots", "README"), "pictures of every section\n");
     process.stdout.write(`pictures: ${join(pictures, "shots")}\n`);
   }
 } finally {

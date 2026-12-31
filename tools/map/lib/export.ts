@@ -38,6 +38,8 @@ export interface ViewEdge {
   labelBBox?: Box | null;
   dir?: string;
   description?: Text | null;
+  /** A step's files, space separated: where the code that does it is. */
+  notes?: Text | null;
   navigateTo?: string;
 }
 
@@ -66,8 +68,17 @@ export interface Element {
   metadata?: Record<string, string | string[]> | null;
 }
 
+export interface Relation {
+  id: string;
+  source: string | { model: string };
+  target: string | { model: string };
+  title?: string | null;
+  tags?: string[] | null;
+}
+
 export interface Export {
   elements: Record<string, Element>;
+  relations: Record<string, Relation>;
   views: Record<string, View>;
 }
 

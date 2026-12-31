@@ -37,7 +37,7 @@ model {
     stand = tool 'Local stand' {
       #local
       summary 'A whole aHand on one computer: chain, contracts, relay, site'
-      technology 'bun run stand, Anvil'
+      technology 'Anvil'
       metadata {
         code 'infra/stand'
         docs 'README.md'
@@ -53,7 +53,6 @@ model {
     gate = tool 'Gate' {
       #local
       summary 'bun run check: every typecheck, test and guard, in order'
-      technology 'infra/gate'
       metadata {
         code 'infra/gate'
         docs 'README.md'

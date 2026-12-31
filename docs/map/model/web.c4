@@ -18,10 +18,11 @@ model {
         summary 'Takes a link’s secret out of the address bar and picks the screen'
         metadata {
           code ['apps/web/src/main.tsx', 'apps/web/src/app.tsx', 'apps/web/src/routes.ts', 'apps/web/src/link-intake.ts']
+          owns ['apps/web/index.html', 'apps/web/src/router.ts', 'apps/web/src/link-carry.ts', 'apps/web/src/elsewhere.ts', 'apps/web/src/here.ts', 'apps/web/src/not-shown.ts', 'apps/web/src/tab-kept.ts']
         }
       }
       screens = component 'Action screens' {
-        summary 'Raise, hand page, pass on, answer, thank, my hands, waiting, 👎'
+        summary 'Raise, hand page, pass on, answer, thank, my hands, waiting'
         metadata {
           code 'apps/web/src/screens'
           docs 'docs/app.md'
@@ -30,7 +31,8 @@ model {
       reading = component 'Reading pages' {
         summary 'Start page, open hands, people, passport, “without us”, Handy'
         metadata {
-          code ['apps/web/src/screens/landing', 'apps/web/src/screens/proof', 'apps/web/paper']
+          code ['apps/web/src/screens/landing', 'apps/web/src/screens/hands', 'apps/web/src/screens/proof', 'apps/web/src/screens/paper']
+          owns ['apps/web/src/screens/person', 'apps/web/src/screens/check', 'apps/web/src/screens/core', 'apps/web/src/screens/without-us', 'apps/web/src/screens/print', 'apps/web/src/screens/handy', 'apps/web/paper']
         }
       }
       shell = component 'Frame and UI kit' {
@@ -38,12 +40,14 @@ model {
         metadata {
           code ['apps/web/src/shell', 'apps/web/src/ui', 'apps/web/src/design', 'apps/web/src/i18n']
           docs ['docs/phone.md', 'docs/glossary.md']
+          owns ['apps/web/src/gallery', 'apps/web/gallery.html', 'apps/web/src/lib', 'apps/web/src/testids.ts']
         }
       }
       config = component 'Configuration' {
         summary 'One checked JSON per network: contracts, relays, services'
         metadata {
           code ['apps/web/src/config', 'apps/web/deploy.ts']
+          owns ['apps/web/csp.ts', 'apps/web/chunks.ts', 'apps/web/vercel.json', 'apps/web/vite.config.ts', 'apps/web/vite.shared.ts', 'apps/web/vite.exit.config.ts', 'apps/web/vite.keep.config.ts', 'apps/web/vite.copy.config.ts']
           docs 'docs/public-test-deployment.md'
         }
       }
@@ -57,6 +61,7 @@ model {
         summary 'Privy, a browser wallet or the Farcaster app’s wallet'
         metadata {
           code ['apps/web/src/wallet/ConnectSheet.tsx', 'apps/web/src/wallet/privy.ts', 'apps/web/src/miniapp.ts']
+          owns ['apps/web/src/wallet', 'apps/web/diag', 'apps/web/src/screens/dev-wallet']
         }
       }
       send = component 'Sending and fees' {
@@ -64,6 +69,7 @@ model {
         metadata {
           code ['apps/web/src/wallet/send.ts', 'apps/web/src/wallet/userop.ts', 'apps/web/src/wallet/free.ts']
           docs ['docs/sponsor.md', 'docs/runbook.md']
+          owns ['apps/web/src/wallet/useSend.ts', 'apps/web/src/wallet/useKeptSend.ts', 'apps/web/src/wallet/freeop.ts', 'apps/web/src/wallet/topup.ts', 'apps/web/src/wallet/route.ts', 'apps/web/src/wallet/effects.ts', 'apps/web/src/wallet/errors.ts', 'apps/web/src/wallet/said.ts', 'apps/web/src/wallet/fallback.ts']
         }
       }
       store = component 'Device store and keys' {
@@ -76,7 +82,8 @@ model {
       messaging = component 'Relay messaging' {
         summary 'Sends and reads sealed answers, replies, copies and short links'
         metadata {
-          code ['apps/web/src/screens/give', 'apps/web/src/short.ts', 'apps/web/src/store/copies.ts']
+          code ['apps/web/src/screens/give/deliver.ts', 'apps/web/src/screens/my/inbox.ts', 'apps/web/src/short.ts', 'apps/web/src/store/copies.ts']
+          owns ['apps/web/src/screens/give/send.ts', 'apps/web/src/screens/give/release.ts', 'apps/web/src/screens/give/signed-reply.ts', 'apps/web/src/screens/give/heard.ts', 'apps/web/src/store/helped.ts', 'apps/web/src/store/by-link.ts', 'apps/web/src/store/turn.ts', 'apps/web/src/store/arrived.ts', 'apps/web/src/short-keep.ts', 'apps/web/src/short-view.tsx', 'apps/web/src/screens/down/why.ts']
           docs 'docs/delivery.md'
         }
       }
@@ -84,6 +91,7 @@ model {
         summary 'Leaves a watch on the relays and tells the notify server'
         metadata {
           code ['apps/web/src/notify.ts', 'apps/web/src/push-worker.ts']
+          owns ['apps/web/src/shell/TellMe.tsx', 'apps/web/public/push']
           docs 'docs/notify.md'
         }
       }
@@ -91,6 +99,7 @@ model {
         summary 'Nameless daily counters: screens, steps, errors, speed'
         metadata {
           code ['apps/web/src/count.ts', 'apps/web/src/count-crash.ts']
+          owns ['apps/web/src/count-speed.ts']
           docs 'docs/count.md'
         }
       }
@@ -98,12 +107,13 @@ model {
         summary 'Public hands and comments from the open list, and account names'
         metadata {
           code ['apps/web/src/lists.ts', 'apps/web/src/bitsocial.ts', 'apps/web/src/names.ts']
+          owns ['apps/web/src/default-name.ts', 'apps/web/src/default-name-words.ts']
         }
       }
       keeper = component 'Keeper' {
         summary 'Keeps the site in the browser; builds the saved copy and exit page'
         metadata {
-          code ['apps/web/keep', 'apps/web/pack.ts', 'apps/web/exit']
+          code ['apps/web/keep', 'apps/web/src/keep.ts']
           docs 'docs/without-the-site.md'
         }
       }
@@ -117,13 +127,19 @@ model {
   ahand.web.entry -> ahand.web.screens 'opens'
   ahand.web.entry -> ahand.web.reading 'opens'
   ahand.web.screens -> ahand.web.shell 'is drawn inside'
-  ahand.web.config -> ahand.web.chain 'names chain, contracts'
+  ahand.web.chain -> ahand.web.config 'takes contracts and RPCs from'
   ahand.web.screens -> ahand.web.chain 'reads hands'
   ahand.web.screens -> ahand.web.send 'sends actions'
   ahand.web.screens -> ahand.web.store 'keeps records'
   ahand.web.screens -> ahand.web.messaging 'sends answers'
   ahand.web.reading -> ahand.web.chain 'reads and proves'
   ahand.web.reading -> ahand.web.lists 'shows lists'
+  ahand.web.screens -> ahand.web.lists 'offers a public hand'
+  ahand.web.screens -> ahand.web.alerts 'offers “tell me”'
+  ahand.web.entry -> ahand.web.keeper 'starts'
+  ahand.web.keeper -> ahand.web.entry 'serves the kept site' {
+    #runtime
+  }
   ahand.web.shell -> ahand.web.login 'opens login'
   ahand.web.send -> ahand.web.login 'asks the account'
   ahand.web.send -> ahand.web.chain 'follows each send'

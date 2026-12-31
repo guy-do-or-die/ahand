@@ -14,15 +14,15 @@ export const BUDGET = {
   boxesWarn: 12,
   /** Arrows. */
   arrows: 20,
-  /** The laid-out picture: wider or taller than this would be shrunk below readable text. */
-  width: 1260,
+  /** The laid-out picture, in LikeC4's units: at the page's scale it fits beside the contents at 1400 px, and stands on one screen or a little over. */
+  width: 1200,
   height: 900,
   title: 30,
   summary: 90,
   label: 48,
   step: 64,
   question: 62,
-  /** Steps of one flow, and its participants (more would be drawn shrunk). */
+  /** Steps of one flow, and who takes part in it: a lane each across the page. */
   steps: 12,
   lanes: 7,
 } as const;
@@ -32,17 +32,20 @@ export const PEOPLE_BANNED = ["wallet", "gas", "transaction", "sign", "escrow", 
 
 export interface Claim {
   file: string;
-  key: "code" | "docs";
+  /** `code` and `docs` are shown; `owns` names the rest of a part's files; `notes` are a step's. */
+  key: "code" | "docs" | "owns" | "notes";
   path: string;
 }
 
-/** Every path the sources' `code` and `docs` metadata name. */
+/** Every path the sources name. */
 export function claims(dir: string): Claim[] {
   const out: Claim[] = [];
   for (const file of sourceFiles(dir)) {
     const body = readFileSync(join(dir, file), "utf8").replace(/^\s*\/\/.*$/gm, "");
-    for (const [, key, value] of body.matchAll(/^\s*(code|docs)\s+(\[[^\]]*\]|'[^']*'|"[^"]*")/gm)) {
-      for (const [, single, double] of value!.matchAll(/'([^']*)'|"([^"]*)"/g)) out.push({ file, key: key as Claim["key"], path: (single ?? double)! });
+    for (const [, key, value] of body.matchAll(/\b(code|docs|owns|notes)\s+(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
+      for (const [, single, double] of value!.matchAll(/'([^']*)'|"([^"]*)"/g)) {
+        for (const path of (single ?? double)!.split(/\s+/).filter(Boolean)) out.push({ file, key: key as Claim["key"], path });
+      }
     }
   }
   return out;
@@ -81,6 +84,23 @@ export function units(root: string): string[] {
   return [...dirs("apps"), ...dirs("packages"), ...dirs("infra"), ...files("contracts/src", ".sol"), ...files(".github/workflows", ".yml"), "contracts/script", "contracts/deployments", "contracts/exit", "contracts/test", "tools", "tests", "docs"];
 }
 
+/** `bun run X` and `bun FILE` commands written in the map, each against the scripts and files there are. */
+export function unknownCommands(root: string, dir: string): string[] {
+  const scripts = (folder: string) => {
+    const file = join(root, folder, "package.json");
+    return existsSync(file) ? Object.keys((JSON.parse(readFileSync(file, "utf8")) as { scripts?: Record<string, string> }).scripts ?? {}) : [];
+  };
+  const out: string[] = [];
+  for (const file of sourceFiles(dir)) {
+    const body = readFileSync(join(dir, file), "utf8");
+    for (const [, folder, name] of body.matchAll(/\bbun run (?:--cwd (\S+) )?([\w-]+(?::[\w-]+)*)/g)) {
+      if (!scripts(folder ?? "").includes(name!)) out.push(`${file}: \`bun run ${folder ? `--cwd ${folder} ` : ""}${name}\` is no script`);
+    }
+    for (const [, path] of body.matchAll(/\bbun ([\w./-]+\.ts)\b/g)) if (!existsSync(join(root, path!))) out.push(`${file}: \`bun ${path}\` names no file`);
+  }
+  return out;
+}
+
 /** `excluded.txt`: `path  # reason`, one a line. */
 export function excluded(dir: string): Map<string, string> {
   const file = join(dir, "excluded.txt");
@@ -96,7 +116,7 @@ export function excluded(dir: string): Map<string, string> {
 /** A unit is covered when a box's code is that folder or file, or lies inside it. */
 export function uncovered(root: string, dir: string): string[] {
   const named = claims(dir)
-    .filter((claim) => claim.key === "code")
+    .filter((claim) => claim.key === "code" || claim.key === "owns")
     .map((claim) => claim.path.replace(/\/$/, ""));
   const skip = excluded(dir);
   return units(root)

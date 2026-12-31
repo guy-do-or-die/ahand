@@ -2,6 +2,7 @@
 model {
   extend ahand {
     contracts = contract 'Contracts' {
+      #money
       summary 'Core holds the rewards; Tip and Signals sit beside it'
       technology 'Solidity on Base'
       metadata {
@@ -10,10 +11,11 @@ model {
       }
 
       core = contract 'Core' {
+        #money
         summary 'Holds each reward until a thanks splits it, or sends it back'
-        technology 'AHandCore, no owner'
+        technology 'no owner'
         description '''
-          No owner, pause, upgrade or fee. Money leaves only by `thank`, `refund` and `withdraw`; a
+          `AHandCore`: no owner, pause, upgrade or fee. Money leaves only by `thank`, `refund` and `withdraw`; a
           payment that fails waits in `pending`. Base and Base Sepolia:
           `0x313469E9EC48AaEAE9470496841c50446E28dB49`.
         '''
@@ -25,9 +27,9 @@ model {
       }
       tip = contract 'Tip' {
         summary 'Lets anyone pay an answer and its route from their own money'
-        technology 'AHandTip, holds nothing'
+        technology 'holds nothing'
         description '''
-          Reads Core to check the answer; the money goes straight from the tipper to each payee, split
+          `AHandTip` reads Core to check the answer; the money goes straight from the tipper to each payee, split
           as a thanks would split it. `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb`.
         '''
         metadata {
@@ -37,9 +39,9 @@ model {
       }
       signals = contract 'Signals' {
         summary 'Records ✋ 🤝 🙌 🙏 👍 👎 and passes money to listed funds'
-        technology 'AHandSignals, has an owner'
+        technology 'has an owner'
         description '''
-          Keeps no money. Its owner can change the list of funds, the measure token and the drawing.
+          `AHandSignals` keeps no money. Its owner can change the list of funds, the measure token and the drawing.
           Base: `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`; Base Sepolia:
           `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB`.
         '''
@@ -50,7 +52,7 @@ model {
       }
       meta = contract 'Signals drawing' {
         summary 'Draws the name and picture of each Signal'
-        technology 'AHandSignalsMeta'
+        technology 'drawing only'
         metadata {
           code 'contracts/src/AHandSignalsMeta.sol'
         }

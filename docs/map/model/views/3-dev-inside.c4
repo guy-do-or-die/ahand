@@ -1,7 +1,7 @@
 // Inside the parts: components of the web app and the SDK, and the contracts.
 views 'Inside the parts' {
   view dev-web of ahand.web {
-    #dev
+    #dev #components
     title 'How does the web app act on a hand?'
     description '''
       Screens read the chain and send actions through one sending path, which keeps each intent on the
@@ -11,29 +11,30 @@ views 'Inside the parts' {
 
     include ahand.web
     include ahand.web.screens, ahand.web.config, ahand.web.chain, ahand.web.send, ahand.web.store, ahand.web.login
-    include ahand.contracts, privy
+    include ahand.contracts
 
     include ahand.web.send -> ahand.contracts with { title 'raise, thank, refund' }
     include ahand.web.chain -> ahand.contracts with { title 'reads and asks' }
-    autoLayout TopBottom 60 30
+    autoLayout TopBottom 50 30
   }
 
-  view dev-web-ui {
-    #dev
-    title 'What does a visit go through?'
+  view dev-web-ui of ahand.web {
+    #dev #components
+    title 'How is the web app put together?'
     description '''
-      One static app: a link is read once, its secret leaves the address bar, and the screen for the
-      path opens inside the shared frame. The keeper lets it open again without the site.
+      The entry reads a link once, takes its secret out of the address bar and opens the screen for
+      the path inside the shared frame. The keeper stores the build so it opens without the site.
     '''
     link ../../../app.md 'Every screen'
 
-    include ahand.web.entry, ahand.web.screens, ahand.web.reading, ahand.web.shell, ahand.web.keeper, handy
-    include ahand.web.keeper -> ahand.web.entry with { title 'serves from the browser' }
-    autoLayout TopBottom 80 30
+    include ahand.web
+    include ahand.web.entry, ahand.web.screens, ahand.web.reading, ahand.web.shell, ahand.web.lists, ahand.web.keeper, handy
+    exclude ahand.web.keeper -> ahand.web.entry
+    autoLayout TopBottom 60 30
   }
 
   view dev-web-talk of ahand.web {
-    #dev
+    #dev #components
     title 'How does the web app talk to others?'
     description '''
       Answers travel on public relays; the functions of the site only ring and count, and the open
@@ -49,11 +50,11 @@ views 'Inside the parts' {
     exclude ahand.functions -> relays
     exclude ahand.functions -> ahand.listnode
     exclude ahand.listnode -> ahand.functions
-    autoLayout LeftRight 60 20
+    autoLayout LeftRight 50 14
   }
 
   view dev-sdk of ahand.sdk {
-    #dev
+    #dev #components
     title 'What is inside the SDK?'
     description '''
       Pure functions over links, keys, signatures and Core. It reads the chain only through a client
@@ -68,7 +69,7 @@ views 'Inside the parts' {
   }
 
   view dev-contracts of ahand.contracts {
-    #dev
+    #dev #components
     title 'Which contracts are there, and who calls whom?'
     description '''
       Only Core holds rewards, and it calls none of the others. Tip and Signals move the payer's own
@@ -82,6 +83,6 @@ views 'Inside the parts' {
 
     include ahand.web -> ahand.contracts.core with { title 'raise, thank, refund' }
     include ahand.web -> ahand.contracts.signals with { title 'marks, funds, 👎' }
-    autoLayout LeftRight 100 24
+    autoLayout LeftRight 70 20
   }
 }

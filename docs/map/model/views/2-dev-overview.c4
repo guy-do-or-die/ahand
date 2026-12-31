@@ -1,7 +1,7 @@
 // Entry "For developers", first the whole: context, what runs, what is shared.
 views 'The big picture' {
   view dev-context {
-    #dev
+    #dev #context
     title 'What does aHand talk to?'
     description '''
       A static web app and a few optional functions over contracts on Base. Everything else is run by
@@ -24,7 +24,7 @@ views 'The big picture' {
   }
 
   view dev-containers {
-    #dev
+    #dev #containers
     title 'What runs when someone uses aHand?'
     description '''
       The web app does the work and talks to the contracts itself. The site functions beside it only
@@ -44,11 +44,11 @@ views 'The big picture' {
     include ahand.listnode -> ahand.functions with { title 'tells of comments' }
     include messengers -> ahand.functions with { title 'ask for previews' }
     exclude ahand.functions -> ahand.listnode
-    autoLayout TopBottom 46 30
+    autoLayout TopBottom 40 30
   }
 
   view dev-functions of ahand.functions {
-    #dev
+    #dev #components
     title 'What do the site functions add?'
     description '''
       Four optional functions served beside the static app. Each can be switched off in the site's
@@ -70,36 +70,6 @@ views 'The big picture' {
     include ahand.functions.sponsor -> ahand.contracts with { title 'sends, up to a cap' }
     exclude ahand.web -> ahand.contracts
     exclude ahand.web -> relays
-    autoLayout TopBottom 80 30
-  }
-
-  view dev-packages {
-    #dev
-    title 'Which code do the parts share?'
-    description '''
-      Four packages carry what more than one part needs. The SDK is the one place that knows the link
-      format and how Core checks a route. The web app uses all four.
-    '''
-    link ../../../sdk.md 'The SDK'
-
-    include ahand.web, ahand.functions, ahand.watcher, ahand.tools
-    include ahand.sdk, ahand.deliver, ahand.abi, ahand.card, ahand.records
-
-    include ahand.web -> ahand.sdk with { title 'links, checks, calls' }
-    include ahand.web -> ahand.deliver with { title 'sealed notes' }
-    include ahand.web -> ahand.abi with { title 'addresses' }
-    include ahand.web -> ahand.card with { title 'draws' }
-    include ahand.functions -> ahand.sdk with { title 'checks' }
-    include ahand.functions -> ahand.deliver with { title 'reads wraps' }
-    include ahand.functions -> ahand.abi with { title 'calls' }
-    include ahand.functions -> ahand.card with { title 'draws' }
-    include ahand.watcher -> ahand.sdk with { title 'reads' }
-    include ahand.tools -> ahand.sdk with { title 'its source' }
-    include ahand.sdk -> ahand.abi with { title 'contract ABIs' }
-    include ahand.abi -> ahand.records with { title 'generated from' }
-    exclude ahand.watcher -> ahand.web
-    exclude ahand.watcher -> ahand.functions
-    exclude ahand.web -> ahand.functions
-    autoLayout TopBottom 50 30
+    autoLayout TopBottom 70 18
   }
 }

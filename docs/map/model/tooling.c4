@@ -41,7 +41,7 @@ model {
     scenarios = tool 'Demo and scenarios' {
       #local
       summary 'Plays the use cases in a browser, records videos, walks the hand model'
-      technology 'tests/demo, Playwright'
+      technology 'Playwright'
       metadata {
         code 'tests/demo'
         docs ['tests/demo/README.md', 'tests/demo/CATALOGUE.md']
@@ -50,7 +50,7 @@ model {
     e2e = tool 'End-to-end tests' {
       #local
       summary 'Drives the app on a stand: smoke, guards, a fork of the test chain'
-      technology 'tests/e2e, Playwright'
+      technology 'Playwright'
       metadata {
         code 'tests/e2e'
       }

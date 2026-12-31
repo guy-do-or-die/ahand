@@ -1,35 +1,36 @@
 /**
- * The map as one page: a start page with the entries, one section per view (the question, the
- * answer, the picture, then every box and connection in words) and per Markdown page, and an index
- * of all parts. The page works without scripts (every section in order) and on a phone (the words
- * read the same, the picture swipes).
+ * The map as one page: a start page with the entries, a digest of each entry, and one section per
+ * view (the question, the answer, the picture) and per Markdown page.
+ *
+ * On a wide window the picture says everything, and a press on a box opens its code and docs. On a
+ * phone the same boxes and steps stand as a list, and the picture swipes. Without scripts every
+ * section is there, in order.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 
-import { type Element, type Export, type View, type ViewEdge, type ViewNode, heading, list, text } from "./export.ts";
+import { type Element, type Export, type View, type ViewNode, heading, list, text } from "./export.ts";
+import type { Uses } from "./imports.ts";
+import { SCALE, picture } from "./picture.ts";
 import type { Page } from "./project.ts";
-import { sequence } from "./sequence.ts";
-
-export interface Entry {
-  id: string;
-  title: string;
-  lead: string;
-  strings?: Partial<Strings>;
-}
 
 export interface Strings {
-  home: string;
   boxes: string;
-  connections: string;
   steps: string;
+  arrows: string;
   code: string;
   docs: string;
   down: string;
-  shownIn: string;
+  also: string;
   inside: string;
-  parts: string;
-  partsLead: string;
+  up: string;
+  more: string;
+  part: string;
+  does: string;
+  lost: string;
+  package: string;
+  usedBy: string;
+  outside: string;
   filter: string;
   built: string;
   swipe: string;
@@ -38,23 +39,33 @@ export interface Strings {
   prev: string;
   next: string;
   legend: string;
-  solid: string;
-  dashed: string;
-  open: string;
-  lost: string;
-  part: string;
+  arrow: string;
+  press: string;
+}
+
+export interface Entry {
+  id: string;
+  title: string;
+  lead: string;
+  /** The language of its words, when it is not the page's. */
+  lang?: string;
+  /** Boxes that open their code, docs and what their loss stops. */
+  details?: boolean;
+  strings?: Partial<Strings>;
+  kinds?: Record<string, string>;
 }
 
 export interface Config {
   title: string;
   lead: string;
   entries: Entry[];
-  /** metadata key → base URL of the links it makes, and the folder that resolves its pages. */
+  /** metadata key → base URL of the links it makes; `docs` also resolves the pages' own links. */
   linkBases: Record<string, string>;
-  kinds: Record<string, string>;
-  /** What each kind of box means, for the start page's key. */
-  legend: Record<string, string>;
+  /** What each kind of box is called, and what it means in the key on the start page. */
+  kinds: Record<string, { name: string; means?: string }>;
   tags: Record<string, string>;
+  /** A view's C4 level: by tag, or by its type (`dynamic`, `deployment`). */
+  levels: Record<string, string>;
   strings: Strings;
 }
 
@@ -71,30 +82,28 @@ export interface Options {
   js: string;
   /** Page path → the repository it belongs to (for relative links in its Markdown). */
   source: (path: string) => Source;
+  /** Who asks for each shared package, for the page with that table. */
+  uses: Uses[];
 }
 
 export function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function mergeConfig(base: Config, extra?: Partial<Config>): Config {
-  if (!extra) return base;
-  return {
-    ...base,
-    ...extra,
-    entries: [...base.entries, ...(extra.entries ?? [])],
-    linkBases: { ...base.linkBases, ...(extra.linkBases ?? {}) },
-    kinds: { ...base.kinds, ...(extra.kinds ?? {}) },
-    legend: { ...base.legend, ...(extra.legend ?? {}) },
-    tags: { ...base.tags, ...(extra.tags ?? {}) },
-    strings: { ...base.strings, ...(extra.strings ?? {}) },
-  };
-}
-
 export function readConfig(dir: string, extra?: string): Config {
   const base = JSON.parse(readFileSync(join(dir, "map.json"), "utf8")) as Config;
   if (!extra) return base;
-  return mergeConfig(base, JSON.parse(readFileSync(join(extra, "map.json"), "utf8")) as Partial<Config>);
+  const more = JSON.parse(readFileSync(join(extra, "map.json"), "utf8")) as Partial<Config>;
+  return {
+    title: more.title ?? base.title,
+    lead: more.lead ?? base.lead,
+    entries: [...base.entries, ...(more.entries ?? [])],
+    linkBases: { ...base.linkBases, ...more.linkBases },
+    kinds: { ...base.kinds, ...more.kinds },
+    tags: { ...base.tags, ...more.tags },
+    levels: { ...base.levels, ...more.levels },
+    strings: { ...base.strings, ...more.strings },
+  };
 }
 
 /** One thing in an entry's list: a view of the model or a Markdown page. */
@@ -128,35 +137,24 @@ export function items(model: Export, pages: Page[], config: Config): Item[] {
   return all.map((item, index) => ({ item, index })).sort((a, b) => at(a.item) - at(b.item) || a.index - b.index).map(({ item }) => item);
 }
 
-/** An entry's items, one list per group, in order. */
-function grouped(all: Item[], entry: string): [string, Item[]][] {
-  const out = new Map<string, Item[]>();
-  for (const item of all) if (item.entry === entry) out.set(item.group, [...(out.get(item.group) ?? []), item]);
-  return [...out];
-}
-
-/** Ids a box can open: each element's own view, the one of the same entry first. */
-function drills(all: Item[]): (element: string, entry: string) => string | undefined {
-  const of = new Map<string, Item[]>();
-  for (const item of all) {
-    if (!("view" in item) || !item.view.viewOf) continue;
-    of.set(item.view.viewOf, [...(of.get(item.view.viewOf) ?? []), item]);
-  }
-  return (element, entry) => {
-    const found = of.get(element) ?? [];
-    const same = found.find((item) => item.entry === entry);
-    if (same) return same.id;
-    return entry === "people" ? undefined : found.find((item) => item.entry !== "people")?.id;
-  };
-}
-
 /** The element a node of a view stands for. */
 export function elementOf(node: ViewNode): string {
   return node.modelRef ?? node.id;
 }
 
+/** The files a step names in its `notes`. */
+export function stepFiles(notes: string): string[] {
+  return notes.split(/\s+/).filter(Boolean);
+}
+
+/** The last two names of a path: enough to know the file, short enough for a picture. */
+function short(path: string): string {
+  return path.split("/").slice(-2).join("/");
+}
+
+const PERSON = '<svg class="who" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.2" r="3.7"/><path d="M2.8 18.2c.5-4.4 3.3-6.6 7.2-6.6s6.7 2.2 7.2 6.6"/></svg>';
+
 class Renderer {
-  private readonly drill: (element: string, entry: string) => string | undefined;
   private readonly shownIn = new Map<string, Item[]>();
 
   constructor(
@@ -165,362 +163,363 @@ class Renderer {
     private readonly config: Config,
     private readonly options: Options,
   ) {
-    this.drill = drills(all);
     for (const item of all) {
       if (!("view" in item)) continue;
-      for (const node of item.view.nodes) {
-        const element = elementOf(node);
-        const seen = this.shownIn.get(element) ?? [];
-        if (!seen.includes(item)) this.shownIn.set(element, [...seen, item]);
-      }
+      for (const element of new Set(item.view.nodes.map(elementOf))) this.shownIn.set(element, [...(this.shownIn.get(element) ?? []), item]);
     }
   }
 
-  private strings(entry: string): Strings {
-    return { ...this.config.strings, ...(this.config.entries.find((e) => e.id === entry)?.strings ?? {}) };
+  private entry(id: string): Entry {
+    return this.config.entries.find((entry) => entry.id === id)!;
   }
 
-  private kind(kind: string): string {
-    return this.config.kinds[kind] ?? kind;
+  private strings(entry: string): Strings {
+    return { ...this.config.strings, ...this.entry(entry).strings };
   }
+
+  private kind(kind: string, entry: string): string {
+    return this.entry(entry).kinds?.[kind] ?? this.config.kinds[kind]?.name ?? kind;
+  }
+
+  private of(entry: string): Item[] {
+    return this.all.filter((item) => item.entry === entry);
+  }
+
+  private groups(entry: string): [string, Item[]][] {
+    const out = new Map<string, Item[]>();
+    for (const item of this.of(entry)) out.set(item.group, [...(out.get(item.group) ?? []), item]);
+    return [...out];
+  }
+
+  /** The views that show the inside of an element: those of the same entry. */
+  private insides(element: string, item: Item): Item[] {
+    return this.of(item.entry).filter((other) => "view" in other && other.view.viewOf === element && other.id !== item.id);
+  }
+
+  /** The view one step up: the first of the entry that shows this view's subject as a box. */
+  private up(item: Item & { view: View }): Item | undefined {
+    const subject = item.view.viewOf;
+    if (!subject) return undefined;
+    return this.of(item.entry).find((other) => "view" in other && other.view._type === "element" && other.view.nodes.some((node) => node.children.length === 0 && elementOf(node) === subject));
+  }
+
+  // ---- Words and links ----
 
   private markdown(markdown: string, source?: string): string {
     const html = Bun.markdown.html(markdown) as string;
     const from = source === undefined ? undefined : this.options.source(source);
     return html
       .replace(/href="([^"]*)"/g, (_, href: string) => {
-        if (/^(https?:|mailto:|#)/.test(href)) return href.startsWith("#") ? `href="${href}"` : `href="${href}" target="_blank" rel="noopener"`;
-        if (!from) return `href="${href}"`;
-        const path = posix.normalize(posix.join(posix.relative(from.root, dirname(source!)), href));
-        return `href="${from.base}${path}" target="_blank" rel="noopener"`;
+        if (href.startsWith("#")) return `href="${href}"`;
+        const url = /^(https?:|mailto:)/.test(href) || !from ? href : from.base + posix.normalize(posix.join(posix.relative(from.root, dirname(source!)), href));
+        return `href="${url}" target="_blank" rel="noopener"`;
       })
       .replace(/<table>/g, '<div class="scroll"><table>')
       .replace(/<\/table>/g, "</table></div>");
   }
 
-  private links(element: Element | undefined, key: string): string {
-    const base = this.config.linkBases[key];
-    const paths = list(element, key);
-    if (!paths.length || !base) return "";
-    const items = paths.map((path) => `<a href="${esc(base + path)}" target="_blank" rel="noopener"><code>${esc(path)}</code></a>`);
-    return items.join(" ");
+  private file(path: string, key = "code", label = path): string {
+    return `<a href="${esc((this.config.linkBases[key] ?? "") + path)}" target="_blank" rel="noopener" title="${esc(path)}"><code>${esc(label)}</code></a>`;
   }
 
-  private tagBadges(tags: string[] | null | undefined): string {
-    return (tags ?? [])
-      .filter((tag) => this.config.tags[tag])
-      .map((tag) => `<span class="badge t-${esc(tag)}">${esc(this.config.tags[tag]!)}</span>`)
-      .join("");
+  private files(element: Element | undefined, key: string): string {
+    return this.config.linkBases[key] ? list(element, key).map((path) => this.file(path, key)).join(" ") : "";
   }
 
-  /** The box of a node in a picture, at its place in the layout. */
-  private box(node: ViewNode, entry: string, dx: number, dy: number): string {
+  private link(item: Item): string {
+    return `<a href="#${esc(item.id)}">${esc(item.title)}</a>`;
+  }
+
+  /** Tags worth reading on a box; an amber fill already says `money`. */
+  private badges(tags: readonly string[]): string {
+    return tags.filter((tag) => tag !== "money" && this.config.tags[tag]).map((tag) => `<span class="badge">${esc(this.config.tags[tag]!)}</span>`).join("");
+  }
+
+  // ---- Boxes ----
+
+  /** A box: what it is, its name, what it does, where its code is. */
+  private box(node: ViewNode, item: Item, style: string, extra = ""): string {
     const element = this.model.elements[elementOf(node)];
-    const drill = node.navigateTo ?? this.drill(elementOf(node), entry);
-    const summary = text(node.description) || text(element?.summary);
-    const technology = node.technology ?? element?.technology ?? "";
+    const kind = element?.kind ?? node.kind;
     const tags = element?.tags ?? node.tags ?? [];
-    const style = `left:${node.x + dx}px;top:${node.y + dy}px;width:${node.width}px;height:${node.height}px`;
-    const inner =
-      `<span class="kind">${esc(this.kind(element?.kind ?? node.kind))}${this.tagBadges(tags)}</span>` +
-      `<span class="title">${esc(node.title)}</span>` +
-      (summary ? `<span class="summary">${esc(summary)}</span>` : "") +
-      (technology ? `<span class="tech">${esc(technology)}</span>` : "");
-    const classes = `box k-${esc(element?.kind ?? node.kind)}${tags.map((t) => ` t-${esc(t)}`).join("")}`;
-    if (drill) return `<a class="${classes} drill" style="${style}" href="#${esc(drill)}" data-el="${esc(elementOf(node))}">${inner}<span class="inside" aria-hidden="true">⤵</span></a>`;
-    return `<button type="button" class="${classes}" style="${style}" data-el="${esc(elementOf(node))}">${inner}</button>`;
-  }
-
-  private arrowHead(from: [number, number], to: [number, number]): string {
-    const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-    const size = 10;
-    const point = (spread: number) => `${(to[0] - size * Math.cos(angle + spread)).toFixed(1)},${(to[1] - size * Math.sin(angle + spread)).toFixed(1)}`;
-    return `<polygon points="${to[0]},${to[1]} ${point(0.42)} ${point(-0.42)}"/>`;
-  }
-
-  private edgePath(edge: ViewEdge, dx: number, dy: number): string {
-    const p = edge.points.map(([x, y]) => [x + dx, y + dy] as [number, number]);
-    if (p.length < 2) return "";
-    let d = `M${p[0]![0]} ${p[0]![1]}`;
-    if ((p.length - 1) % 3 === 0) for (let i = 1; i + 2 < p.length; i += 3) d += ` C${p[i]!.join(" ")} ${p[i + 1]!.join(" ")} ${p[i + 2]!.join(" ")}`;
-    else for (const point of p.slice(1)) d += ` L${point.join(" ")}`;
-    // LikeC4 draws a "back" edge with its points from the target to the source.
-    const back = edge.dir === "back";
-    const tip = back ? p[0]! : p[p.length - 1]!;
-    const before = back ? p[1]! : p[p.length - 2]!;
-    return `<path d="${d}"${back ? ' class="back"' : ""}/>${this.arrowHead(before, tip)}`;
-  }
-
-  /** The boxes-and-arrows picture of an element or deployment view. */
-  private picture(view: View, entry: string, label: string): string {
-    const pad = 14;
-    const dx = pad - view.bounds.x;
-    const dy = pad - view.bounds.y;
-    const width = view.bounds.width + pad * 2;
-    const height = view.bounds.height + pad * 2;
-    const groups = view.nodes.filter((n) => n.children.length > 0);
-    const leaves = view.nodes.filter((n) => n.children.length === 0);
-    const edges = view.edges.map((edge) => this.edgePath(edge, dx, dy)).join("");
-    const labels = view.edges
-      .filter((edge) => edge.label && edge.labelBBox)
-      .map((edge) => {
-        const b = edge.labelBBox!;
-        const w = Math.round(b.width + 18);
-        return `<span class="elabel" style="left:${Math.round(b.x + dx + b.width / 2 - w / 2)}px;top:${Math.round(b.y + dy - 2)}px;width:${w}px"><span>${esc(edge.label!)}</span></span>`;
-      })
-      .join("");
-    const compounds = groups
-      .map((n) => `<div class="group k-${esc(this.model.elements[elementOf(n)]?.kind ?? n.kind)}" style="left:${n.x + dx}px;top:${n.y + dy}px;width:${n.width}px;height:${n.height}px"><span>${esc(n.title)}</span></div>`)
-      .join("");
-    return this.stage(
-      width,
-      height,
-      `${compounds}<svg class="edges" width="${width}" height="${height}" aria-hidden="true">${edges}</svg>${labels}${leaves.map((n) => this.box(n, entry, dx, dy)).join("")}`,
-      label,
+    const details = this.entry(item.entry).details ?? false;
+    const code = details ? list(element, "code")[0] : undefined;
+    const technology = details ? (node.technology ?? element?.technology ?? "") : "";
+    const inside = this.insides(elementOf(node), item)[0];
+    const s = this.strings(item.entry);
+    return (
+      `<div class="box k-${esc(kind)}${tags.map((tag) => ` t-${esc(tag)}`).join("")}${extra}" style="${style}" data-el="${esc(elementOf(node))}">` +
+      `<span class="kind">${esc(this.kind(kind, item.entry))}${technology ? ` <i>${esc(technology)}</i>` : ""}${this.badges(tags)}</span>` +
+      `<span class="name">${esc(node.title)}</span>` +
+      `<span class="sum">${esc(text(node.description) || text(element?.summary))}</span>` +
+      (kind === "person" ? PERSON : "") +
+      (details ? `<button type="button" class="open" aria-haspopup="dialog" aria-label="${esc(`${s.more}: ${node.title}`)}"></button>` : "") +
+      (code ? `<span class="path">${this.file(code)}</span>` : "") +
+      (inside ? `<a class="in" href="#${esc(inside.id)}" title="${esc(`${s.inside}: ${inside.title}`)}" aria-label="${esc(`${s.inside}: ${inside.title}`)}">⤵</a>` : "") +
+      `</div>`
     );
   }
 
-  private stage(width: number, height: number, content: string, label: string): string {
-    const size = `width:${width}px;height:${height}px`;
-    return `<div class="stage-wrap" role="group" aria-label="${esc(label)}"><div class="sizer" style="${size}"><div class="stage" data-w="${width}" data-h="${height}" style="${size}">${content}</div></div></div>`;
-  }
-
-  /** A dynamic view as a sequence diagram. */
-  private flow(view: View, entry: string, label: string): string {
-    const s = sequence(view);
-    const lines = s.lanes.map((lane) => `<line x1="${lane.x}" y1="${s.headHeight}" x2="${lane.x}" y2="${s.height - 2}" class="life"/>`).join("");
-    const arrows = s.arrows
-      .map((a) => {
-        const cls = a.back ? "back" : "";
-        if (a.self) {
-          const x = a.from;
-          return `<path class="${cls}" d="M${x} ${a.y - 12} h34 v24 h-28"/>${this.arrowHead([x + 34, a.y + 12], [x + 6, a.y + 12])}`;
-        }
-        const end = a.to > a.from ? a.to - 2 : a.to + 2;
-        return `<line class="${cls}" x1="${a.from}" y1="${a.y}" x2="${end}" y2="${a.y}"/>${this.arrowHead([a.from, a.y], [end, a.y])}`;
-      })
-      .join("");
-    const heads = s.lanes
-      .map((lane) => {
-        const element = this.model.elements[elementOf(lane.node)];
-        const kind = element?.kind ?? lane.node.kind;
-        const drill = this.drill(elementOf(lane.node), entry);
-        const w = s.laneWidth - 16;
-        const tag = drill ? "a" : "button";
-        const attrs = drill ? `href="#${esc(drill)}"` : 'type="button"';
-        return `<${tag} class="box lane k-${esc(kind)}" ${attrs} data-el="${esc(elementOf(lane.node))}" style="left:${lane.x - w / 2}px;top:0;width:${w}px;height:${s.headHeight}px"><span class="kind">${esc(this.kind(kind))}</span><span class="title">${esc(lane.node.title)}</span></${tag}>`;
-      })
-      .join("");
-    const labels = s.arrows
-      .map((a) => {
-        const w = a.labelWidth;
-        const cx = a.self ? a.from + 40 + w / 2 : (a.from + a.to) / 2;
-        const left = Math.max(2, Math.min(s.width - w - 2, cx - w / 2));
-        return `<span class="slabel${a.self ? " self" : ""}" style="left:${left}px;top:${a.labelY}px;width:${w}px"><span><b>${a.step}</b> ${esc(a.edge.label ?? "")}</span></span>`;
-      })
-      .join("");
-    return this.stage(s.width, s.height, `<svg class="edges" width="${s.width}" height="${s.height}" aria-hidden="true">${lines}${arrows}</svg>${heads}${labels}`, label);
-  }
-
-  private card(node: ViewNode, item: Item & { view: View }): string {
+  /** The same box in words: a phone's list, and what a press on the box opens. */
+  private row(node: ViewNode, item: Item): string {
     const id = elementOf(node);
     const element = this.model.elements[id];
     const s = this.strings(item.entry);
-    const summary = text(node.description) || text(element?.summary);
-    // The longer text belongs to the model; a view that renames an element keeps only its own words.
-    const renamed = element !== undefined && node.title !== element.title;
-    const more = renamed ? "" : text(element?.description);
+    const kind = element?.kind ?? node.kind;
+    const details = this.entry(item.entry).details ?? false;
     const technology = node.technology ?? element?.technology ?? "";
-    const code = item.entry === "people" ? "" : this.links(element, "code");
-    const docs = this.links(element, "docs");
-    const other = Object.keys(this.config.linkBases)
-      .filter((key) => key !== "code" && key !== "docs")
-      .map((key) => [key, this.links(element, key)] as const)
-      .filter(([, html]) => html);
-    const down = list(element, "down").join(" ");
-    // People stay among people's views; a public view never links into the private ones.
-    const elsewhere = (this.shownIn.get(id) ?? []).filter((o) => o.id !== item.id && (item.entry === "people" ? o.entry === "people" : item.entry === "ops" || o.entry !== "ops"));
-    const drill = node.navigateTo ?? this.drill(id, item.entry);
+    const facts: [string, string][] = [];
+    if (details) {
+      for (const key of Object.keys(this.config.linkBases)) facts.push([key === "code" ? s.code : key === "docs" ? s.docs : key, this.files(element, key)]);
+      facts.push([s.down, esc(list(element, "down").join(" "))]);
+      facts.push([s.inside, this.insides(id, item).map((other) => this.link(other)).join("<br>")]);
+      facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>")]);
+    }
     return (
-      `<li class="card k-${esc(element?.kind ?? node.kind)}" data-card="${esc(id)}">` +
-      `<h3>${esc(node.title)} <span class="kind">${esc(this.kind(element?.kind ?? node.kind))}</span>${this.tagBadges(element?.tags)}</h3>` +
-      (summary ? `<p>${esc(summary)}</p>` : "") +
-      (more && more !== summary ? `<div class="more">${this.markdown(more)}</div>` : "") +
-      `<dl>` +
-      (technology ? `<div><dt></dt><dd class="tech">${esc(technology)}</dd></div>` : "") +
-      (code ? `<div><dt>${esc(s.code)}</dt><dd>${code}</dd></div>` : "") +
-      (docs ? `<div><dt>${esc(s.docs)}</dt><dd>${docs}</dd></div>` : "") +
-      other.map(([key, html]) => `<div><dt>${esc(key)}</dt><dd>${html}</dd></div>`).join("") +
-      (down && item.entry !== "people" ? `<div><dt>${esc(s.down)}</dt><dd>${esc(down)}</dd></div>` : "") +
-      (drill ? `<div><dt></dt><dd><a href="#${esc(drill)}">${esc(s.inside)} ⤵</a></dd></div>` : "") +
-      (elsewhere.length ? `<div><dt>${esc(s.shownIn)}</dt><dd class="also">${elsewhere.map((o) => `<a href="#${esc(o.id)}">${esc(o.title)}</a>`).join(" · ")}</dd></div>` : "") +
-      `</dl></li>`
+      `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [])}</h3>` +
+      `<p>${esc(text(node.description) || text(element?.summary))}</p>` +
+      // The longer text belongs to the model; a view that renames an element keeps its own words.
+      (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description)) : "") +
+      facts.filter(([, value]) => value).map(([name, value]) => `<div class="fact"><b>${esc(name)}</b><span>${value}</span></div>`).join("") +
+      `</li>`
     );
   }
 
-  private viewSection(item: Item & { view: View }, neighbours: string): string {
-    const view = item.view;
-    const s = this.strings(item.entry);
-    const dynamic = view._type === "dynamic";
-    const answer = text(view.description);
-    const byId = new Map(view.nodes.map((n) => [n.id, n]));
-    const title = (id: string) => esc(byId.get(id)?.title ?? id);
-    const lines = view.edges.map((edge, i) => {
-      const [from, to] = edge.dir === "back" && !dynamic ? [edge.target, edge.source] : [edge.source, edge.target];
-      const note = text(edge.description);
-      return `<li${dynamic ? ` value="${i + 1}"` : ""}><span class="who">${title(from)}</span> <span aria-hidden="true">→</span> <span class="who">${title(to)}</span>${edge.label ? `<span class="what">${esc(edge.label)}</span>` : ""}${note ? `<span class="note">${esc(note)}</span>` : ""}</li>`;
+  // ---- Pictures ----
+
+  private boxes(item: Item & { view: View }): string {
+    const drawn = picture(item.view);
+    const at = (box: { x: number; y: number; width: number; height: number }) => `left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.width.toFixed(1)}px;height:${box.height.toFixed(1)}px`;
+    const groups = drawn.groups.map(({ node, box }) => `<div class="group k-${esc(this.model.elements[elementOf(node)]?.kind ?? node.kind)}" style="${at(box)}"><span>${esc(node.title)}</span></div>`);
+    const lines = drawn.arrows.map((arrow) => `<path d="${arrow.path}"/><polygon points="${arrow.head}"/>`);
+    const words = drawn.arrows.filter((arrow) => arrow.label).map((arrow) => `<span class="says" style="left:${arrow.label!.x.toFixed(1)}px;top:${arrow.label!.y.toFixed(1)}px">${esc(arrow.edge.label ?? "")}</span>`);
+    const size = `width:${drawn.width}px;height:${drawn.height}px`;
+    return (
+      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" style="${size}">` +
+      `${groups.join("")}<svg width="${drawn.width}" height="${drawn.height}" aria-hidden="true">${lines.join("")}</svg>` +
+      `${drawn.boxes.map(({ node, box }) => this.box(node, item, at(box))).join("")}${words.join("")}</div></div></div>`
+    );
+  }
+
+  /** A flow: a lane for each who acts, in the order they first do, and a row for each step. */
+  private flow(item: Item & { view: View }): string {
+    const lanes = this.lanes(item.view);
+    const at = new Map(lanes.map((node, index) => [node.id, index]));
+    const heads = lanes.map((node, index) => this.box(node, item, `grid-column:${index * 2 + 1}/span 2`, " lane"));
+    const lives = lanes.map((_, index) => `<i class="life" style="grid-column:${index * 2 + 2};grid-row:2/${item.view.edges.length + 2}"></i>`);
+    const steps = item.view.edges.map((edge, index) => {
+      const from = at.get(edge.source) ?? 0;
+      const to = at.get(edge.target) ?? 0;
+      const way = from === to ? "self" : from < to ? "right" : "left";
+      const column = from === to ? `${from * 2 + 2}/span ${from === lanes.length - 1 ? 1 : 2}` : `${Math.min(from, to) * 2 + 2}/${Math.max(from, to) * 2 + 2}`;
+      const files = this.entry(item.entry).details ? stepFiles(text(edge.notes)).map((path) => this.file(path, "code", short(path))).join(" ") : "";
+      return (
+        `<div class="step ${way}" style="grid-column:${column};grid-row:${index + 2}"><span class="say"><b>${index + 1}</b> ` +
+        `<span class="sr">${esc(`${lanes[from]?.title} → ${lanes[to]?.title}: `)}</span>${esc(edge.label ?? "")}</span>${files ? `<span class="files">${files}</span>` : ""}<i class="line"></i></div>`
+      );
     });
-    const nodes = view.nodes.filter((n) => n.children.length === 0);
-    const sourceLinks = (view.links ?? [])
-      .map((link) => {
-        const base = this.config.linkBases.docs ?? "";
-        const url = /^https?:/.test(link.url) ? link.url : base + (link.relative ?? link.url).replace(/^(\.\.\/)+/, "").replace(/^\.\//, "");
-        return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(link.title ?? link.relative ?? link.url)}</a>`;
+    return `<div class="room"><div class="flow" style="grid-template-columns:repeat(${lanes.length * 2},minmax(0,1fr));min-width:${lanes.length * 118}px">${heads.join("")}${lives.join("")}${steps.join("")}</div></div>`;
+  }
+
+  private lanes(view: View): ViewNode[] {
+    const byId = new Map(view.nodes.map((node) => [node.id, node]));
+    return [...new Set(view.edges.flatMap((edge) => [edge.source, edge.target]))].map((id) => byId.get(id)!).filter(Boolean);
+  }
+
+  /** A deployment view: a card for each place, with what runs there. */
+  private places(item: Item & { view: View }): string {
+    const { nodes } = item.view;
+    const places = nodes.filter((node) => node.children.length > 0 && nodes.some((other) => other.parent === node.id && other.children.length === 0));
+    return `<div class="places">${places
+      .map((place) => {
+        const inside = nodes.filter((node) => node.parent === place.id && node.children.length === 0);
+        return (
+          `<section class="place"><h2>${esc(place.title)}</h2>${place.technology ? `<p class="tech">${esc(place.technology)}</p>` : ""}${text(place.description) ? `<p>${esc(text(place.description))}</p>` : ""}` +
+          `<div class="holds">${inside.map((node) => this.box(node, item, "")).join("")}</div></section>`
+        );
       })
-      .join(" · ");
-    const picture = dynamic ? this.flow(view, item.entry, item.title) : this.picture(view, item.entry, item.title);
-    const cards = `<h2>${esc(s.boxes)}</h2><ul class="cards">${nodes.map((n) => this.card(n, item)).join("")}</ul>`;
-    const connections = lines.length ? `<h2>${esc(dynamic ? s.steps : s.connections)}</h2><ol class="lines${dynamic ? " steps" : ""}">${lines.join("")}</ol>` : "";
-    return (
-      `<section class="page" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}">` +
-      `<h1>${esc(item.title)}</h1>` +
-      (answer ? `<div class="answer">${this.markdown(answer)}</div>` : "") +
-      `<figure>${picture}<figcaption class="swipe">${esc(s.swipe)}</figcaption></figure>` +
-      // A flow reads as its steps; a picture reads as its boxes.
-      (dynamic ? connections + cards : cards + connections) +
-      (sourceLinks ? `<p class="sources">${esc(s.docs)}: ${sourceLinks}</p>` : "") +
-      neighbours +
-      `</section>`
-    );
+      .join("")}</div>`;
   }
 
-  private pageSection(item: Item & { page: Page }, neighbours: string): string {
-    return (
-      `<section class="page doc" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}">` +
-      `<h1>${esc(item.title)}</h1>` +
-      this.markdown(item.page.body, item.page.source) +
-      (item.page.table === "down" ? this.downTable(item.entry) : "") +
-      neighbours +
-      `</section>`
-    );
+  // ---- Sections ----
+
+  private section(item: { id: string; entry: string }, kind: string, content: string): string {
+    const lang = this.config.entries.find((entry) => entry.id === item.entry)?.lang;
+    return `<section class="page ${kind}" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${content}</section>`;
   }
 
-  /** Every part that says what its loss stops, among those this entry's pictures show. */
-  private downTable(entry: string): string {
-    const s = this.strings(entry);
-    const rows = Object.values(this.model.elements)
-      .filter((element) => list(element, "down").length && (this.shownIn.get(element.id) ?? []).some((item) => item.entry === entry))
-      .sort((a, b) => a.title.localeCompare(b.title))
-      .map((element) => `<tr><td><strong>${esc(element.title)}</strong></td><td>${esc(list(element, "down").join(" "))}</td></tr>`);
-    return `<div class="scroll"><table><thead><tr><th>${esc(s.part)}</th><th>${esc(s.lost)}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  private crumb(item: Item): string {
+    if (!this.entry(item.entry).details) return "";
+    const s = this.strings(item.entry);
+    const level = "view" in item ? (this.config.levels[item.view._type] ?? Object.entries(this.config.levels).find(([tag]) => item.view.tags?.includes(tag))?.[1]) : undefined;
+    const up = "view" in item ? this.up(item) : undefined;
+    return `<p class="crumb">${[item.group && esc(item.group), level && esc(level), up && `<a href="#${esc(up.id)}" title="${esc(s.up)}">↑ ${esc(up.title)}</a>`].filter(Boolean).join(" <span>·</span> ")}</p>`;
   }
 
   private neighbours(item: Item): string {
     const s = this.strings(item.entry);
-    const same = this.all.filter((o) => o.entry === item.entry);
+    const same = this.of(item.entry);
     const at = same.indexOf(item);
-    const link = (o: Item | undefined, label: string, side: string) => (o ? `<a class="${side}" href="#${esc(o.id)}"><small>${esc(label)}</small>${esc(o.title)}</a>` : "<span></span>");
+    const link = (other: Item | undefined, label: string, side: string) => (other ? `<a class="${side}" href="#${esc(other.id)}"><small>${esc(label)}</small>${esc(other.title)}</a>` : "<span></span>");
     return `<nav class="neighbours">${link(same[at - 1], s.prev, "prev")}${link(same[at + 1], s.next, "next")}</nav>`;
   }
 
-  private toc(entry: Entry): string {
-    const s = this.strings(entry.id);
-    const groups = grouped(this.all, entry.id).map(
-      ([group, list]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ol>${list.map((item) => `<li><a href="#${esc(item.id)}" data-link="${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}</ol>`,
+  private viewSection(item: Item & { view: View }): string {
+    const { view } = item;
+    const s = this.strings(item.entry);
+    const title = new Map(view.nodes.map((node) => [node.id, node.title]));
+    const said = (edge: View["edges"][number]) => `<b>${esc(title.get(edge.source) ?? edge.source)} → ${esc(title.get(edge.target) ?? edge.target)}</b> ${esc(edge.label ?? "")}`;
+    const details = this.entry(item.entry).details ?? false;
+    const drawing = view._type === "dynamic" ? this.flow(item) : view._type === "deployment" ? this.places(item) : this.boxes(item);
+    const steps = view.edges.map((edge) => {
+      const files = details ? stepFiles(text(edge.notes)).map((path) => this.file(path, "code", short(path))).join(" ") : "";
+      return `<li>${said(edge)}${files ? `<span class="files">${files}</span>` : ""}</li>`;
+    });
+    const rows = view.nodes.filter((node) => node.children.length === 0).map((node) => this.row(node, item));
+    const sources = (view.links ?? []).map((link) => {
+      const url = /^https?:/.test(link.url) ? link.url : (this.config.linkBases.docs ?? "") + (link.relative ?? link.url).replace(/^(\.\.\/)+/, "").replace(/^\.\//, "");
+      return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(link.title ?? link.relative ?? link.url)}</a>`;
+    });
+    return this.section(
+      item,
+      `view v-${view._type}`,
+      `${this.crumb(item)}<h1>${esc(item.title)}</h1><div class="answer">${this.markdown(text(view.description))}</div>` +
+        `<figure aria-label="${esc(item.title)}">${drawing}<figcaption>${esc(s.swipe)}</figcaption></figure>` +
+        (view._type === "dynamic" ? `<div class="words"><h2>${esc(s.steps)}</h2><ol class="steps">${steps.join("")}</ol></div>` : "") +
+        `<div class="words"><h2>${esc(s.boxes)}</h2><ul class="rows">${rows.join("")}</ul></div>` +
+        (view._type === "element" && view.edges.length ? `<details class="arrows"><summary>${esc(s.arrows)}</summary><ul>${view.edges.map((edge) => `<li>${said(edge)}</li>`).join("")}</ul></details>` : "") +
+        (sources.length ? `<p class="sources">${esc(s.docs)}: ${sources.join(" · ")}</p>` : "") +
+        this.neighbours(item),
     );
-    return `<div class="toc-group" data-toc="${esc(entry.id)}"><h2><a href="#${esc(entry.id)}" data-link="${esc(entry.id)}">${esc(entry.title)}</a></h2>${groups.join("")}${entry.id === "dev" ? `<p><a href="#parts" data-link="parts">${esc(s.parts)}</a></p>` : ""}</div>`;
   }
 
-  private questions(entry: Entry): string {
-    return grouped(this.all, entry.id)
-      .map(([group, list]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ul class="questions">${list.map((item) => `<li><a href="#${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}</ul>`)
+  private pageSection(item: Item & { page: Page }): string {
+    const tables: Record<string, () => string> = { parts: () => this.partsTable(item), down: () => this.downTable(item), packages: () => this.packagesTable(item) };
+    const table = item.page.table === undefined ? "" : tables[item.page.table]!();
+    return this.section(item, "doc", `${this.crumb(item)}<h1>${esc(item.title)}</h1>${this.markdown(item.page.body, item.page.source)}${table}${this.neighbours(item)}`);
+  }
+
+  // ---- Tables made from the model ----
+
+  private table(heads: string[], rows: string[][], attrs: (row: number) => string = () => ""): string {
+    return `<div class="scroll"><table><thead><tr>${heads.map((head) => `<th>${esc(head)}</th>`).join("")}</tr></thead><tbody>${rows.map((cells, i) => `<tr${attrs(i)}>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+
+  private name(element: Element, entry: string): string {
+    return `<strong>${esc(element.title)}</strong> <small>${esc(this.kind(element.kind, entry))}</small>${this.badges(element.tags ?? [])}`;
+  }
+
+  /** Every part this entry shows that says what its loss stops. */
+  private downTable(item: Item): string {
+    const s = this.strings(item.entry);
+    const parts = Object.values(this.model.elements)
+      .filter((element) => list(element, "down").length && (this.shownIn.get(element.id) ?? []).some((other) => other.entry === item.entry))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    return this.table([s.part, s.lost], parts.map((element) => [this.name(element, item.entry), esc(list(element, "down").join(" "))]));
+  }
+
+  private packagesTable(item: Item): string {
+    const s = this.strings(item.entry);
+    const at = (folder: string) => Object.values(this.model.elements).find((element) => list(element, "code").includes(folder));
+    const rows = this.options.uses.map(({ name, users }) => {
+      const element = at(`packages/${name.slice("@ahand/".length)}`);
+      return [`<code>${esc(name)}</code>`, esc(text(element?.summary)), users.map((folder) => `${esc(at(folder)?.title ?? folder)} ${this.file(folder)}`).join("<br>")];
+    });
+    return this.table([s.package, s.does, s.usedBy], rows);
+  }
+
+  /** Every part with its code, folder by folder; then what is outside the repository. */
+  private partsTable(item: Item): string {
+    const s = this.strings(item.entry);
+    const mine = Object.values(this.model.elements).filter((element) => element.kind !== "person" && (list(element, "code").length > 0 || (this.shownIn.get(element.id) ?? []).some((other) => other.entry === item.entry)));
+    const folder = (element: Element) => list(element, "code")[0]?.split("/")[0] ?? "";
+    const folders = [...new Set(mine.map(folder))].filter(Boolean).sort((a, b) => FOLDERS.indexOf(a) - FOLDERS.indexOf(b));
+    const block = (title: string, elements: Element[]) => {
+      const sorted = elements.sort((a, b) => (list(a, "code")[0] ?? a.title).localeCompare(list(b, "code")[0] ?? b.title));
+      const rows = sorted.map((element) => {
+        const owns = list(element, "owns");
+        const views = (this.shownIn.get(element.id) ?? []).filter((other) => other.entry === item.entry);
+        return [
+          this.name(element, item.entry),
+          esc(text(element.summary)),
+          this.files(element, "code") + (owns.length ? `<br><small>+ ${owns.map((path) => esc(short(path))).join(", ")}</small>` : ""),
+          views.map((other) => this.link(other)).join("<br>"),
+        ];
+      });
+      const words = (element: Element) => [element.title, element.id, text(element.summary), ...list(element, "code"), ...list(element, "owns")].join(" ").toLowerCase();
+      return `<div data-filtered><h2>${esc(title)}</h2>${this.table([s.part, s.does, s.code, s.also], rows, (i) => ` data-filter="${esc(words(sorted[i]!))}"`)}</div>`;
+    };
+    return (
+      `<p><input type="search" class="filter" placeholder="${esc(s.filter)}" aria-label="${esc(s.filter)}"></p>` +
+      folders.map((name) => block(`${name}/`, mine.filter((element) => folder(element) === name))).join("") +
+      block(s.outside, mine.filter((element) => folder(element) === "" && element.kind === "external"))
+    );
+  }
+
+  // ---- The frame ----
+
+  /** An entry's questions; with their first sentence of answer, a digest of it. */
+  private questions(entry: Entry, answers: boolean): string {
+    const first = (item: Item) => {
+      const words = "view" in item ? text(item.view.description) : item.page.body;
+      return words.replace(/\s+/g, " ").replace(/`|\[([^\]]*)\]\([^)]*\)/g, "$1").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
+    };
+    return this.groups(entry.id)
+      .map(([group, found]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ul class="questions">${found.map((item) => `<li>${this.link(item)}${answers ? `<span>${esc(first(item))}</span>` : ""}</li>`).join("")}</ul>`)
       .join("");
   }
 
-  private entrySection(entry: Entry): string {
-    return (
-      `<section class="page entry" id="p-${esc(entry.id)}" data-page="${esc(entry.id)}" data-entry="${esc(entry.id)}">` +
-      `<h1>${esc(entry.title)}</h1><p class="lead">${esc(entry.lead)}</p>${this.questions(entry)}` +
-      `</section>`
-    );
+  private contents(entry: Entry): string {
+    const groups = this.groups(entry.id).map(([group, found]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ol>${found.map((item) => `<li><a href="#${esc(item.id)}" data-link="${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}</ol>`);
+    return `<div data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}><h2><a href="#${esc(entry.id)}" data-link="${esc(entry.id)}">${esc(entry.title)}</a></h2>${groups.join("")}</div>`;
   }
 
-  private partsSection(): string {
-    const s = this.config.strings;
-    const elements = Object.values(this.model.elements)
-      .filter((element) => this.shownIn.has(element.id) && (this.shownIn.get(element.id) ?? []).some((item) => item.entry !== "ops"))
-      .sort((a, b) => a.title.localeCompare(b.title));
-    const rows = elements.map((element) => {
-      const views = (this.shownIn.get(element.id) ?? []).filter((item) => item.entry !== "ops" && item.entry !== "people");
-      return (
-        `<tr data-filter="${esc(`${element.title} ${list(element, "code").join(" ")} ${element.kind}`.toLowerCase())}">` +
-        `<td><strong>${esc(element.title)}</strong><br><span class="kind">${esc(this.kind(element.kind))}</span></td>` +
-        `<td>${esc(text(element.summary) || text(element.description).split("\n")[0]!)}</td>` +
-        `<td>${this.links(element, "code")}</td>` +
-        `<td class="also">${views.map((item) => `<a href="#${esc(item.id)}">${esc(item.title)}</a>`).join("<br>")}</td></tr>`
-      );
-    });
-    return (
-      `<section class="page doc" id="p-parts" data-page="parts" data-entry="dev"><h1>${esc(s.parts)}</h1><p class="lead">${esc(s.partsLead)}</p>` +
-      `<p><input type="search" id="filter" placeholder="${esc(s.filter)}" aria-label="${esc(s.filter)}"></p>` +
-      `<div class="scroll"><table class="parts"><tbody>${rows.join("")}</tbody></table></div></section>`
-    );
-  }
-
-  /** The key to the pictures: a small box of each kind the model uses. */
+  /** The key to the pictures: a small box of each kind in use, and how to press one. */
   private legend(): string {
     const s = this.config.strings;
-    const used = new Set([...this.shownIn.keys()].map((id) => this.model.elements[id]?.kind).filter(Boolean) as string[]);
-    const kinds = Object.keys(this.config.legend).filter((kind) => used.has(kind));
-    const rows = kinds.map((kind) => `<li><span class="sample box k-${esc(kind)}">${esc(this.kind(kind))}</span> ${esc(this.config.legend[kind]!)}</li>`);
-    return `<h2>${esc(s.legend)}</h2><ul class="legend">${rows.join("")}<li><span class="sample line"></span> ${esc(s.solid)}</li><li><span class="sample line back"></span> ${esc(s.dashed)}</li><li><span class="sample open">⤵</span> ${esc(s.open)}</li></ul>`;
-  }
-
-  private homeSection(): string {
-    const cards = this.config.entries
-      .filter((entry) => this.all.some((item) => item.entry === entry.id))
-      .map((entry) => `<li class="entry-card" data-entry="${esc(entry.id)}"><h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry)}</li>`);
-    return `<section class="page home" id="p-home" data-page="home" data-entry="home"><h1>${esc(this.config.title)}</h1><p class="lead">${esc(this.config.lead)}</p><ul class="entries">${cards.join("")}</ul>${this.legend()}</section>`;
+    const used = new Set([...this.shownIn.keys()].map((id) => this.model.elements[id]?.kind));
+    const kinds = Object.entries(this.config.kinds).filter(([kind, { means }]) => means && used.has(kind));
+    return (
+      `<h2>${esc(s.legend)}</h2><ul class="legend">` +
+      kinds.map(([kind, { name, means }]) => `<li><span class="box k-${esc(kind)}">${esc(name)}</span> ${esc(means!)}</li>`).join("") +
+      `<li><span class="box k-contract t-money">${esc(this.config.kinds.contract?.name ?? "")}</span> ${esc(this.config.tags.money ?? "")}</li>` +
+      `<li><svg viewBox="0 0 92 12" aria-hidden="true"><path d="M2 6h80"/><polygon points="90,6 81,2 81,10"/></svg> ${esc(s.arrow)}</li>` +
+      `<li><span class="in">⤵</span> ${esc(s.press)}</li></ul>`
+    );
   }
 
   body(): string {
-    const entries = this.config.entries.filter((entry) => this.all.some((item) => item.entry === entry.id));
     const s = this.config.strings;
+    const entries = this.config.entries.filter((entry) => this.of(entry.id).length > 0);
+    const home = this.section(
+      { id: "home", entry: "home" },
+      "home",
+      `<h1>${esc(this.config.title)}</h1><p class="lead">${esc(this.config.lead)}</p><div class="entries">${entries
+        .map((entry) => `<div class="entry"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}><h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry, false)}</div>`)
+        .join("")}</div>${this.legend()}`,
+    );
     const sections = entries.flatMap((entry) => [
-      this.entrySection(entry),
-      ...this.all
-        .filter((item) => item.entry === entry.id)
-        .map((item) => ("view" in item ? this.viewSection(item, this.neighbours(item)) : this.pageSection(item, this.neighbours(item)))),
+      this.section({ id: entry.id, entry: entry.id }, "digest", `<h1>${esc(entry.title)}</h1><p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}`),
+      ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (
-      `<div class="map">` +
-      `<header class="top"><a class="brand" href="#" data-link="home">${esc(this.config.title)}</a>` +
-      `<nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}">${esc(entry.title)}</a>`).join("")}</nav>` +
+      `<header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}">${esc(entry.title)}</a>`).join("")}</nav>` +
       `<button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
-      `<div class="layout">` +
-      `<nav class="toc" aria-label="${esc(s.contents)}"><details class="toc-box" open><summary>${esc(s.contents)}</summary>${entries.map((entry) => this.toc(entry)).join("")}</details></nav>` +
-      `<main>${this.homeSection()}${sections.join("")}${this.partsSection()}</main>` +
-      `</div>` +
-      `<footer>${esc(s.built)} ${esc(this.options.stamp)}</footer>` +
-      `</div>`
+      `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${esc(s.contents)}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
+      `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
     );
   }
 }
 
-export interface Built {
-  /** A whole document, for a web server or a file. */
-  document: string;
-  /** The same page as a fragment, for a host that wraps it in its own skeleton. */
-  fragment: string;
-}
+/** The repository's folders, in the order the table of parts lists them. */
+const FOLDERS = ["apps", "packages", "contracts", "infra", ".github", "tools", "tests", "docs"];
 
-export function render(model: Export, pages: Page[], config: Config, options: Options): Built {
-  const all = items(model, pages, config);
-  const body = new Renderer(model, all, config, options).body();
-  const head = `<title>${esc(config.title)}</title>\n<meta name="claude:search" content="${esc(config.lead)}">`;
-  const style = `<style>\n${options.fonts}\n${options.css}\n</style>`;
-  const script = `<script>\n${options.js.replace(/<\/script/g, "<\\/script")}\n</script>`;
-  const fragment = `${head}\n<meta name="claude:viewport-fit-sides" content="cover">\n${style}\n${body}\n${script}\n`;
-  const document = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n${head}\n${style}\n</head>\n<body>\n${body}\n${script}\n</body>\n</html>\n`;
-  return { document, fragment };
+/** The whole document. */
+export function render(model: Export, pages: Page[], config: Config, options: Options): string {
+  const body = new Renderer(model, items(model, pages, config), config, options).body();
+  return (
+    `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(config.title)}</title>\n` +
+    `<meta name="description" content="${esc(config.lead)}">\n<meta name="claude:search" content="${esc(config.lead)}">\n` +
+    `<style>\n:root{--scale:${SCALE}}\n${options.fonts}\n${options.css}\n</style>\n</head>\n<body>\n${body}\n<script>\n${options.js.replace(/<\/script/g, "<\\/script")}\n</script>\n</body>\n</html>\n`
+  );
 }

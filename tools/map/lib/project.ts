@@ -25,11 +25,13 @@ export interface Page {
   after?: string;
   /** The group it is listed under; without it, the group of the item it follows. */
   group?: string;
-  /** A table the page ends with, made from the model: `down`, what each part's loss stops. */
-  table?: string;
+  /** A table the page ends with, made from the model: `down`, what each part's loss stops; `parts`, every part and its code; `packages`, who uses each shared package. */
+  table?: "down" | "parts" | "packages";
   body: string;
   source: string;
 }
+
+const TABLES: NonNullable<Page["table"]>[] = ["down", "parts", "packages"];
 
 function node(): string {
   const bin = process.env.NODE_BIN ?? "node";
@@ -130,6 +132,7 @@ export function page(source: string, markdown: string): Page {
     if (pair) meta[pair[1]!] = pair[2]!.trim();
   }
   for (const key of ["id", "entry", "title"]) if (!meta[key]) throw new Error(`${source}: the front matter has no ${key}`);
-  if (meta.table !== undefined && meta.table !== "down") throw new Error(`${source}: table: ${meta.table} is not a table the map makes (down)`);
-  return { id: meta.id!, entry: meta.entry!, title: meta.title!, after: meta.after, group: meta.group, table: meta.table, body: markdown.slice(head[0].length).trim(), source };
+  const table = meta.table as Page["table"];
+  if (table !== undefined && !TABLES.includes(table)) throw new Error(`${source}: table: ${table} is not a table the map makes (${TABLES.join(", ")})`);
+  return { id: meta.id!, entry: meta.entry!, title: meta.title!, after: meta.after, group: meta.group, table, body: markdown.slice(head[0].length).trim(), source };
 }
