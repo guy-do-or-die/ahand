@@ -936,6 +936,9 @@ th {
     flex: 0 0 calc(100% + 26px);
     margin-inline: -13px;
   }
+  noscript a {
+    scroll-margin-top: 100px;
+  }
 }
 /* A phone: a flow reads as its steps; a picture of boxes swipes, and its boxes follow as a list; a
    table's row stands as a card, its first cell the heading. */

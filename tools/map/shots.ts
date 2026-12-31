@@ -1,8 +1,9 @@
 /**
  * Pictures of every section of a built map, at a desktop and a phone width, and what the browser
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
- * each other, a box or a drawing, a picture shrunk on a desktop, contents that a window made wider does
- * not show, a way Back that loses the reader's place, a link that leaves the keyboard behind.
+ * each other, a box, an arrowhead or a drawing, a picture shrunk on a desktop, contents that a window
+ * made wider does not show, a way Back that loses the reader's place, a link that leaves the keyboard
+ * behind, a heading hidden under the line on top where no script runs.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -13,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { chromium, type Locator, type Page, webkit } from "@playwright/test";
+import { type Browser, chromium, type Locator, type Page, webkit } from "@playwright/test";
 
 import { MAP_DIR } from "./lib/project.ts";
 
@@ -90,7 +91,7 @@ export async function shoot(
       );
       measures.push(...found.sort((a, b) => a.order - b.order).map(({ order: _, ...measure }) => measure));
     }));
-    errors.push(...(await turned(await browser.newPage(), url)), ...(await returned(await browser.newPage(), url)));
+    errors.push(...(await turned(await browser.newPage(), url)), ...(await returned(await browser.newPage(), url)), ...(await unscripted(browser, url)));
   } finally {
     await browser.close();
   }
@@ -114,6 +115,25 @@ async function turned(page: Page, url: string): Promise<string[]> {
     const there = await page.evaluate(() => [...document.querySelectorAll(".toc [data-link]")].some((link) => link.checkVisibility()));
     if (there !== (size === desk)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
   }
+  return wrong;
+}
+
+/** Without a script a link goes to its section's name: its heading stands below the line on top, whatever that line's height. */
+async function unscripted(browser: Browser, url: string): Promise<string[]> {
+  const wrong: string[] = [];
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const { name, width, height } of WIDTHS) {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    const link = page.locator(".questions a").first();
+    const id = (await link.getAttribute("href"))!.slice(1);
+    await page.goto(`${url}#${id}`);
+    const line = (await page.locator("header").boundingBox())!;
+    const heading = (await page.locator(`[data-page="${id}"] h1`).boundingBox())!;
+    if (heading.y < line.y + line.height || heading.y > height) wrong.push(`${name}, no script, ${id}: its heading is at ${Math.round(heading.y)}px, the line on top ends at ${Math.round(line.y + line.height)}px`);
+  }
+  await context.close();
   return wrong;
 }
 
