@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { Lang } from "./ambient";
 import { ChipRow, type ChipOption } from "./ChipRow";
 import { DayPick } from "./DayPick";
-import { calm, reveal } from "./reveal";
+import { calm, drawIn, reveal } from "./reveal";
 import { Chevron } from "./Rows";
 import { useWords } from "./words";
 
@@ -54,10 +54,13 @@ export function TermPick({
     setPicking(false);
     requestAnimationFrame(() => dateChip.current?.focus());
   };
-  // Opened, the calendar is brought whole onto the screen where it fits, with the date that opened it (ui/reveal.ts).
-  useEffect(() => {
+  // Opened, the calendar is drawn in and brought whole onto the screen where it fits, with the
+  // date that opened it, before the frame is drawn (ui/reveal.ts). Only the chip's press opens it.
+  useLayoutEffect(() => {
     const calendar = document.getElementById(calendarId);
-    if (picking && calendar && dateChip.current) reveal(dateChip.current, calendar, { smooth: !calm() });
+    if (!picking || !calendar?.firstElementChild || !dateChip.current) return;
+    drawIn(calendar);
+    reveal(dateChip.current, calendar, { smooth: !calm() });
   }, [picking, calendarId]);
   const open = picking && date !== undefined && !disabled;
   return (
