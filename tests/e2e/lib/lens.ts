@@ -43,7 +43,7 @@ export async function lensOn(page: Page): Promise<void> {
   if (!/^https?:/.test(page.url())) await page.goto("/", { waitUntil: "domcontentloaded" });
   const html = page.locator("html");
   await expect(page.getByTestId("shell-lens")).toBeVisible({ timeout: 20_000 });
-  // Until the screen's own code is there the footer stands right under the header, and it goes down
+  // Until the screen's own code is there the footer stands just below the window, and it moves
   // when the screen comes: a press begun before that ends beside the switch, and is made again.
   await expect(async () => {
     if ((await html.getAttribute("data-lens")) !== "on") await page.getByTestId("shell-lens").click();

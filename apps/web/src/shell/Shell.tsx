@@ -274,7 +274,8 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       </button>
       <Header />
       <main ref={main} id="main" tabIndex={-1} data-testid={TID.shell.main} className="flex-1 outline-none">
-        <Suspense fallback={<Loading className="px-6 py-12 md:px-10">{t("common.loading")}</Loading>}>{children}</Suspense>
+        {/* While a screen's code is on its way it takes the window's height: a footer drawn in view would be pushed off by the screen the next moment, from under a press. */}
+        <Suspense fallback={<Loading className="min-h-dvh px-6 py-12 md:px-10">{t("common.loading")}</Loading>}>{children}</Suspense>
       </main>
       <Footer />
       <PersonHost />

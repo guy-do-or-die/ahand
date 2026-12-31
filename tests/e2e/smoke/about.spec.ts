@@ -36,6 +36,9 @@ const fixture = (name: string) => {
 };
 
 async function toRussian(page: Page): Promise<void> {
+  // The footer goes down as the screen's own code comes: the press waits for that.
+  await expect(page.getByTestId("shell-lang")).toBeVisible();
+  await expect(page.locator("main > .ah-loading")).toHaveCount(0);
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
@@ -104,6 +107,39 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await page.goto("/");
   await toRussian(page);
   await expect(page.getByTestId("landing-hero")).toHaveText(/Поднимите руку\.\s*Дальше — ваши люди\./);
+});
+
+test("while the landing's code is on its way the footer stands below the window, so it does not jump from under a press, and its switches work already", async ({ page }) => {
+  let arrive = () => undefined as void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/assets\/landing-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // Every place the footer was drawn at, frame after frame.
+  await page.addInitScript(() => {
+    const seen: number[] = ((window as unknown as { footerAt: number[] }).footerAt = []);
+    const look = () => {
+      const footer = document.querySelector("footer");
+      if (footer) {
+        const at = Math.round(footer.getBoundingClientRect().top + window.scrollY);
+        if (seen.at(-1) !== at) seen.push(at);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.getByTestId("shell-main")).toHaveText("Loading");
+  await page.getByTestId("shell-lang").click();
+  await page.getByTestId("shell-lang-ru").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByTestId("landing-hero")).toHaveCount(0);
+  arrive();
+  await expect(page.getByTestId("landing-hero")).toHaveText(/Поднимите руку/);
+  const { places, height } = await page.evaluate(() => ({ places: (window as unknown as { footerAt: number[] }).footerAt, height: window.innerHeight }));
+  expect(places.length).toBeGreaterThan(1);
+  expect(Math.min(...places)).toBeGreaterThanOrEqual(height);
 });
 
 test("a seeded address pasted into “Got a link? Paste it” opens the Hand view with its title; the link never enters the address bar", async ({ page }) => {
