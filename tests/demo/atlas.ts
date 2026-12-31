@@ -8,11 +8,15 @@
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
  *
- *   bun tests/demo/atlas.ts [--only hand,thank] [--langs ru,en] [--themes light,dark] [--lens off,on] [--widths 390,1280] [--engine webkit] [--down]
+ *   bun tests/demo/atlas.ts [--only hand,thank] [--state "comments open"]… [--langs ru,en] [--themes light,dark] [--lens off,on] [--widths 390,1280] [--engine webkit] [--slot 9] [--down]
  *   bun tests/demo/atlas.ts --repo ../design-pass-copy --out tests/demo/.atlas-design   # another branch's checkout
  *
  * --repo shoots another checkout of this repository (a branch with another design, say): its stand,
  * its seed and its routes, with this engine; it must have its dependencies installed and contracts built.
+ *
+ * --state shoots only the states whose English name holds these words (it may be given more than
+ * once), and keeps the other pictures, as --only does for screens. --slot puts the stand on that
+ * slot, at the ports every other command gives it, in place of the first free one from 1 to 8.
  *
  * The page: tests/demo/.atlas/index.html. The stand stays up so the live links work (--down takes it
  * down at the end; `bun infra/stand/stand.ts down --slot N` later). Everything on screen is made by
@@ -50,7 +54,13 @@ const WIDTHS = listOf("--widths", ["390", "1280"]).map(Number);
 /** The engine that draws the pages: Chromium, or WebKit (Safari's) with --engine webkit. */
 const ENGINE_NAME = argv.includes("--engine") ? argv[argv.indexOf("--engine") + 1]! : "chromium";
 const ONLY = argv.includes("--only") ? argv[argv.indexOf("--only") + 1]!.split(",") : undefined;
-const env = { ...(process.env as Record<string, string>), STAND_PORT_BASE: process.env.STAND_PORT_BASE ?? "47000" };
+/** --state, each time it is given: words of the states to shoot. */
+const STATES = argv.flatMap((flag, at) => (flag === "--state" ? [argv[at + 1]!] : []));
+/** --slot: the stand's slot, at the layout of ports every command uses for it. */
+const SLOT = argv.includes("--slot") ? Number(argv[argv.indexOf("--slot") + 1]) : undefined;
+const env = { ...(process.env as Record<string, string>), ...(SLOT === undefined ? { STAND_PORT_BASE: process.env.STAND_PORT_BASE ?? "47000" } : {}) };
+/** Whether a card is shot in this run: its screen is among --only, and its state among --state. */
+const wanted = (card: Card) => (!ONLY || ONLY.includes(card.screen)) && (STATES.length === 0 || STATES.some((words) => card.state.en.includes(words)));
 const bun = process.execPath;
 
 type Fixture = Record<string, string> & { handId: string; address: string };
@@ -290,6 +300,108 @@ export function cards(s: Seeded): Card[] {
     })());
   const listed = (card: Omit<Card, "site">): Card => ({ ...card, site: async (context) => (await list()).serve(context) });
   const withHandy = (card: Omit<Card, "site">): Card => ({ ...card, site: async (context) => (await handy()).serve(context) });
+  /**
+   * The viewer's sheet scrolled to its end, as a reader comes to "This device", and "Settings"
+   * pressed there: the settings open into view and "Log out" stands after them, a step further off.
+   */
+  const settingsOpen: Card = {
+    screen: "person",
+    state: { en: "settings open, from the sheet's end", ru: "настройки открыты, с конца листа" },
+    go: async (page) => {
+      await page.goto("/", { waitUntil: "networkidle" });
+      await page.getByTestId("shell-log-in").click();
+      await page.getByTestId("dev-account-2").click();
+      const sheet = page.getByTestId("shell-person");
+      await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[0-9]+$/, { timeout: 20_000 });
+      await sheet.evaluate((inside) => void (inside.closest("dialog")!.scrollTop = 1e6));
+      await sheet.getByTestId("shell-person-settings").click();
+    },
+    ready: async (page) => void (await expect(page.getByTestId("shell-person-settings")).toHaveAttribute("aria-expanded", "true")),
+  };
+  /**
+   * A public Hand raised once with a device's own book, offered to the open list with three
+   * comments under it: its raiser's page, with the comments' row pressed.
+   */
+  let commented: Promise<Record<string, string> & { handId: string; chainId: number; core: string; n: number }> | undefined;
+  const commentedHand = () =>
+    (commented ??= (async () => {
+      const up = await list();
+      const title = "Who can tune an old upright piano this week?";
+      const content = "It plays, but two keys stick. In the courtyard flat, second floor.";
+      const r = JSON.parse(runProgram("tests/e2e/lib/feat-my/raise.ts", ["--mode", "public", "--title", title, "--content", content, "--reward", "20", "--stand", join(folder, "stand.json")]).stdout);
+      const post = await up.offer({ link: r.address, title, content });
+      await up.comment(post, "Is there a lift, or only stairs?");
+      await up.comment(post, "Which keys stick: high or low?");
+      await up.comment(post, "I can come on Thursday evening.");
+      return r;
+    })());
+  const commentsOpen = listed({
+    screen: "my",
+    state: { en: "hand: comments open", ru: "рука: комментарии открыты" },
+    go: async (page) => {
+      const r = await commentedHand();
+      await page.goto("/my/raised", { waitUntil: "networkidle" });
+      await devicePut(page, [
+        { store: "books", value: { raiser: r.raiser!.toLowerCase(), book: r.book, next: r.n + 1, repeats: true } },
+        {
+          store: "hands",
+          value: { intent: `atlas-${r.handId}`, raiser: r.raiser!.toLowerCase(), chainId: r.chainId, core: r.core, book: r.book, n: r.n, mode: r.mode, title: r.title, content: r.content, ...(r.salt ? { salt: r.salt } : {}), hand: handKey(r.chainId, r.core, r.handId), handId: r.handId, status: "up" },
+        },
+      ]);
+      await page.goto(`/my/raised/${r.handId}`, { waitUntil: "networkidle" });
+      await pickDevAccount(page, 1);
+      const row = page.getByTestId("hand-comments-row");
+      await expect(row).toContainText("3", { timeout: 30_000 });
+      await row.click();
+    },
+    ready: async (page) => void (await expect(page.getByTestId("hand-comments-row")).toHaveAttribute("aria-expanded", "true")),
+  });
+  /** A Hand by its link with the lens on (in both of the switch's pictures), its evidence row pressed. */
+  const evidenceOpen: Card = {
+    screen: "hand",
+    state: { en: "evidence open (lens)", ru: "доказательства открыты (лупа)" },
+    go: async (page) => {
+      await lensOn(page);
+      await visit(page, f("unlisted").address);
+      await page.getByTestId("hand-evidence").click();
+    },
+    ready: async (page) => void (await expect(page.getByTestId("hand-evidence")).toHaveAttribute("aria-expanded", "true", { timeout: 20_000 })),
+  };
+  /**
+   * An answer thanked on the screen itself, each picture its own Hand (raised and answered on the
+   * stand, thanked here as account 1), and the fund's row under the receipt pressed.
+   */
+  const fundOpen: Card = {
+    screen: "thank",
+    state: { en: "the fund open", ru: "фонд открыт" },
+    go: async (page) => {
+      const craft = (...args: string[]) => JSON.parse(runProgram("tests/e2e/lib/craft.ts", [...args, "--stand", join(folder, "stand.json")]).stdout) as { address: string };
+      const raised = craft("raise", "--title", "Who can lend a ladder for an afternoon?", "--content", "Three metres is enough, for a window on the first floor.", "--reward", "20");
+      const give = craft("give", raised.address, "--giver", "4");
+      await page.goto("/thank");
+      await page.getByTestId("thank-input").fill(give.address);
+      await page.getByTestId("thank-open").click();
+      await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+      await pickDevAccount(page, 1);
+      await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
+      await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+      await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+      await page.getByTestId("thank-fund-row").click({ timeout: 20_000 });
+    },
+    ready: async (page) => void (await expect(page.getByTestId("thank-fund-row")).toHaveAttribute("aria-expanded", "true")),
+  };
+  /** The thanked Hand's passport with one of its lower parts open: the payouts. */
+  const lowerPart: Card = {
+    screen: "proof",
+    state: { en: "a lower part open", ru: "нижняя часть открыта" },
+    go: async (page) => {
+      await page.goto(`/${f("thanked").handId}/proof`, { waitUntil: "networkidle" });
+      await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
+      await page.locator('.proof-section[data-section="payouts"]').getByTestId("proof-part").click();
+    },
+    ready: async (page) => void (await expect(page.locator('.proof-section[data-section="payouts"]').getByTestId("proof-part")).toHaveAttribute("aria-expanded", "true")),
+    live: `/${f("thanked").handId}/proof`,
+  };
   const openHands = async (page: Page) => {
     await page.goto("/hands", { waitUntil: "networkidle" });
     await expect(page.getByTestId("hands-item")).toHaveCount(3, { timeout: 30_000 });
@@ -314,6 +426,7 @@ export function cards(s: Seeded): Card[] {
     hand("thanked", "thanked", "поблагодарили"),
     hand("expired", "time's up", "время вышло"),
     hand("refunded", "refunded", "награда возвращена"),
+    evidenceOpen,
     hand("blocked", "thanked, a margin waiting for a blocked payee", "поблагодарили, доля ждёт заблокированного"),
     { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${f("thanked").handId}`), live: `/${f("thanked").handId}` },
     form("shake", "shaking it on", "передать дальше"),
@@ -325,6 +438,7 @@ export function cards(s: Seeded): Card[] {
     thank("undeployed", "giveAddress", "a giver's account not set up yet", "аккаунт помощника не развёрнут"),
     thank("noReward", "giveAddress", "no reward", "без награды"),
     thank("thanked", "giveAddress", "already thanked", "уже поблагодарили"),
+    fundOpen,
     // A tip (AHandTip): the thank screen with the tipper's own amount. Who gets what stands once an amount is typed.
     {
       screen: "tip",
@@ -342,15 +456,18 @@ export function cards(s: Seeded): Card[] {
     proof("expired", "time's up", "время вышло"),
     proof("blocked", "a margin waiting", "доля ждёт"),
     proof("unlisted", "open", "открыта"),
+    lowerPart,
     plain("waiting", `/waiting?for=${(f("blocked") as unknown as { pending: { payee: string } }).pending.payee}`, "money waiting for a blocked payee", "деньги ждут заблокированного"),
     plain("waiting", `/waiting?for=${s.accounts.shakerA}`, "nothing waiting", "ничего не ждёт"),
     plain("care", `/care/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
     plain("care", `/care/${f("expired").handId}`, "time's up", "время вышло"),
     plain("my", "/my/raised", "no wallet", "без кошелька"),
     mine,
+    commentsOpen,
     person("money: add money", "деньги: добавить", "add", { account: 2 }),
     person("money: take out, filled in", "деньги: вывести, форма заполнена", "out", { account: 2, fill: true }),
     person("money: take out, no ETH for the cost", "деньги: вывести, нет ETH на стоимость", "out", { account: 3, broke: true }),
+    settingsOpen,
     plain("person", `/p/${s.accounts.shakerA}`, "another person's page", "страница другого человека", async (page) => void (await expect(page.getByTestId("person-block")).toBeVisible({ timeout: 20_000 }))),
     listed({ screen: "hands", state: { en: "open hands", ru: "открытые руки" }, go: openHands }),
     listed({
@@ -579,8 +696,8 @@ async function main(): Promise<void> {
     }
   }
 
-  process.env.STAND_PORT_BASE = env.STAND_PORT_BASE;
-  let slot = -1;
+  if (env.STAND_PORT_BASE !== undefined) process.env.STAND_PORT_BASE = env.STAND_PORT_BASE;
+  let slot = SLOT ?? -1;
   for (let n = 1; n <= 8 && slot < 0; n++) if ((await slotInUse(n)).length === 0) slot = n;
   if (slot < 0) throw new Error("no free stand slot from 1 to 8");
   const run = (args: string[]) => spawnSync(bun, args, { cwd: REPO, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -591,15 +708,15 @@ async function main(): Promise<void> {
     if (seeded.status !== 0) throw new Error(`seed failed: ${seeded.stderr.slice(-2000)}`);
     const s = { ...JSON.parse(seeded.stdout), slot } as Seeded;
     console.log(`atlas: ${Object.keys(s.fixtures).length} fixtures on ${s.site}`);
-    // --only shoots some screens again and keeps the others' pictures.
-    if (!ONLY) rmSync(OUT, { recursive: true, force: true });
+    // --only and --state shoot some screens again and keep the others' pictures.
+    if (!ONLY && STATES.length === 0) rmSync(OUT, { recursive: true, force: true });
     mkdirSync(OUT, { recursive: true });
     const browser = await (ENGINE_NAME === "webkit" ? webkit : chromium).launch();
     const rows: { card: Card; slug: string; shots: string[] }[] = [];
     try {
       for (const [i, card] of cards(s).entries()) {
         const slug = slugOf(card, i);
-        const shots = !ONLY || ONLY.includes(card.screen) ? await shoot(browser, s, card, slug) : existsSync(join(OUT, slug)) ? readdirSync(join(OUT, slug)).map((f) => `${slug}/${f}`) : [];
+        const shots = wanted(card) ? await shoot(browser, s, card, slug) : existsSync(join(OUT, slug)) ? readdirSync(join(OUT, slug)).map((f) => `${slug}/${f}`) : [];
         rows.push({ card, slug, shots });
         console.log(`atlas: ${slug} (${shots.length})`);
       }
@@ -609,7 +726,7 @@ async function main(): Promise<void> {
     }
     writeFileSync(join(OUT, "index.html"), page(s, rows, slot));
     const expected = WIDTHS.length * LANGS.length * THEMES.length * LENSES.length;
-    const short = rows.filter((r) => (!ONLY || ONLY.includes(r.card.screen)) && r.shots.length < expected);
+    const short = rows.filter((r) => wanted(r.card) && r.shots.length < expected);
     if (short.length) process.exitCode = 1;
     console.log(`atlas: ${join(OUT, "index.html")}, ${rows.reduce((n, r) => n + r.shots.length, 0)} pictures`);
   } finally {
