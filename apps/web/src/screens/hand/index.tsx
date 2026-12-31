@@ -245,6 +245,13 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
   useEffect(() => {
     if (there) tally("hand-opened");
   }, [there]);
+  // A link opened here is noted with the keys of its 👎's words, so a person's sheet in this tab reads them too.
+  const dataHash = read.data?.coreHand.dataHash;
+  useEffect(() => {
+    if (!opened || !dataHash) return;
+    const at = { chainId: opened.head.chainId, core, handId: BigInt(hand.handId) };
+    keepWhyKeys(at, whyKeysOfHand(dataHash, opened.ofHand, at));
+  }, [opened, dataHash, core, hand.handId]);
 
   if (!read.data || decimals === undefined) {
     // The link opened and the Hand's own read did not come: the network's failure keeps the link
@@ -285,10 +292,9 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
   };
 
   const onRaiser = () => showPerson(view.raiser, { role: "raiser", ...(raiserName ? { name: raiserName.name, nameFrom: raiserName.source } : {}) });
-  // The keys of the 👎's words: the link's salt, or a public Hand's dataHash (screens/down/why.ts). A link opened here is noted, so a person's sheet in this tab reads them too.
+  // The keys of the 👎's words: the link's salt, or a public Hand's dataHash (screens/down/why.ts).
   const at = { chainId: opened?.head.chainId ?? config.chain.id, core, handId: view.handId };
   const whys = opened ? whyKeysOfHand(view.dataHash, opened.ofHand, at) : talk ? publicWhyKeys(view.dataHash, at) : undefined;
-  if (opened) keepWhyKeys(at, whys);
 
   const card = (
     <div data-testid={TID.hand.card} data-state={shown ?? "unknown"} data-offline={cut} data-description={description.status} data-reward={view.reward.toString()}>
