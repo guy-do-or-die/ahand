@@ -52,7 +52,7 @@ check("thank to one's own wallet at 30 gwei, $", round(usd(150_036, ETH_GWEI_BUS
 # The circle in sections 4.6 and 0: 238 to 320 thousand gas, $11-15 at 30 gwei, $0.074-0.100 today.
 check("circle at 30 gwei from, whole dollars", round(usd(237_768, ETH_GWEI_BUSY)), 11)
 check("circle at 30 gwei to, whole dollars", round(usd(320_454, ETH_GWEI_BUSY)), 15)
-# Attacks of the 29.11 rounds, their gas repriced at 3.12 (gas from knowledge/plan/research/2026-11-29-*):
+# Attacks of the 29.11 rounds, their gas repriced at 3.12 (gas measured in those rounds):
 # a 👍 by a farm, word-price D: $1 + 362 841 gas; a ring of 8 wallets
 # for 12 months: $12 to donees and 6 622 854 gas per wallet ($343.81 at 30 gwei and $1,670); a friend
 # named on a route with a share of zero: the thank, 159 281 gas ($7.98 at 30 gwei and $1,670); a sold
@@ -78,7 +78,7 @@ check("reward for one whole 👎 on a giver, $", 1 / 0.01, 100)
 # Tip (TipGasTest.json on exp/tip 22a9ac72): a direct route, one Shake, three Shakes.
 for gas, base in [(107_750, 0.0010), (153_954, 0.0014), (245_668, 0.0023)]:
     check(f"tip {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
-# Gas paid in USDC (knowledge/plan/research/2026-11-29-usdc-gas, the SDK's OP_OVERHEAD_GAS and
+# Gas paid in USDC (measured on Base Sepolia on 29.11, with the SDK's OP_OVERHEAD_GAS and
 # DELEGATION_GAS): 400 916 gas used by the operation against 220 537 for the same calls as two
 # transactions, 462 567 with the delegation.
 check("gas in USDC, added to an action", 400_916 - 220_537, 180_379)
