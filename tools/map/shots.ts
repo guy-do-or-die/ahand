@@ -1,7 +1,7 @@
 /**
  * Pictures of every section of a built map, at a desktop and a phone width, and what the browser
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
- * each other or a box, a picture shrunk on a desktop.
+ * each other or a box, a picture shrunk on a desktop, contents that a window made wider does not show.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { chromium, webkit } from "@playwright/test";
+import { chromium, webkit, type Page } from "@playwright/test";
 
 import { MAP_DIR } from "./lib/project.ts";
 
@@ -89,11 +89,32 @@ export async function shoot(
       );
       measures.push(...found.sort((a, b) => a.order - b.order).map(({ order: _, ...measure }) => measure));
     }));
+    const page = await browser.newPage();
+    errors.push(...(await turned(page, url)));
   } finally {
     await browser.close();
   }
   writeFileSync(join(into, "measures.json"), JSON.stringify({ measures, errors }, null, 1));
   return { measures, errors };
+}
+
+/** A page opened at a phone's width and then made wider, as a tablet is when it is turned, and back: its contents are shut when narrow, there when wide. */
+async function turned(page: Page, url: string): Promise<string[]> {
+  const [desk, phone] = WIDTHS;
+  const wrong: string[] = [];
+  await page.setViewportSize({ width: phone.width, height: phone.height });
+  await page.goto(url);
+  await page.evaluate(() => {
+    location.hash = document.querySelector<HTMLElement>(".toc [data-link]")!.dataset.link!;
+  });
+  for (const size of [phone, desk, phone]) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    // The page is told of its new width with the next frame.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const there = await page.evaluate(() => [...document.querySelectorAll(".toc [data-link]")].some((link) => link.checkVisibility()));
+    if (there !== (size === desk)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
+  }
+  return wrong;
 }
 
 /** Runs in the page: measures the section `name`, which is the one on screen. */

@@ -43,6 +43,10 @@
     }
   };
 
+  // On a narrow screen the contents are shut until asked for; on a wide one they always stand open.
+  const fold = () => {
+    contents.open = !narrow.matches;
+  };
   // The contents keep the section's own line in sight.
   const show = () => {
     if (!narrow.matches) document.querySelector(`[data-link="${current}"]`)?.scrollIntoView({ block: "nearest" });
@@ -68,7 +72,7 @@
     }
     for (const list of document.querySelectorAll("[data-toc]")) list.hidden = list.dataset.toc !== entry;
     document.querySelector(`[data-link="${current}"]`)?.setAttribute("aria-current", "page");
-    if (narrow.matches) contents.open = false;
+    fold();
     show();
     if (pop.matches(":popover-open")) pop.hidePopover();
     for (const room of pages.get(current).querySelectorAll("[data-for]")) delete room.dataset.for;
@@ -84,6 +88,11 @@
   }
   addEventListener("hashchange", route);
   addEventListener("resize", fit);
+  // A tablet turned, a window made wider.
+  narrow.addEventListener("change", () => {
+    fold();
+    show();
+  });
   document.fonts?.ready.then(() => {
     fit();
     show();
