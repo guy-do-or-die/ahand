@@ -149,7 +149,7 @@ export function LinkOut({
           (docs/phone.md). The long link, and the code where it is not on the page, open in a sheet of their own. */}
       {(shownQr && settled && (!onPage || client)) || made || children ? (
         <Rows label={words.more}>
-          <Row label={words.more} testId={TID.kit.linkMore} expanded={ways} onPress={() => setWays(true)} />
+          <Row label={words.more} testId={TID.kit.linkMore} layer onPress={() => setWays(true)} />
         </Rows>
       ) : null}
       {ways ? (
@@ -159,7 +159,7 @@ export function LinkOut({
               <Row
                 label={client ? words.showQrSite : words.showQr}
                 {...(qrTestId ? { testId: qrTestId } : {})}
-                expanded={code}
+                layer
                 onPress={() => {
                   setWays(false);
                   setCode(true);
@@ -170,7 +170,7 @@ export function LinkOut({
               <Row
                 label={words.short.long}
                 testId={TID.short.long}
-                expanded={long}
+                layer
                 onPress={() => {
                   setWays(false);
                   setLong(true);

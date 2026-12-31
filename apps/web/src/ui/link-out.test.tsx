@@ -112,7 +112,8 @@ describe("LinkOut's other ways", () => {
       await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="reminder"]')!.click());
       expect(pressed).toBe(1);
       expect(document.body.innerHTML).not.toContain('data-testid="reminder"');
-      expect(box.querySelector('[data-testid="kit-link-more"]')!.getAttribute("aria-expanded")).toBe("false");
+      // The row opens a layer: it says so (›, aria-haspopup), and has no open state of its own.
+      expect(box.querySelector('[data-testid="kit-link-more"]')!.getAttribute("aria-haspopup")).toBe("dialog");
       await act(async () => root.unmount());
     } finally {
       await GlobalRegistrator.unregister();
