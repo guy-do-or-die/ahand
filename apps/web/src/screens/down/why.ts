@@ -8,6 +8,7 @@ import { publicClientOf, WATCH_TIMING } from "../../chain/clients";
 import { config } from "../../config";
 import { listingOf, type Comment } from "../../lists";
 import { all, deviceClock, forHand, handKey, put, remove, type WhyKept } from "../../store/db";
+import { onWhoChange, whoNow } from "../../wallet/who";
 import type { Role } from "./model";
 import { GET_HAND, OPTIONS } from "../my/place";
 
@@ -34,8 +35,15 @@ const READ_MS = 6_000;
 
 const placeOf = (hand: WhyHand) => handKey(hand.chainId, hand.core, hand.handId);
 
-/** The words keys of Hands whose link was opened in this tab: such a reader holds the link, and keeps nothing of it on the device. */
-const opened = new Map<string, WhyKeys>();
+/**
+ * The words keys of Hands whose link was opened in this tab: such a reader holds the link, and
+ * keeps nothing of it on the device. They go with the account that leaves: another map takes their
+ * place, so a look under way then writes nothing into the one the next person reads.
+ */
+let opened = new Map<string, WhyKeys>();
+onWhoChange((left) => {
+  if (left) opened = new Map();
+});
 
 /** Notes that this tab opened a link of the Hand, with the keys it gives. */
 export function keepWhyKeys(hand: WhyHand, keys: WhyKeys | undefined): void {
@@ -45,18 +53,22 @@ export function keepWhyKeys(hand: WhyHand, keys: WhyKeys | undefined): void {
 /**
  * The words keys of a Hand that hides its words, as this device holds them: a link opened in this
  * tab, an answer kept here for it or sent from here (its give link carries the Hand's link part), or
- * the raiser's own record of its salt. Undefined when nothing here holds the salt.
+ * the raiser's own record of its salt. The answers that came to the Hand are its raiser's, and their
+ * links are kept unsealed: they are read only while the raiser is in. Undefined when nothing here
+ * holds the salt.
  */
-export async function keptWhyKeys(hand: WhyHand, dataHash: Hex): Promise<WhyKeys | undefined> {
+export async function keptWhyKeys(hand: WhyHand, { dataHash, raiser }: { dataHash: Hex; raiser: Address }): Promise<WhyKeys | undefined> {
   const place = placeOf(hand);
-  const here = opened.get(place);
+  const kept = opened;
+  const here = kept.get(place);
   if (here) return here;
+  const remember = (keys: WhyKeys) => (kept.set(place, keys), keys);
   const raised = await forHand("hands", place).catch(() => []);
   const salt = raised.find((one) => one.salt)?.salt;
-  if (salt) return remember(hand, whyKeysOf("link", salt, hand));
+  if (salt) return remember(whyKeysOf("link", salt, hand));
   const sameHand = (one: { chainId: number; core: string; handId: string }) => one.chainId === hand.chainId && one.core.toLowerCase() === hand.core.toLowerCase() && one.handId === hand.handId.toString();
   const links = [
-    ...(await forHand("inbox", place).catch(() => [])).map((one) => one.giveLink),
+    ...(whoNow()?.toLowerCase() === raiser.toLowerCase() ? await forHand("inbox", place).catch(() => []) : []).map((one) => one.giveLink),
     ...(await all("given").catch(() => [])).filter((one) => sameHand(one.hand)).map((one) => one.giveLink),
     ...(await all("held").catch(() => [])).filter((one) => sameHand(one.hand)).map((one) => one.giveLink),
   ];
@@ -65,14 +77,9 @@ export async function keptWhyKeys(hand: WhyHand, dataHash: Hex): Promise<WhyKeys
       (one) => whyKeysOfHand(dataHash, one.ofHand, hand),
       () => undefined,
     );
-    if (keys?.mode === "link") return remember(hand, keys);
+    if (keys?.mode === "link") return remember(keys);
   }
   return undefined;
-}
-
-function remember(hand: WhyHand, keys: WhyKeys): WhyKeys {
-  opened.set(placeOf(hand), keys);
-  return keys;
 }
 
 /* ------------------------------------------------------------------ the chain */
@@ -463,7 +470,7 @@ export async function downsOn(account: Address): Promise<DownOn[]> {
       const read = await readHand(client, core as Address, handId).catch(() => undefined);
       if (!read) return;
       const { dataHash } = read.coreHand;
-      const keys = [publicWhyKeys(dataHash, hand), await keptWhyKeys(hand, dataHash)].filter((one): one is WhyKeys => one !== undefined);
+      const keys = [publicWhyKeys(dataHash, hand), await keptWhyKeys(hand, read.coreHand)].filter((one): one is WhyKeys => one !== undefined);
       if (keys.length === 1) sealed.add(handId);
       for (const one of keys) {
         const { found, answered: some } = await recordsOf(hand, one);

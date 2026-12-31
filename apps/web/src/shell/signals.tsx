@@ -13,6 +13,7 @@ import { calm, drawIn, reveal } from "../ui/reveal";
 import type { DownOn } from "../screens/down/why";
 import { SignalRing } from "../ui/SignalRing";
 import type { Probe } from "../chain/finality";
+import { useWho } from "../wallet/who";
 import { mintedProbe, raiseMintedProbe, shakeMintedProbe, takesMany, useKeptSend, type SendResult } from "../wallet";
 import { sendFailure } from "./send-failure";
 import { SendNote } from "./SendNote";
@@ -779,11 +780,13 @@ const QUIET = { sealed: "common.person.down.sealed", lost: "common.person.down.l
 /**
  * The 👎 put on an account, the newest first, under their 👎: what each took, the side it was put
  * on and the day, then its words, or one quiet line where they cannot be read here. Read once, on the
- * press that opened it.
+ * press that opened it, and again when who is in changes: what one account could read here is not the
+ * next one's.
  */
 function DownsLine({ account, lens }: { account: Address; lens: boolean }) {
   const lang = useLang();
   const [found, setFound] = useState<DownOn[] | "failed">();
+  const who = useWho();
   useEffect(() => {
     let live = true;
     setFound(undefined);
@@ -796,7 +799,7 @@ function DownsLine({ account, lens }: { account: Address; lens: boolean }) {
     return () => {
       live = false;
     };
-  }, [account]);
+  }, [account, who]);
   if (found === undefined)
     return (
       <p className="ah-label ah-label--dim m-0" role="status" data-testid={TID.shell.personDowns} data-state="reading">

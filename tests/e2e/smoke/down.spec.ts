@@ -67,10 +67,10 @@ async function textHashOn(handId: string): Promise<Hex> {
   return logs.find((log) => log.args.handId === BigInt(handId))!.args.textHash;
 }
 
-/** The 👎 put by the asker on the helper it thanked, with words, on a Hand of `mode`: what the asker's own screen says. */
-async function downWithWords(browser: Browser, mode: "public" | "unlisted", words: string): Promise<{ handId: string; address: string; helping: Person }> {
+/** The 👎 put by the asker on the helper it thanked, with words, on a Hand of `mode`: what the asker's own screen says. The asker's page is left open. */
+async function downWithWords(browser: Browser, mode: "public" | "unlisted" | "hidden", words: string): Promise<{ handId: string; address: string; helping: Person; page: Page }> {
   const [asking, helping] = [await newcomer(chain, stand, 20n * USD), await newcomer(chain, stand, 0n)];
-  const { context, page } = await phoneOf(browser, stand, asking);
+  const { page } = await phoneOf(browser, stand, asking);
   const raised = raisedBy(asking, "5", "--mode", mode);
   await answerOpen(page, "/thank", answerTo(raised.address, helping));
   await holdDown(page, "thank-swipe");
@@ -88,8 +88,7 @@ async function downWithWords(browser: Browser, mode: "public" | "unlisted", word
   await downOpen(page, raised.handId);
   await expect(page.getByTestId("down-said")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 20_000 });
-  await context.close();
-  return { handId: raised.handId, address: raised.address, helping };
+  return { handId: raised.handId, address: raised.address, helping, page };
 }
 
 /** What a reader finds under the marked account's 👎 in its sheet. */
@@ -225,7 +224,8 @@ test("the 30 days end while the screen stands open: the 👎 is no longer offere
 
 test("a 👎's words on an unlisted hand are read by whoever holds its link, on the hand's page and in the helper's sheet, and by nobody else", async ({ browser }) => {
   const words = "Thanked, then never came.";
-  const { handId, address, helping } = await downWithWords(browser, "unlisted", words);
+  const { handId, address, helping, page } = await downWithWords(browser, "unlisted", words);
+  await page.context().close();
   // The chain keeps a hash keyed by the hand's link: a guess of the words checks nothing there.
   const textHash = await textHashOn(handId);
   expect(textHash).not.toBe(keccak256(stringToBytes(words)));
@@ -253,9 +253,41 @@ test("a 👎's words on an unlisted hand are read by whoever holds its link, on 
   await stranger.context.close();
 });
 
+test("a 👎's words on a hidden hand go with the raiser who logs out: whoever is next at the device can't read them, in the same tab or after a reload", async ({ browser }) => {
+  const words = "Thanked, then never came.";
+  const { helping, page } = await downWithWords(browser, "hidden", words);
+  await inApp(page, `/p/${helping.address}`);
+  await expect((await downsIn(page)).first()).toContainText(words);
+
+  // The helper's page stands open under the raiser's own sheet, with the words on it.
+  await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-log-out").click();
+  await expect(page.getByTestId("shell-log-in")).toBeVisible({ timeout: 15_000 });
+  const sealed = async () => {
+    await expect(page.getByTestId("shell-person-down").first()).toHaveAttribute("data-quiet", "sealed", { timeout: 30_000 });
+    await expect(page.getByTestId("shell-person-downs")).not.toContainText(words);
+  };
+  await sealed();
+  // Read anew in the same tab, then in a page loaded anew.
+  await inApp(page, "/");
+  await expect(page.getByTestId("shell-person-down-press")).toHaveCount(0);
+  await inApp(page, `/p/${helping.address}`);
+  await downsIn(page);
+  await sealed();
+  await page.reload();
+  await downsIn(page);
+  await sealed();
+
+  // The raiser, back in, reads them again.
+  await logIn(page);
+  await expect(page.getByTestId("shell-person-down").first()).toContainText(words, { timeout: 30_000 });
+  await page.context().close();
+});
+
 test("a 👎's words on a public hand are read by everyone: under the hand and in the helper's sheet, with no link", async ({ browser }) => {
   const words = "Took the reward and stopped answering.";
-  const { handId, address, helping } = await downWithWords(browser, "public", words);
+  const { handId, address, helping, page } = await downWithWords(browser, "public", words);
+  await page.context().close();
   expect(await textHashOn(handId)).toBe(keccak256(stringToBytes(words)));
 
   const reader = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
