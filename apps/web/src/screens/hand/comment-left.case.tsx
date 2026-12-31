@@ -24,7 +24,7 @@ plugin({
 
 const at = (tail: string): Address => getAddress(`0x${tail.padStart(40, "0")}`);
 const [ANA, BEN] = [at("a1"), at("b2")];
-const { setWho, useWho } = await import("../../wallet/who");
+const { loggedOut, setWho, useWho } = await import("../../wallet/who");
 const lists = await import("../../lists");
 mock.module("../../lists", () => ({ ...lists, listingOf: () => ({ kind: "bitsocial", name: "List", elsewhere: { name: "List", at: "list", url: "https://list.test" }, thread: async () => ({ entry: "e", open: true, count: 0, comments: [] }), say: (...of: unknown[]) => {
     said.push((of[3] as { secret: Hex }).secret);
@@ -120,7 +120,7 @@ test("a key kept for the Hand that the store gave too late is not lost to the on
   await page.close();
 }, 30_000);
 
-test("a comment not said and the name chosen for it go with the account that leaves; one begun before anyone is in stays", async () => {
+test("a comment not said and the name chosen for it go with the person, who logged out or gave way to another account; one whose account only fell away, and one begun before anyone is in, stay", async () => {
   const { createRoot } = await import("react-dom/client");
   const { act } = await import("react");
   const { Comments } = await import("./Comments");
@@ -157,17 +157,46 @@ test("a comment not said and the name chosen for it go with the account that lea
   // Ben did not choose to put a name on.
   expect(as()).toBe("none");
   await type("Mine");
+  await act(async () => loggedOut(BEN));
   await who(undefined);
   expect(words()).toBe("");
 
-  // One the list did not take goes back to the field of whoever wrote it, not to the next one's.
+  // A wallet that locked itself is the same person's a moment later.
   await who(BEN);
   await type("Mine");
-  await act(async () => void box.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  for (let n = 0; n < 100 && !refuse; n++) await wait();
+  await act(async () => (props(chips().find((chip) => chip.getAttribute("data-value") === "own")!).onClick as (event: unknown) => void)({}));
+  await who(undefined);
+  await who(BEN);
+  expect(words()).toBe("Mine");
+  expect(as()).toBe("own");
+  await act(async () => (props(chips().find((chip) => chip.getAttribute("data-value") === "none")!).onClick as (event: unknown) => void)({}));
+
+  // One the list did not take goes back to the field of whoever wrote it, though their wallet locked meanwhile, and not to the next one's.
+  const send = async () => {
+    refuse = undefined;
+    await act(async () => void box.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    for (let n = 0; n < 100 && !refuse; n++) await wait();
+    expect(words()).toBe("");
+  };
+  const refused = async () => {
+    await act(async () => refuse!());
+    await wait();
+  };
+  await send();
+  await who(undefined);
+  await refused();
+  expect(words()).toBe("Mine");
+  await who(BEN);
+  expect(words()).toBe("Mine");
+  await send();
   await who(ANA);
-  await act(async () => refuse!());
-  await wait();
+  await refused();
+  expect(words()).toBe("");
+  await type("Hers");
+  await send();
+  await act(async () => loggedOut(ANA));
+  await who(undefined);
+  await refused();
   expect(words()).toBe("");
   await act(async () => root.unmount());
 });

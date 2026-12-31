@@ -18,7 +18,7 @@ import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
 import { ownWindow, signText, useWallet } from "../../wallet";
-import { onWhoChange, whoNow } from "../../wallet/who";
+import { onPersonGone } from "../../wallet/who";
 import { drawnComments, readWhys, recordOfComment, type Why } from "../down/why";
 
 /**
@@ -220,11 +220,13 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
   const ownPlace = account && `${place}#${account.toLowerCase()}`;
   const named = account !== undefined && (chosen ?? before);
   const busy = useRef(false);
-  // Words not said go with the account that leaves, and so does its choice of a name; those typed before anyone is in stay.
+  /** Who wrote the comment on its way is gone. */
+  const writerGone = useRef(false);
+  // Words not said go with the person, and so does their choice of a name; an account that only fell away finds both.
   useEffect(
     () =>
-      onWhoChange((left) => {
-        if (!left) return;
+      onPersonGone(() => {
+        writerGone.current = true;
         setDraft("");
         setChosen(undefined);
       }),
@@ -292,7 +294,7 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
   async function send() {
     const text = draft.trim();
     if (!text || busy.current) return;
-    const writer = whoNow();
+    writerGone.current = false;
     busy.current = true;
     setDraft("");
     setFailed(undefined);
@@ -307,8 +309,8 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
       setMe((mine) => [...new Set([...mine, said.author])]);
       await again().catch(() => undefined);
     } catch {
-      // Not said: the words go back to the field, unless their writer left meanwhile.
-      if (!writer || whoNow() === writer) setDraft((now) => now || text);
+      // Not said: the words go back to the field, unless their writer is gone.
+      if (!writerGone.current) setDraft((now) => now || text);
       setFailed((why) => why ?? "hand.comments.failed");
     }
     setGoing(undefined);

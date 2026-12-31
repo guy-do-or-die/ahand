@@ -32,7 +32,7 @@ plugin({
 const [ME, OTHER, HELPER] = [at("a1"), at("a2"), at("d1")];
 const zero = `0x${"0".repeat(64)}` as Hex;
 const { config } = await import("../../config");
-const { setWho, useWho } = await import("../../wallet/who");
+const { loggedOut, setWho, useWho } = await import("../../wallet/who");
 const coreHand = { raiser: ME, token: TOKEN, reward: 5_000_000n, openedAt: 1, closedAt: 50, expiry: 2_000_000_000, minClaimBps: 7000, payoutGasK: 250, rootKey: at("b1"), dataHash: zero };
 const thanked = { give: { signer: HELPER, payee: HELPER, claimBps: 10_000, routeHash: zero, dataHash: zero }, list: { names: [], values: [] }, ofHand: { statements: [], texts: [] } };
 const downState = { againstRaiser: 0n, againstGiver: false, raiserDownedBy: false, counted: 0n, downed: 0n, donees: [{ doneeId: 1n, account: at("f1") }], measure: TOKEN };
@@ -198,9 +198,14 @@ test("the store answers nothing any more and the person says no in the wallet: t
   expect(wallet.sends()).toBe(2);
 }, 40_000);
 
-test("words typed go with the account that leaves, and words typed before anyone is in stay as they log in", async () => {
+test("words typed go with the person who logs out, wait for an account that only fell away, and those typed before anyone is in stay as they log in", async () => {
   const down = await screen();
   await down.type("Never came.");
+  // The wallet locked itself, and opened again.
+  await down.who(undefined);
+  await down.who(ME);
+  expect(down.field()).toBe("Never came.");
+  loggedOut(ME);
   await down.who(undefined);
   expect(down.field()).toBe("");
   await down.type("Typed before the login.");
