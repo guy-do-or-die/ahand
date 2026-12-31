@@ -268,6 +268,24 @@ describe("the 🤝 the chain names", () => {
   });
 });
 
+describe("a 🤝 on a Hand older than those every look reads", () => {
+  test("is offered all the same where this device passed it on: that Hand is read by its number in the same way", async () => {
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 20_002n;
+      if (name === "hands") return handOf(OTHER);
+      // Only Hand 1, the oldest, was thanked.
+      if (name === "thanks") return [args[0] === 1n ? THANKED : ZERO, ZERO];
+      if (name === "shakeMinted") return false;
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const shakeOf = (async () => ({ to: SIGNALS, data: "0x" })) as never;
+    const waiting = await readWaiting(client, PLACE, ACCOUNT, [1n], { shakeOf });
+    expect(waiting.shake.map(({ handId }) => handId)).toEqual([1n]);
+    // Hand 2 is neither in the window nor passed on: it is not read.
+    expect(seen.reads.filter(({ name }) => name === "hands")).toHaveLength(20_001);
+  });
+});
+
 describe("the 🙏 one look finds", () => {
   test("of the thanked Hands the account raised, those that record nobody as having asked; a list that names an author is read once, a read that failed is asked again", async () => {
     const { client, seen } = node((name, args) => {

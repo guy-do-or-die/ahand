@@ -180,12 +180,15 @@ interface Numbered {
  * say which Hands were closed and which of them were thanked, so the look for a 🤝 named on the
  * chain asks nothing of Core more than the one for the account's ✋. `together`: the two reads of
  * each Hand came from one node in one state, so a closed Hand with no thank went back to its
- * raiser, and was not thanked on a block that node had not seen.
+ * raiser, and was not thanked on a block that node had not seen. `older`: Hands past that many
+ * that are read all the same, in the same way, after them (those this device passed on).
  */
-async function everyHand(client: PublicClient, at: SignalsPlace): Promise<{ hands: Numbered[]; together: boolean }> {
+async function everyHand(client: PublicClient, at: SignalsPlace, older: readonly bigint[] = []): Promise<{ hands: Numbered[]; together: boolean }> {
   const newest = await client.readContract({ address: at.core, abi: CORE_ABI, functionName: "handsCount" });
   const reads = newest < BigInt(LATER_HANDS_CAP) ? Number(newest) : LATER_HANDS_CAP;
-  const ids = Array.from({ length: reads }, (_, back) => newest - BigInt(back));
+  const window = Array.from({ length: reads }, (_, back) => newest - BigInt(back));
+  const oldest = newest - BigInt(reads);
+  const ids = [...window, ...[...new Set(older)].filter((handId) => handId > 0n && handId <= oldest).sort((a, b) => (a < b ? 1 : -1))];
   // Two reads a Hand, side by side, and a request holds an even number of them: a Hand's pair never parts.
   const read = await readEach<unknown>(client, at.forwarder, ids.flatMap((handId) => [{ address: at.core, abi: CORE_ABI, functionName: "hands", args: [handId] }, { address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] }]));
   const hands = ids.map((handId, index) => {
@@ -312,7 +315,8 @@ const FAILED_BEHIND = 2;
  * recorded or a record of the account's raises came in, never on every block.
  *
  * Every Hand of Core is read by its number (`everyHand`): whose it is, whether it closed and whether
- * it was thanked, in the same requests.
+ * it was thanked, in the same requests; past as many as `findLaterHands` reads, only those this
+ * device passed on.
  *
  * ✋: the hands the account raised, less those Signals holds a ✋ for (`raiseMinted`, all in one
  * request).
@@ -340,7 +344,8 @@ const FAILED_BEHIND = 2;
  */
 export async function readWaiting(client: PublicClient, at: SignalsPlace, account: Address, passes: readonly bigint[], ways: WaitingWays = {}): Promise<Waiting> {
   const { never = new Set<bigint>(), failed = new Map<bigint, number>(), calls = new Map<bigint, Call>(), listOf, shakeOf = shakeCallOf, thankOf = thankCallOf } = ways;
-  const { hands: every, together } = await everyHand(client, at);
+  // A pass on a Hand older than those every look reads is read by its number too, or its 🤝 would never be offered.
+  const { hands: every, together } = await everyHand(client, at, passes);
   const ownHands = every.filter((hand) => isAddressEqual(hand.raiser, account)).reverse();
   const raised = ownHands.map((hand) => hand.handId);
   const recorded = await readEach<boolean>(client, at.forwarder, raised.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [handId] })));
