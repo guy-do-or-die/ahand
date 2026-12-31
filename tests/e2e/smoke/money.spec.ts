@@ -49,7 +49,7 @@ test("Take out sends exactly the amount typed to the pasted address, as the toke
   const amount = parseUnits("12.5", token.decimals);
   const sheet = await sheetAs(page, 5);
   await sheet.getByTestId("shell-person-out").click();
-  await expect(sheet.getByTestId("shell-person-out")).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByTestId("shell-person-out")).toHaveAttribute("aria-expanded", "true");
   // The field starts with everything there is, and refuses more.
   const howMuch = sheet.getByLabel("How much");
   await expect(howMuch).not.toHaveValue("");
