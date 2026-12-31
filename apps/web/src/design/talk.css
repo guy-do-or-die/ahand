@@ -604,8 +604,9 @@ dialog.ah-sheet .ah-sheet__panel {
   fill: var(--ink-a16);
 }
 .ah-sum--press:focus-visible {
-  outline: var(--bw-state) solid var(--ink);
-  outline-offset: 3px;
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 12px;
 }
 /* Turned round, its hand stands out over the upper right edge. */
 .ah-sum + .ah-sum .ah-ring__out {
