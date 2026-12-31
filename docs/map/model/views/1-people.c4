@@ -44,7 +44,8 @@ views 'From raise to thanks' {
     description '''
       Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand
       stays open, and get a link to send. If you set a reward, it has to be
-      [in your account](#add-money) first.
+      [in your account](#add-money) first. Once the hand is raised, you can't take it back before the
+      hand's time is up.
     '''
 
     raiser -> ahand.web 'logs in, writes what is needed, sets reward and time'
@@ -80,7 +81,8 @@ views 'From raise to thanks' {
     description '''
       Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is
       sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser
-      replies and the helper has aHand open. The helper's page shows when relays have the answer.
+      replies and the helper has aHand open. The helper's page shows when relays have the answer. An
+      answer can't be taken back once it is sent.
 
       If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who
       helped, not the words. Words sent beside it are open to whoever carries them.

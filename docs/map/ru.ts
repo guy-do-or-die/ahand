@@ -67,8 +67,8 @@ const ru: Record<string, string> = {
 
   // How do I raise a hand?
   "How do I raise a hand?": "Как поднять руку?",
-  "Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be [in your account](#add-money) first.":
-    "Откройте [ahand.in](https://ahand.in), войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть [на вашем счёте](#add-money).",
+  "Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be [in your account](#add-money) first. Once the hand is raised, you can't take it back before the hand's time is up.":
+    "Откройте [ahand.in](https://ahand.in), войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть [в вашем аккаунте](#add-money). Когда рука поднята, забрать их назад раньше срока нельзя.",
   "logs in, writes what is needed, sets reward and time": "входит, пишет, что нужно, выбирает награду и срок",
   "asks the account to confirm: only it opens the answers": "просит аккаунт подтвердить: только он откроет ответы",
   "puts the reward in the contract": "кладёт награду в контракт",
@@ -111,8 +111,8 @@ const ru: Record<string, string> = {
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
-  "Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer.":
-    "Через шесть реле: это небольшие серверы, один из них у aHand, где сообщение ждёт поднявшего руку. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет.",
+  "Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer. An answer can't be taken back once it is sent.":
+    "Через шесть реле: это небольшие серверы, один из них у aHand, где сообщение ждёт поднявшего руку. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Отправленный ответ забрать назад нельзя.",
   "If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who helped, not the words. Words sent beside it are open to whoever carries them.":
     "Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
   "How answers travel": "Как ходят ответы",
