@@ -11,6 +11,8 @@ const PAD = 12;
 /** Room the words of an arrow take: 12 px letters, one line, in a padded pill. */
 const LETTER = 6.1;
 const PILL = { padding: 16, height: 20 };
+/** How far off its arrow a label may stand, in px. */
+const ASIDE = [0, 8, -8, 15, -15] as const;
 
 type Point = [number, number];
 
@@ -109,9 +111,15 @@ export function picture(view: View): Picture {
     let best = { cost: Number.POSITIVE_INFINITY, x: 0, y: 0 };
     one.line.forEach(([x, y], i) => {
       const at = one.far[i]! / total;
-      if (at < 0.1 || at > 0.88) return;
-      const own = cost(x, y, Math.abs(at - 0.5));
-      if (own < best.cost) best = { cost: own, x, y };
+      if (at < 0.1 || at > 0.88 || i === 0) return;
+      // On the line first, and a little to either side of it where the line itself is taken.
+      const [px, py] = one.line[i - 1]!;
+      const long = Math.hypot(x - px, y - py) || 1;
+      for (const aside of ASIDE) {
+        const place = { x: x - ((y - py) / long) * aside, y: y + ((x - px) / long) * aside };
+        const own = cost(place.x, place.y, Math.abs(at - 0.5)) + Math.abs(aside) * 1.5;
+        if (own < best.cost) best = { cost: own, ...place };
+      }
     });
     // Nowhere on the arrow is clear: LikeC4's own place beside it, when that one is.
     const beside = one.edge.labelBBox;

@@ -147,9 +147,10 @@ export function stepFiles(notes: string): string[] {
   return notes.split(/\s+/).filter(Boolean);
 }
 
-/** The last two names of a path: enough to know the file, short enough for a picture. */
+/** The last names of a path: enough to know the file, short enough for a picture. */
 function short(path: string): string {
-  return path.split("/").slice(-2).join("/");
+  const names = path.split("/");
+  return names.slice(names.at(-2) === "src" ? -3 : -2).join("/");
 }
 
 const PERSON = '<svg class="who" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.2" r="3.7"/><path d="M2.8 18.2c.5-4.4 3.3-6.6 7.2-6.6s6.7 2.2 7.2 6.6"/></svg>';
@@ -249,7 +250,7 @@ class Renderer {
     const s = this.strings(item.entry);
     return (
       `<div class="box k-${esc(kind)}${tags.map((tag) => ` t-${esc(tag)}`).join("")}${extra}" style="${style}" data-el="${esc(elementOf(node))}">` +
-      `<span class="kind">${esc(this.kind(kind, item.entry))}${technology ? ` <i>${esc(technology)}</i>` : ""}${this.badges(tags)}</span>` +
+      `<span class="kind">${esc(this.kind(kind, item.entry))}${this.badges(tags)}${technology ? ` <i>${esc(technology)}</i>` : ""}</span>` +
       `<span class="name">${esc(node.title)}</span>` +
       `<span class="sum">${esc(text(node.description) || text(element?.summary))}</span>` +
       (kind === "person" ? PERSON : "") +
@@ -268,19 +269,19 @@ class Renderer {
     const kind = element?.kind ?? node.kind;
     const details = this.entry(item.entry).details ?? false;
     const technology = node.technology ?? element?.technology ?? "";
-    const facts: [string, string][] = [];
+    const facts: [string, string, string?][] = [];
     if (details) {
       for (const key of Object.keys(this.config.linkBases)) facts.push([key === "code" ? s.code : key === "docs" ? s.docs : key, this.files(element, key)]);
       facts.push([s.down, esc(list(element, "down").join(" "))]);
       facts.push([s.inside, this.insides(id, item).map((other) => this.link(other)).join("<br>")]);
-      facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>")]);
+      facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>"), "also"]);
     }
     return (
       `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [])}</h3>` +
       `<p>${esc(text(node.description) || text(element?.summary))}</p>` +
       // The longer text belongs to the model; a view that renames an element keeps its own words.
       (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description)) : "") +
-      facts.filter(([, value]) => value).map(([name, value]) => `<div class="fact"><b>${esc(name)}</b><span>${value}</span></div>`).join("") +
+      facts.filter(([, value]) => value).map(([name, value, style]) => `<div class="fact${style ? ` ${style}` : ""}"><b>${esc(name)}</b><span>${value}</span></div>`).join("") +
       `</li>`
     );
   }

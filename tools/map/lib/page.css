@@ -715,6 +715,10 @@ svg polygon {
   margin-top: 5px;
   font-size: 13.5px;
 }
+/* Where else a box is drawn: in the box's own popover, not in a phone's long list. */
+.rows .also {
+  display: none;
+}
 .fact b {
   font-weight: 400;
   color: var(--muted);
