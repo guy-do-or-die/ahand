@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
-import { importEdges, unbacked } from "../map/lib/imports.ts";
+import { importEdges, tracked, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
 import { type Config, ending, type Item, items, labelled, pageAt, readConfig, render } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
@@ -114,6 +114,10 @@ describe("the map's checks find", () => {
     expect([...importEdges(root, model({ elements }), files)]).toEqual(["a.screen -> a.chain"]);
     const relations = { r: { source: { model: "a.chain" }, target: { model: "a.screen" } } } as unknown as Export["relations"];
     expect(unbacked(root, model({ elements, relations }), files)).toEqual(["a.chain → a.screen: no file of the first imports a file of the second; the import goes the other way"]);
+  });
+
+  test("that they are not run in a checkout, where every arrow would look wrong", () => {
+    expect(() => tracked(root)).toThrow("run them in a checkout");
   });
 });
 

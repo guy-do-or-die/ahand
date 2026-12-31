@@ -15,7 +15,8 @@ export const SPLIT = ["apps/web/src", "packages/sdk/src"] as const;
 /** Every file git knows, so generated and ignored folders never count. */
 export function tracked(root: string): string[] {
   const got = spawnSync("git", ["-C", root, "ls-files"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return got.status === 0 ? got.stdout.split("\n").filter(Boolean) : [];
+  if (got.status !== 0) throw new Error(`the map's tools ask git for the repository's files, so run them in a checkout, not in an export of it (${got.stderr?.trim() || got.error?.message})`);
+  return got.stdout.split("\n").filter(Boolean);
 }
 
 /** The part a file belongs to: the one that names the longest path to it, in `code` or `owns`. */
