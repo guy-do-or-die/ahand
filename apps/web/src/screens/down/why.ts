@@ -1,5 +1,5 @@
 import { BLOB_LIFETIME, WRAP_BACKDATE, fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
-import { CORE_ABI, decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, readThankedGiver, textCommitOf, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
+import { CORE_ABI, decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, readHandDowns, readThankedGiver, textCommitOf, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
 import { getAddress, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 
@@ -129,20 +129,28 @@ function downsFound(chainId: number, account: Address): Promise<DownLog[]> {
   return inTurn(short, read, pastState).catch(() => inTurn(long, read, pastState));
 }
 
+/** What the Downs on one Hand took, as Signals keeps it (`downs(handId)`): nothing on either side where none was put. */
+type Taken = Awaited<ReturnType<typeof readHandDowns>>;
+
 /**
- * Every 👎 put on one Hand, found by Signals' state alone: those on its raiser and those on the
- * signer of the Give it thanked (`downsFound`), of this Hand. A Hand that was not thanked has none.
- * Undefined when they could not be read.
+ * Every 👎 put on one Hand that ended, thanked or not, found by Signals' state alone
+ * (`downsFound`): those on its raiser, by whoever the raiser replied to, and the one on the signer
+ * of the Give it thanked. Only the side `taken` names is looked at, or both where that is not known.
+ * Undefined when they could not be read, or when fewer were found than Signals took them for: the
+ * node that keeps the past may be some blocks behind the one that was asked first.
  */
-async function downsOfHand(hand: WhyHand): Promise<DownLog[] | undefined> {
-  if (!config.signals) return [];
+async function downsOfHand(hand: WhyHand, taken: Taken | undefined): Promise<DownLog[] | undefined> {
   const client = clientOf(hand.chainId);
   try {
-    const [[raiser], thanked] = await Promise.all([client.readContract({ address: hand.core, abi: CORE_ABI, functionName: "hands", args: [hand.handId] }), readThankedGiver(client, hand.core, hand.handId)]);
-    if (!thanked) return [];
-    const on = thanked.giver.toLowerCase() === raiser.toLowerCase() ? [raiser] : [raiser, thanked.giver];
-    const found = await Promise.all(on.map((account) => downsFound(hand.chainId, getAddress(account))));
-    return found.flat().filter((down) => down.handId === hand.handId);
+    const [[raiser], thanked] = await Promise.all([
+      client.readContract({ address: hand.core, abi: CORE_ABI, functionName: "hands", args: [hand.handId] }),
+      !taken || taken.againstGiver ? readThankedGiver(client, hand.core, hand.handId) : undefined,
+    ]);
+    const on = new Set([...(!taken || taken.againstRaiser > 0n ? [raiser] : []), ...(thanked ? [thanked.giver] : [])].map((account) => getAddress(account)));
+    const found = (await Promise.all([...on].map((account) => downsFound(hand.chainId, account)))).flat().filter((down) => down.handId === hand.handId);
+    const onRaiser = found.reduce((sum, down) => (down.role === "raiser" ? sum + down.amount : sum), 0n);
+    if (taken && (onRaiser < taken.againstRaiser || (taken.againstGiver && !found.some((down) => down.role === "giver")))) return undefined;
+    return found;
   } catch {
     return undefined;
   }
@@ -371,7 +379,7 @@ export function provenAgainst(hand: WhyHand, keys: Pick<WhyKeys, "commit" | "mod
 /**
  * The whys of one Hand that hold, the oldest first, each the words of one of the Hand's own Downs
  * (Signals' `Down` of this Hand whose `textHash` its words make). One a 👎: Signals takes one
- * `textHash`. The Downs are found on the chain first (`downsOfHand`), so records that name other
+ * `textHash`. The Downs are found on the chain (`downsOfHand`), so records that name other
  * places, however many, hide none. Only where they could not be read is each record proven by its
  * 👎's receipt instead: one a transaction, a few at once, for `MOST_DOWNS` transactions at most,
  * what a list proved first, then what the relays carry.
@@ -381,9 +389,11 @@ export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly Wh
   if (!signals) return [];
   const client = clientOf(hand.chainId);
   const name = whyHandOf(hand);
-  const [{ found }, downs] = await Promise.all([recordsOf(hand, keys), downsOfHand(hand)]);
   // What a list carries of a public Hand stands beside what the relays carry, and is proven the same way.
-  const records: Found[] = [...(keys.mode === "public" ? listed.map((record) => ({ record })) : []), ...found];
+  const named: Found[] = keys.mode === "public" ? listed.map((record) => ({ record })) : [];
+  const taken = await readHandDowns(client, signals, hand.handId).catch(() => undefined);
+  const [{ found }, downs] = await Promise.all([recordsOf(hand, keys), downsOfHand(hand, taken)]);
+  const records = [...named, ...found];
   const { proven, held } = downs ? provenAgainst(hand, keys, records, downs) : await provenByReceipts(client, signals, name, keys, records);
   tend(held);
   // Each why is dated by its 👎's block, the one time nobody's clock says.

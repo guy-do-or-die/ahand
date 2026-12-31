@@ -4,7 +4,8 @@
  * with the wallet's answer lost. A 👎 put end to end is chat.spec.ts (a helper's) and fund.spec.ts
  * (the raiser's); a "no" to it is why.spec.ts; a fund taken off the list is fund.spec.ts. Here too: a
  * 👎's words, on a public hand and on an unlisted one, read on the hand's page and in the marked
- * account's sheet by whoever can read the hand, and by nobody else.
+ * account's sheet by whoever can read the hand, and by nobody else: a raiser's on the helper it
+ * thanked, and a helper's on the raiser who replied to it and let the hand run out.
  *
  *   STAND_SLOT=3 bunx playwright test tests/e2e/smoke/down.spec.ts
  */
@@ -14,7 +15,8 @@ import { dirname, join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
-import { answerOpen, answerTo, BROKE, holdDown, logIn, newcomer, phoneOf, raisedBy, SEND, type Person } from "../lib/people";
+import { devicePut, handKey } from "../lib/feat-my/store";
+import { answerOpen, answerTo, BROKE, holdDown, logIn, newcomer, phoneOf, raisedBy, SEND, sendAs, type Person } from "../lib/people";
 import { abiOf, balanceOf, jump, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, standFile, tokenOf, type StandInfo } from "../lib/stand";
 
@@ -299,4 +301,130 @@ test("a 👎's words on a public hand are read by everyone: under the hand and i
   await expect(read.first()).toContainText(words);
   await expect(read.first()).toHaveAttribute("data-quiet", "");
   await reader.context.close();
+});
+
+/** What `raisedBy` prints of a Hand of its own: what the raiser's device keeps of it. */
+interface Raised {
+  handId: string;
+  address: string;
+  chainId: number;
+  core: Address;
+  raiser: Address;
+  book: string;
+  n: number;
+  mode: string;
+  title: string;
+  content: string;
+  salt?: string;
+}
+
+/**
+ * The 👎 a helper puts on the raiser, with words: it answered from its own phone, the raiser
+ * replied, and the hand of `mode` ran out with nobody thanked. The raiser's page is left open.
+ */
+async function downUnthanked(browser: Browser, mode: "public" | "unlisted", words: string): Promise<{ raised: Raised; asking: Person; page: Page }> {
+  const [asking, helping] = [await newcomer(chain, stand, 20n * USD), await newcomer(chain, stand, USD)];
+  const [raiser, helper] = [await phoneOf(browser, stand, asking), await phoneOf(browser, stand, helping)];
+  const raised = raisedBy(asking, "5", "--mode", mode, "--days", "1") as Raised;
+  await raiser.page.goto("/my/raised");
+  await devicePut(raiser.page, [
+    { store: "books", value: { raiser: raised.raiser.toLowerCase(), book: raised.book, next: raised.n + 1, repeats: true } },
+    { store: "hands", value: { intent: `down-${raised.handId}`, raiser: raised.raiser.toLowerCase(), chainId: raised.chainId, core: raised.core, book: raised.book, n: raised.n, mode, title: raised.title, content: raised.content, ...(raised.salt ? { salt: raised.salt } : {}), hand: handKey(raised.chainId, raised.core, raised.handId), handId: raised.handId, status: "up" } },
+  ]);
+  await raiser.page.goto(`/my/raised/${raised.handId}`);
+  await logIn(raiser.page);
+  await raiser.page.getByTestId("my-unlock").click({ timeout: 20_000 });
+  await expect(raiser.page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
+
+  await helper.page.goto(raised.address);
+  await helper.page.getByTestId("hand-give").click({ timeout: 20_000 });
+  await helper.page.getByTestId("give-words").fill("I can show you one.");
+  // Logged in first: with nobody in, "Me" opens the way in itself.
+  await logIn(helper.page);
+  await helper.page.getByRole("radio", { name: "Me", exact: true }).click();
+  await holdDown(helper.page, "give-swipe");
+  await expect(helper.page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+  await expect(raiser.page.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  await raiser.page.getByTestId("my-reply-input").fill("Yes, please. Thank you!");
+  await raiser.page.getByTestId("my-reply-send").click();
+  await expect(helper.page.getByTestId("give-thread").locator('[data-from="raiser"]')).toHaveCount(1, { timeout: 20_000 });
+
+  await jump(chain, 2 * DAY);
+  await helper.page.goto("/my/given");
+  await helper.page.getByTestId("my-given-item").first().locator("a").click({ timeout: 20_000 });
+  await helper.page.getByTestId("down-go").click({ timeout: 30_000 });
+  await logIn(helper.page);
+  await expect(helper.page.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(asking.address, "i"), { timeout: 30_000 });
+  const asked = helper.wallet.asked(SEND);
+  await helper.page.getByTestId("down-text").fill(words);
+  await holdDown(helper.page, "down-swipe");
+  await expect(helper.page.getByTestId("down-done")).toBeVisible({ timeout: 60_000 });
+  await expect(helper.page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 30_000 });
+  // The allowance and one 👎.
+  expect(helper.wallet.asked(SEND)).toBe(asked + 2);
+  expect(await against(asking)).toBe(50_000n);
+  // Back on the screen later, the words stand with the 👎 already put.
+  await helper.page.reload();
+  await expect(helper.page.getByTestId("down-said")).toBeVisible({ timeout: 30_000 });
+  await expect(helper.page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 20_000 });
+  await helper.context.close();
+  return { raised, asking, page: raiser.page };
+}
+
+/** The words of a 👎 on the raiser's own page of the Hand: shut in a row, as its comments are. */
+async function whysOnOwnPage(page: Page, handId: string, words: string): Promise<void> {
+  await page.goto(`/my/raised/${handId}`);
+  await logIn(page);
+  await page.getByTestId("hand-comments-row").click({ timeout: 30_000 });
+  await expect(page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+}
+
+test("a helper replied to and not thanked: its 👎's words on a public hand that ran out are read by everyone, under the hand and in the raiser's sheet, and after the reward went back", async ({ browser }) => {
+  const words = "Said yes, then let the hand run out.";
+  const { raised, asking, page } = await downUnthanked(browser, "public", words);
+  await whysOnOwnPage(page, raised.handId, words);
+  await page.context().close();
+
+  const helper = await newcomer(chain, stand, 0n);
+  const reader = await phoneOf(browser, stand, helper);
+  // The hand's own public address, with nothing after #.
+  await reader.page.goto(raised.address.split("#")[0]!);
+  await expect(reader.page.getByTestId("hand-expired")).toBeVisible({ timeout: 30_000 });
+  await expect(reader.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+  await sendAs(chain, helper, { address: raised.core, abi: abiOf("AHandCore"), functionName: "refund", args: [BigInt(raised.handId)] });
+  await reader.page.reload();
+  await expect(reader.page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
+  await expect(reader.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+  await reader.page.goto(`/p/${asking.address}`);
+  const read = await downsIn(reader.page);
+  await expect(read).toHaveCount(1);
+  await expect(read.first()).toContainText(words);
+  await expect(read.first()).toContainText("as raiser");
+  await reader.context.close();
+});
+
+test("a helper replied to and not thanked: its 👎's words on an unlisted hand that ran out are read by whoever holds the link, on the hand's page and in the raiser's sheet, and by nobody else", async ({ browser }) => {
+  const words = "Said yes, then never came back.";
+  const { raised, asking, page } = await downUnthanked(browser, "unlisted", words);
+  await whysOnOwnPage(page, raised.handId, words);
+  await page.context().close();
+
+  const holder = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
+  await holder.page.goto(raised.address);
+  await expect(holder.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+  await inApp(holder.page, `/p/${asking.address}`);
+  const held = await downsIn(holder.page);
+  await expect(held.first()).toContainText(words);
+  await expect(held.first()).toContainText("as raiser");
+  await holder.context.close();
+
+  const stranger = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
+  await stranger.page.goto(raised.address.split("#")[0]!);
+  await expect(stranger.page.getByTestId("hand-expired")).toBeVisible({ timeout: 30_000 });
+  await expect(stranger.page.getByTestId("hand-whys")).toHaveCount(0);
+  await stranger.page.goto(`/p/${asking.address}`);
+  const sealed = await downsIn(stranger.page);
+  await expect(sealed.first()).toHaveAttribute("data-quiet", "sealed");
+  await expect(sealed.first()).not.toContainText(words);
+  await stranger.context.close();
 });
