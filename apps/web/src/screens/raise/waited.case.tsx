@@ -270,6 +270,52 @@ test("after Stop waiting the same words are pressed, and the raise let go of tur
   await screen.done();
 });
 
+/** What Core logs of the raise `record` stands for, as Hand 12. */
+function raisedLog(record: { rootKey?: string; dataHash?: string }) {
+  const terms = [{ type: "uint256" }, { type: "uint64" }, { type: "address" }, { type: "uint16" }, { type: "uint16" }, { type: "bytes32" }] as const;
+  return {
+    address: CORE as Address,
+    topics: encodeEventTopics({ abi: CORE_ABI, eventName: "Raised", args: { handId: 12n, raiser: RAISER, token: at("cc") } }) as Hex[],
+    data: encodeAbiParameters(terms, [20_000_000n, 1_800_100_000n, record.rootKey as Address, 250, 7000, record.dataHash as Hex]),
+  };
+}
+
+test("reloaded on a Hand that went up while the device's store took no writes: it is found here again, and its own page is opened only once the device knows its number", async () => {
+  const { navigate, placeNow } = await import("../../router");
+  const { getEntriesByType } = performance;
+  performance.getEntriesByType = (() => [{ type: "reload" }]) as never;
+  // Everywhere the screen went: going elsewhere would close it, and here nothing does.
+  const went: string[] = [];
+  const { replaceState } = window.history;
+  window.history.replaceState = function (this: History, ...to: Parameters<typeof replaceState>) {
+    went.push(new URL(String(to[2]), "http://site.test").pathname);
+    return replaceState.apply(window.history, to);
+  };
+  try {
+    await asked("up-and-not-written", 0);
+    const record = (await db.get("hands", "up-and-not-written"))!;
+    chain.effect = () => ({ logs: [raisedLog(record)] });
+    chain.broadcast({ from: RAISER, to: CORE as Address, data: "0x" });
+    const reloaded = () => navigate("/raise", { replace: true, state: { kept: "gone-with-the-tab", to: "/my/raised/12" } });
+    reloaded();
+    const screen = await open();
+    await screen.until("nothing", () => screen.find("raise-up") !== null);
+    expect(screen.find("raise-up")!.dataset.handId).toBe("12");
+    expect(went).not.toContain("/my/raised/12");
+    await screen.done();
+
+    reloaded();
+    const next = await open();
+    for (let looks = 0; looks < 100 && placeNow().path === "/raise"; looks++) await next.wait(10);
+    expect(placeNow().path).toBe("/my/raised/12");
+    await next.done();
+  } finally {
+    performance.getEntriesByType = getEntriesByType;
+    window.history.replaceState = replaceState;
+    navigate("/raise", { replace: true });
+  }
+});
+
 /** Last, for it leaves its Hand on the tab's history entry. */
 test("after Stop waiting the same words are raised again, and the first raise has come meanwhile: its Hand is shown, and no second one goes up", async () => {
   const by = db.ownerKey(config.chain.id, CORE, RAISER);
@@ -284,16 +330,7 @@ test("after Stop waiting the same words are raised again, and the first raise ha
   await screen.press("raise-stop-waiting");
   await screen.write("raise-what", "a spare bicycle pump");
   // The first one, confirmed in the wallet after all.
-  const terms = [{ type: "uint256" }, { type: "uint64" }, { type: "address" }, { type: "uint16" }, { type: "uint16" }, { type: "bytes32" }] as const;
-  chain.effect = () => ({
-    logs: [
-      {
-        address: CORE as Address,
-        topics: encodeEventTopics({ abi: CORE_ABI, eventName: "Raised", args: { handId: 12n, raiser: RAISER, token: at("cc") } }) as Hex[],
-        data: encodeAbiParameters(terms, [20_000_000n, 1_800_100_000n, before.rootKey as Address, 250, 7000, before.dataHash as Hex]),
-      },
-    ],
-  });
+  chain.effect = () => ({ logs: [raisedLog(before)] });
   chain.broadcast({ from: RAISER, to: CORE as Address, data: "0x" });
   await screen.until("form", () => !(screen.find("raise-swipe") as HTMLButtonElement).disabled);
   await screen.press("raise-swipe");

@@ -12,7 +12,8 @@ import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
 import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { latestKeys } from "../../store/copies";
-import type { Mode } from "../../store/db";
+import { answered } from "../../store/answered";
+import { all, type Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
@@ -24,6 +25,7 @@ import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept"
 import {
   droppedSeen,
   lastDropped,
+  onItsWay,
   problemOfWeight,
   raise,
   rebuild,
@@ -86,6 +88,15 @@ type Phase =
 interface Facts {
   cap: number;
   decimals: number;
+}
+
+/** A Hand's own page among the raised ones. */
+const pageOf = (handId: bigint) => `/my/raised${handPath({ chainId: config.chain.id, handId })}`;
+
+/** Whether this device keeps no Hand for the page `to`, and a raise still on its way that may be it. */
+async function unnumbered(to: string): Promise<boolean> {
+  const records = (await answered(all("hands"))) ?? [];
+  return !records.some((record) => record.handId !== undefined && pageOf(BigInt(record.handId)) === to) && records.some((record) => onItsWay(record) && record.chainId === config.chain.id);
 }
 
 /** MAX_EXPIRY_PERIOD from Core and the decimals from the token itself, read once. */
@@ -324,7 +335,7 @@ export default function RaiseScreen() {
     placed.current.add(phase.up);
     const id = keepInTab(phase.up);
     upKey.current = id;
-    navigate("/raise", { replace: true, state: { kept: id, to: `/my/raised${handPath({ chainId: config.chain.id, handId: phase.up.raised.hand.handId })}` } });
+    navigate("/raise", { replace: true, state: { kept: id, to: pageOf(phase.up.raised.hand.handId) } });
     // Runs when a hand goes up, or when the entry it stands on changes.
   }, [phase, keptId]);
   useEffect(() => {
@@ -347,8 +358,13 @@ export default function RaiseScreen() {
         setPhase({ kind: "up", up, back: true });
       }
     } else if (place.state?.to && cameBack()) {
-      // The tab was reloaded: its memory is gone, and the hand is found on its own page.
-      navigate(place.state.to, { replace: true });
+      // The tab was reloaded: its memory is gone, and the hand is found on its own page. A device whose
+      // store took no writes as it went up does not know the hand's number yet, and that page would
+      // call it raised elsewhere: such a raise is followed here, to the same hand.
+      const { to } = place.state;
+      void unnumbered(to).then((follows) => {
+        if (live.current && !follows && placeNow().state?.kept === keptId) navigate(to, { replace: true });
+      });
     } else {
       // The screen was asked for anew at an address whose entry an older visit had marked: the form.
       navigate("/raise", { replace: true });
