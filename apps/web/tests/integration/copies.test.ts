@@ -279,6 +279,13 @@ test("whoever has an account's keys neither hides that they changed nor stops th
   expect(run.exitCode, said).toBe(0);
 }, 120_000);
 
+test("a change of an account's keys cut short loses nothing, and nothing more goes under the earlier keys", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/keys-cut-short.case.tsx`], { cwd: `${import.meta.dir}/../..` });
+  const said = `${run.stdout}${run.stderr}`;
+  expect(said).toMatch(/^ 3 pass$/m);
+  expect(run.exitCode, said).toBe(0);
+}, 120_000);
+
 test("the account's keys changed on one device: the others follow, and the earlier keys give nothing new", () => {
   const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/keys-change.case.tsx`], { cwd: `${import.meta.dir}/../..` });
   const said = `${run.stdout}${run.stderr}`;
