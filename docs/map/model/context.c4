@@ -10,7 +10,7 @@ model {
     summary 'Answers “I can help” and gets the reward when thanked'
   }
   anyone = person 'Anyone' {
-    summary 'May read with the link or the chain; once time is up, may send a reward back'
+    summary 'Reads a hand by its link; once time is up, may send its reward back'
   }
   maintainer = person 'Developer' {
     summary 'Changes, checks and ships aHand'

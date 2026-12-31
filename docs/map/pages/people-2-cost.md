@@ -5,10 +5,13 @@ title: What does it cost?
 after: people-thank
 ---
 
-Passing on and answering are free, raising and thanking cost less than a cent each. That goes to the
-chain, not to aHand: aHand takes no cut of a reward.
+Passing on and answering are free. Raising and thanking cost less than a cent each, and so does the rest that
+the contract records: adding to a reward, keeping a hand open longer, sending a reward back, taking money out,
+a tip. The page shows the cost before you confirm. It goes to the network, not to aHand: aHand takes no cut of
+a reward.
 
-A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, for
-someone who logged in by email or a social account.
+A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, if you
+logged in by email, a social account or a passkey, or are in Farcaster's phone app.
 
-After thanks you may send 1 % of the reward to a fund: it comes from your own money, and only if you press it.
+Two things take 1 % of a reward from your own money, and only if you press for them: sending money to a fund
+after thanks, and [putting a 👎](people-4-signals.md).

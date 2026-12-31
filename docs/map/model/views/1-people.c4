@@ -24,7 +24,7 @@ views 'From raise to thanks' {
     }
     include relays with {
       title 'Relays'
-      description 'Carry sealed answers; no account there'
+      description 'Small servers that hold sealed answers until they are fetched'
       technology ''
     }
     include raiser -> ahand.web with { title 'raises a hand, says thanks' }
@@ -61,7 +61,8 @@ views 'From raise to thanks' {
     title 'How does a hand reach someone who can help?'
     description '''
       People send its link on, from one to the next. A pass is made on the page, with no account and at
-      no cost. Whoever passes it on may keep a share of the reward, and says where it goes.
+      no cost. Whoever passes it on may keep a share of the reward and says where it goes. The helper still
+      gets at least the part the raiser set: 70 % unless they chose another.
     '''
 
     raiser -> passer 'sends the link'
@@ -76,18 +77,21 @@ views 'From raise to thanks' {
     #people
     title 'How does an answer get back?'
     description '''
-      Sealed, straight to the raiser's page, and the helper's page marks it once it is delivered. If no
-      relay can be reached, it becomes a link to send back the way the hand came: it says who helped, not
-      the words. Words sent beside it are open to whoever carries them.
+      Over relays, small servers that hold a message until it is fetched, and sealed: only the raiser can
+      open it. The first line goes at once; the rest follows when the raiser replies and the helper has
+      aHand open. The helper's page says when the answer is delivered. If no relay can be reached, it
+      becomes a link to send back the way the hand came: it says who helped, not the words. Words sent
+      beside it are open to whoever carries them.
     '''
     link ../../../delivery.md 'How answers travel'
 
     helper -> ahand.web 'writes how they can help and sends it'
     ahand.web -> ahand.contracts.core 'checks the answer would be paid'
-    ahand.web -> relays 'sends it sealed, for the raiser only'
+    ahand.web -> relays 'sends its first line, sealed for the raiser only'
     relays -> ahand.web 'hands it to the raiser’s page'
     ahand.web -> raiser 'shows it; a notification if asked for'
-    raiser -> helper 'replies; the answer’s details follow only then'
+    raiser -> ahand.web 'replies'
+    ahand.web -> raiser 'shows the rest, which comes only after the reply'
 
     include ahand.web with { title 'The aHand site' }
     include ahand.contracts.core with { title 'The contract' }
@@ -98,8 +102,10 @@ views 'From raise to thanks' {
     #people
     title 'Who gets the reward?'
     description '''
-      The whole reward is split along the way the hand came: each pass keeps the share it chose and
-      the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34.
+      The helper whose answer is thanked, and those who passed the hand to them: each pass keeps the share
+      it chose and the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34.
+      Thanks go to one answer, and the hand closes with them. Another answer that helped can get a tip,
+      from your own money.
     '''
     link ../../../how-it-works.md 'The same example with numbers'
 
@@ -121,7 +127,8 @@ views 'What you can count on' {
     title 'Where can the reward go?'
     description '''
       To those who helped, by the raiser's thanks, or back to the raiser once time is up. Nothing else
-      moves it: the contract has no owner. It is in USDC, and only USDC's issuer can freeze an address.
+      moves it: the contract has no owner. It is in USDC, a digital dollar, and only USDC's issuer can
+      freeze an address, the contract's own too.
     '''
     link ../../../limits.md 'What aHand can’t promise'
 
@@ -140,7 +147,8 @@ views 'What you can count on' {
     title 'What if nobody helps?'
     description '''
       The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may,
-      after time is up. A hand stays open up to 180 days, and before the end you may keep it open longer.
+      after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180. Before the
+      end they may keep it open longer, from My hands: each time up to 180 days ahead.
     '''
 
     raiser -> ahand.web 'may keep it open longer, or add to it'
@@ -156,10 +164,11 @@ views 'What you can count on' {
     #people
     title 'What if the site is gone?'
     description '''
-      The money stays in reach: a saved copy of the app, an exit page or a block explorer can thank,
-      send the reward back and take out. Save the copy now, from [ahand.in/without-us](https://www.ahand.in/without-us).
-      An account logged in by email, a social account or a passkey opens in none of them. Once time is up,
-      anyone can still send the reward back.
+      The money stays in the contract, which needs no site. With an account in your own crypto app you can
+      still thank, send the reward back and take out what waits for you: from a saved copy of aHand, an exit
+      page or a block explorer. An account opened by email, a social account or a passkey works only on the
+      site. Once time is up, anyone can send the reward back. Save the copy now, from
+      [ahand.in/without-us](https://www.ahand.in/without-us).
     '''
     link ../../../without-the-site.md 'Without the site'
 

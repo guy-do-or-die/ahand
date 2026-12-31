@@ -5,19 +5,20 @@ title: What is kept about me, and where?
 after: people-nobody
 ---
 
-What you do leaves a trace in several places, most of them not aHand's:
+Your words stay in your browser and, sealed, on relays; a public hand's are open to everyone. The money, the
+dates and the accounts stand in the contract, open to everyone for good.
 
 | Where | What | Who can read it | For how long |
 |---|---|---|---|
-| This browser | your hands, answers and messages; what a raiser wrote is sealed for the account | whoever uses this browser | until you clear the site's data; some browsers clear it after a week without a visit |
-| The contracts on Base | the reward, the dates, the account that raised; after thanks, the accounts that helped or were named on the way; tips, and each 🙏 🙌 👍 👎. A fingerprint of the words, not the words | everyone | for good |
-| Relays, six small servers, one of them aHand's | answers and messages, sealed; the words of a 👎; short links; copies for your other devices; your wish to be notified | only those they are for: the words of a 👎 are for whoever has the hand's link, your wish for aHand's server. A relay sees which inbox a message is for, when it came and from which IP address | at aHand's a message a year, a short link or the words of a 👎 180 days; the others promise nothing |
+| This browser | your hands, answers and messages | whoever uses this browser; what a raiser wrote opens only with the raiser's account | until you clear the site's data; some browsers do it after a week without a visit |
+| The contracts on Base | the reward, the dates and the account that raised; after thanks, who helped and who was named on the way; tips and [Signals](people-4-signals.md). Of the words, only a fingerprint | everyone | for good |
+| Relays, six small servers, one of them aHand's | all of it sealed: answers and messages, short links, copies for your other devices, the line beside a 👎, your wish to be told | only those it is for. A relay itself sees which inbox a message goes to, when it came and from which IP address | at aHand's a message a year, a short link or a 👎's line 180 days; the others promise nothing |
 | The open list | public hands, and the comments under them | everyone | until they are taken out; copies others made stay |
 | Privy, if you log in by email, a social account or a passkey | that login, and the account made for it | Privy, and aHand through it | by Privy's rules |
-| aHand's servers | counts of the day, with no names; coded notes that hold free hands to one a day; a crash report, if you send one. Previews and notifications leave nothing | aHand; a count or a note names nobody | counts 400 days, notes up to 200, a report 30 |
+| aHand's servers | how often a thing was done that day, with no names; that a free hand was used, as a code that names nobody; a crash report, if you send one | aHand | at most: the counts 400 days, a code 200, a report 30 |
 | Handy, the guide, if you ask it | your questions and its answers | aHand, which does not know who asked unless you say so, and the company whose model answers | not for good: ask Handy, and it says how long |
-| Vercel, the host of the site | the IP address and the time of a visit, and the page's address up to its #, with an unlisted hand's title in it; for a free hand, your account too | Vercel | by its own rules |
-| Others the page asks | which hand, of public servers that read the chain; whose names to show, of web3.bio; what to send, of Pimlico, if the cost is paid in USDC. If you asked to be notified, a push service or Farcaster learns that something came, not what it says | each only its own part, with your IP address | by their own rules |
+| Vercel, the host of the site | the IP address and the time of a visit; the page's address up to its #, with an unlisted hand's title in it; for a free hand, your account | Vercel | by its own rules |
+| Others the page asks | servers that read the network learn which hand you look at; web3.bio, whose name to show; Pimlico, what you send, if the cost is paid in USDC; a push service or Farcaster, that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |
 
 More: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps),
 [what a free hand leaves](../../sponsor.md#what-it-keeps), [what the browser keeps](../../app.md#what-the-device-stores).

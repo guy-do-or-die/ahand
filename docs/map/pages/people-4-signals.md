@@ -1,0 +1,29 @@
+---
+id: signals
+entry: people
+title: What do ✋ 🤝 🙌 🙏 👍 👎 mean?
+after: cost
+---
+
+They are Signals: what an account did with hands, recorded on it for everyone to see. Nobody can move a Signal
+to another account or take it away.
+
+| Signal | Who gets it | What for |
+|---|---|---|
+| ✋ | whoever raised a hand | for raising it, whatever became of it |
+| 🤝 | whoever passed it on and named their account | the hand they passed on was thanked |
+| 🙌 | the helper | for an answer that was thanked |
+| 🙏 | the raiser | for thanking |
+| 👍 | the raiser and the helper | money sent to a fund after thanks: 1 % of the reward |
+| 👎 | the raiser or the helper | the other side was let down, and paid 1 % of the reward to say so |
+
+The first four count hands, not how good they were. Each is recorded when you press for it, and that costs
+less than a cent.
+
+👍 and 👎 go by money and grow slowly: 4 dollars counted make 2, and 100 make 10. Half of what you send to a
+fund counts for you. When it is the raiser who sends, the other half counts for the helper.
+
+A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did
+not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.
+
+More: [Signals](../../signals.md).
