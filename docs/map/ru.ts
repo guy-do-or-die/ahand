@@ -233,8 +233,8 @@ const ru: Record<string, string> = {
     "| Реле, шесть небольших серверов, один из них у aHand | всё запечатано: ответы и сообщения, короткие ссылки, копии для других ваших устройств, строка рядом с 👎, ваша просьба об уведомлениях | только те, кому это адресовано. Само реле видит, в какой ящик идёт сообщение, когда его отправили и забрали и с каких IP-адресов | у aHand сообщение хранится год, короткая ссылка и строка рядом с 👎 180 дней; остальные ничего не обещают |",
   "| The open list | public hands, and the comments under them | everyone | until they are taken out; copies others made stay |":
     "| Открытый список | открытые руки и комментарии под ними | все | пока их не уберут; копии, сделанные другими, останутся |",
-  "| Privy, if you log in by email, a social account or a passkey | that login, and the account made for it | Privy, and aHand through it | by Privy's rules |":
-    "| Privy, если вы входите по почте, через соцсеть или passkey | этот вход и созданный для него аккаунт | Privy, а через него и aHand | по правилам Privy |",
+  "| Privy, once you press “Log in” in a browser | your IP address; how you log in, and the account made for it or picked from its list | Privy, and aHand through it | by Privy's rules |":
+    "| Privy, как только вы нажмёте «Войти» в браузере | ваш IP-адрес; как вы входите и какой аккаунт для этого создан или выбран в его списке | Privy, а через него и aHand | по правилам Privy |",
   "| aHand's servers | how often a thing was done that day, with no names; that a free hand was used, as a code that names nobody; a crash report, if you send one | aHand | at most: the counts 400 days, a code 200, a report 30 |":
     "| Серверы aHand | сколько раз что-то сделали за день, без имён; отметка о бесплатной руке: код, который никого не называет; отчёт о сбое, если вы его отправите | aHand | не дольше: числа 400 дней, код 200, отчёт 30 |",
   "| Handy, the guide, if you ask it | your questions and its answers | aHand, which does not know who asked unless you say so, and the company whose model answers | not for good: ask Handy, and it says how long |":
