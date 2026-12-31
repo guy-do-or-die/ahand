@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { clsx } from "../lib/clsx";
-import { useOpenOne } from "./open-one";
+import { useOpenOne, type OpenOne } from "./open-one";
 import { useShown } from "./Proof";
 import { useWords } from "./words";
 
@@ -21,7 +21,7 @@ export interface MarkProps {
    * caller holds the source (the element with this `id`) and whether it is open, and the mark is
    * one more button that opens and shuts it.
    */
-  opens?: { id: string; open: boolean; toggle: () => void };
+  opens?: Pick<OpenOne, "id" | "open" | "toggle">;
   className?: string;
 }
 

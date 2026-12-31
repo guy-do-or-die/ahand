@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { clsx } from "../lib/clsx";
 import { count } from "./format";
+import type { OpenOne } from "./open-one";
 import { useWords } from "./words";
 
 export interface SourceProps {
@@ -37,7 +38,7 @@ export function Source({ id, from, block, children, name, className }: SourcePro
  * it say so). `source` is what `useOpenOne()` hands out; the caller draws the `Source` under the
  * figure while it is open.
  */
-export function Figure({ source, className, children }: { source: { id: string; open: boolean; toggle: () => void }; className?: string; children: ReactNode }) {
+export function Figure({ source, className, children }: { source: Pick<OpenOne, "id" | "open" | "toggle">; className?: string; children: ReactNode }) {
   return (
     <button type="button" className={clsx("ah-figure", className)} aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} onClick={source.toggle}>
       {children}

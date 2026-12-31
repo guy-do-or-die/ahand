@@ -77,17 +77,24 @@ describe("what a press moves", () => {
     moves = [];
     const page = document.scrollingElement ?? document.documentElement;
     page.scrollBy = ((options: ScrollToOptions) => void moves.push(options.top ?? 0)) as typeof page.scrollBy;
+    // A page that goes far enough for any move a part asks for.
+    Object.defineProperty(page, "scrollHeight", { configurable: true, get: () => 10_000 });
+    Object.defineProperty(page, "clientHeight", { configurable: true, get: () => 768 });
   });
   afterEach(async () => {
     await unmount?.();
     unmount = undefined;
   });
 
-  function Part({ name, at, group, local }: { name: string; at: number; group?: string; local?: boolean }) {
+  /**
+   * `tall`: what it opens runs far past the window's foot, so a reveal would move the page for it.
+   * `bare`: the head is not handed to the hook; the press itself says which control it was.
+   */
+  function Part({ name, at, group, local, tall, bare }: { name: string; at: number; group?: string; local?: boolean; tall?: boolean; bare?: boolean }) {
     const one = useOpenOne(group, local ? { local } : {});
     handles[name] = one;
     const head = (element: HTMLElement | null) => {
-      one.headRef(element);
+      if (!bare) one.headRef(element);
       if (!element) return;
       // Its top: where it stands, lower by each part open above it.
       element.getBoundingClientRect = () => {
@@ -102,7 +109,14 @@ describe("what a press moves", () => {
           {name}
         </button>
         {one.open ? (
-          <div {...one.body} data-part={name}>
+          <div
+            id={one.body.id}
+            ref={(element) => {
+              one.body.ref(element);
+              if (element && tall) element.getBoundingClientRect = () => ({ top: at + 48, bottom: at + 48 + 2000, left: 0, right: 390, width: 390, height: 2000, x: 0, y: at + 48, toJSON: () => ({}) }) as DOMRect;
+            }}
+            data-part={name}
+          >
             <p>{name}</p>
           </div>
         ) : null}
@@ -148,6 +162,25 @@ describe("what a press moves", () => {
     expect(moves).toEqual([-PART]);
   });
 
+  test("a head not handed to the hook is the control pressed: B's head still stays where it was pressed", async () => {
+    const box = await mount(
+      <>
+        <Part name="a" at={100} bare />
+        <Part name="b" at={200} bare />
+      </>,
+    );
+    const click = async (name: string) => {
+      await act(async () => box.querySelector<HTMLButtonElement>(`[data-name="${name}"]`)!.click());
+      await Promise.resolve();
+    };
+    await click("a");
+    moves = [];
+    await click("b");
+    expect(handles.a!.open).toBe(false);
+    expect(handles.b!.open).toBe(true);
+    expect(moves).toEqual([-PART]);
+  });
+
   test("opening A above an open B shuts B below it, and the page holds still", async () => {
     await mount(
       <>
@@ -165,13 +198,17 @@ describe("what a press moves", () => {
   test("a press that shuts never moves the page", async () => {
     await mount(
       <>
-        <Part name="a" at={100} />
+        <Part name="a" at={100} tall />
         <Part name="b" at={200} />
-        <Part name="own" at={300} local />
+        <Part name="own" at={300} local tall />
       </>,
     );
     await press("a");
+    // What it opened runs past the foot: the press that opened it moved the page.
+    expect(moves.length).toBeGreaterThan(0);
+    moves = [];
     await press("own");
+    expect(moves.length).toBeGreaterThan(0);
     moves = [];
     await press("a");
     await press("own");
@@ -183,8 +220,8 @@ describe("what a press moves", () => {
   test("nothing opens, draws in or moves when the page is drawn, or drawn again; only a press", async () => {
     const page = (at: number) => (
       <>
-        <Part name="a" at={at} />
-        <Part name="own" at={at + 100} local />
+        <Part name="a" at={at} tall />
+        <Part name="own" at={at + 100} local tall />
       </>
     );
     const box = await mount(page(100));
@@ -193,6 +230,8 @@ describe("what a press moves", () => {
     expect(box.querySelector("[data-part]")).toBeNull();
     expect(moves).toEqual([]);
     await press("a");
+    // Only the press moved it, as far as what opened needs.
+    expect(moves.length).toBeGreaterThan(0);
     const part = box.querySelector<HTMLElement>("[data-part]")!;
     expect(part.hasAttribute("data-unfolding")).toBe(true);
     // Its drawing ends (design/components.css): the words come up last.

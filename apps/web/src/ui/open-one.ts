@@ -15,7 +15,8 @@ import { calm, drawIn, follow, hold, reveal } from "./reveal";
  * Whatever opens here is drawn in and brought into view by the press that opened it (ui/reveal.ts,
  * design/components.css `[data-unfolding]`): the part is the element with its `id` (or `body`), the
  * head the control that names it in `aria-controls` (or `headRef`). When the one that shuts stood
- * above the head, the page holds the head where it was pressed (`headRef` needed for that). A
+ * above the head, the page holds the head where it was pressed (the control the press came from,
+ * when `toggle` is its `onClick`, or `headRef`). A
  * press that shuts moves nothing, and nothing moves or draws in when a page is drawn: only a press.
  */
 
@@ -36,8 +37,9 @@ function tell(): void {
 export interface OpenOne {
   id: string;
   open: boolean;
-  toggle: () => void;
-  /** The control that opens it. Left off, the control that names the part (`aria-controls`) is it. */
+  /** Given as the control's `onClick`, the control pressed is the head when `headRef` is left off. */
+  toggle: (press?: { currentTarget: EventTarget | null }) => void;
+  /** The control that opens it. Left off, the control pressed (or, once open, the one that names the part in `aria-controls`) is it. */
   headRef: (element: HTMLElement | null) => void;
   /** For what it opens. Left off, the element with the part's `id` is it. */
   body: { id: string; ref: (element: HTMLElement | null) => void };
@@ -62,7 +64,7 @@ export function useOpenOne(group = "source", { local = false, grows = false }: {
   const bodyOf = () => bodyRef.current ?? document.getElementById(id);
   const pressed = useRef(false);
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback((press?: { currentTarget: EventTarget | null }) => {
     const opening = !(local ? own : opened.get(group) === id);
     pressed.current = opening;
     const change = () => {
@@ -75,8 +77,10 @@ export function useOpenOne(group = "source", { local = false, grows = false }: {
     };
     const other = local ? undefined : opened.get(group);
     const above = other !== undefined && other !== id ? bodies.get(other) : undefined;
-    const head = headRef.current;
-    if (opening && above?.isConnected && head && above.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING) hold(head, change);
+    // Only where something stands open on the page is there a head to hold (and a document to look in).
+    const shuts = opening && above?.isConnected ? above : undefined;
+    const head = shuts ? (headRef.current ?? (press?.currentTarget instanceof HTMLElement ? press.currentTarget : null)) : null;
+    if (shuts && head && shuts.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING) hold(head, change);
     else change();
   }, [group, id, local, own]);
 
