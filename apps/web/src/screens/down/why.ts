@@ -161,19 +161,28 @@ export async function sendKeptWhy(kept: WhyKept, hand: WhyHand, keys: WhyKeys | 
 /** How a 👎's why reads in a list: 👎, a space, the words, so the list's other clients read it as one. */
 export const WHY_MARK = "👎 ";
 
+/** When a list that has not proven a why yet is asked again, ms after the first ask: its node reads the receipt through its own RPC, which may not have it yet. */
+const SAY_AGAIN = [5_000, 20_000, 60_000];
+
 /**
  * Also says a public Hand's why under its post in each list that has it, signed by a key used once
- * and with the 👎's place, which the list proves before it takes it. A why is never anonymous: its
- * words commit to the 👎's own account on the chain. Never throws, and nobody waits for it: the
- * relays hold the words in any case.
+ * and with the 👎's place, which the list proves before it takes it. A list that could not prove it
+ * yet, or did not answer, is asked again a few times; one that already has it counts as said. A why
+ * is never anonymous: its words commit to the 👎's own account on the chain. Never throws, and
+ * nobody waits for it: the relays hold the words in any case.
  */
-export async function sayWhy(hand: WhyHand, text: string, tx: Hex, log: number): Promise<boolean> {
+export async function sayWhy(hand: WhyHand, text: string, tx: Hex, log: number, wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<boolean> {
   const ref = { chainId: hand.chainId, core: hand.core, handId: hand.handId.toString() };
   const said = await Promise.all(
     (config.lists ?? []).map(listingOf).map(async (listing) => {
-      const thread = await listing.thread(ref, undefined).catch(() => undefined);
-      if (!thread) return false;
-      return (await listing.say(ref, thread.entry, WHY_MARK + text, { secret: generatePrivateKey() }, { tx, log }).catch(() => ({ ok: false }))).ok;
+      for (let n = 0; ; n++) {
+        const thread = await listing.thread(ref, undefined).catch(() => undefined);
+        const offered = thread ? await listing.say(ref, thread.entry, WHY_MARK + text, { secret: generatePrivateKey() }, { tx, log }).catch(() => undefined) : undefined;
+        if (offered?.ok || (!offered?.ok && offered?.detail === "why-said")) return true;
+        const again = !offered || offered.reason === "unreachable" || offered.detail === "down-unproven";
+        if (!again || n >= SAY_AGAIN.length) return false;
+        await wait(SAY_AGAIN[n]! - (SAY_AGAIN[n - 1] ?? 0));
+      }
     }),
   );
   return said.some(Boolean);
