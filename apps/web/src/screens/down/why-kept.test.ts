@@ -4,7 +4,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { whyKeysOf } from "@ahand/sdk";
 import { getAddress, pad, type Hex } from "viem";
 
-import { configureDb, dropStoreKeysOf, ownerKey, put, takeDeviceStoreKey } from "../../store/db";
+import { STORE_WAIT_MS } from "../../store/answered";
+import { configureDb, dropStoreKeysOf, openDb, ownerKey, put, takeDeviceStoreKey } from "../../store/db";
 import { setWho } from "../../wallet/who";
 import { keepWhy, keepWhyKeys, keptWhyKeys, keptWhyOf, sealWhy } from "./why";
 
@@ -38,7 +39,42 @@ describe("the words kept before a 👎 goes", () => {
   });
 });
 
-afterEach(() => setWho(undefined));
+/** A new store of the device whose words are held by another write, so it says nothing until the function it gives is called. */
+const silent = async () => {
+  fresh();
+  const whys = (await openDb()).transaction("whys", "readwrite").objectStore("whys");
+  let held = true;
+  const hold = () => {
+    if (held) whys.count().onsuccess = hold;
+  };
+  hold();
+  return () => void (held = false);
+};
+
+describe("a store of the device that is silent", () => {
+  test("is not waited for without end by the words kept before", async () => {
+    const speak = await silent();
+    expect(await Promise.race([keptWhyOf(HAND, "giver", FROM), Bun.sleep(STORE_WAIT_MS + 1_000).then(() => "waits")])).toBeUndefined();
+    speak();
+  }, 20_000);
+
+  test("and speaks late does not put the bare words over the record sealed meanwhile", async () => {
+    const speak = await silent();
+    const kept = await keepWhy(HAND, KEYS, "ghosted", "giver", FROM);
+    expect(kept.text).toBe("ghosted");
+    const sealed = put("whys", { ...kept, tx: TX, log: 2, event: sealWhy(HAND, KEYS, "ghosted", TX, 2) });
+    speak();
+    await sealed;
+    await Bun.sleep(100);
+    expect((await keptWhyOf(HAND, "giver", FROM))?.event).toBeDefined();
+  }, 20_000);
+});
+
+const { transaction } = IDBDatabase.prototype;
+afterEach(() => {
+  IDBDatabase.prototype.transaction = transaction;
+  setWho(undefined);
+});
 
 describe("the keys to a hidden Hand's 👎 words", () => {
   test("go with the account that leaves: the next person in the tab has none of a link it opened", async () => {
@@ -78,4 +114,12 @@ describe("the keys to a hidden Hand's 👎 words", () => {
     }
     expect(await keptWhyKeys(HAND, CORE_HAND)).toBeUndefined();
   });
+
+  test("are not waited for without end where the device's store never answers", async () => {
+    fresh();
+    await openDb();
+    const asked = () => ({});
+    IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ getAll: asked, index: () => ({ getAll: asked }) }) }) as unknown as IDBTransaction;
+    expect(await Promise.race([keptWhyKeys({ ...HAND, handId: 9n }, CORE_HAND), Bun.sleep(2 * STORE_WAIT_MS + 1_000).then(() => "waits")])).toBeUndefined();
+  }, 20_000);
 });

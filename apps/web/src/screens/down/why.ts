@@ -7,6 +7,7 @@ import { clientOf } from "../../chain";
 import { publicClientOf, WATCH_TIMING } from "../../chain/clients";
 import { config } from "../../config";
 import { listingOf, type Comment } from "../../lists";
+import { answered } from "../../store/answered";
 import { all, deviceClock, forHand, handKey, put, remove, type WhyKept } from "../../store/db";
 import { onWhoChange, whoNow } from "../../wallet/who";
 import type { Role } from "./model";
@@ -63,15 +64,12 @@ export async function keptWhyKeys(hand: WhyHand, { dataHash, raiser }: { dataHas
   const here = kept.get(place);
   if (here) return here;
   const remember = (keys: WhyKeys) => (kept.set(place, keys), keys);
-  const raised = await forHand("hands", place).catch(() => []);
+  const raised = (await answered(forHand("hands", place))) ?? [];
   const salt = raised.find((one) => one.salt)?.salt;
   if (salt) return remember(whyKeysOf("link", salt, hand));
   const sameHand = (one: { chainId: number; core: string; handId: string }) => one.chainId === hand.chainId && one.core.toLowerCase() === hand.core.toLowerCase() && one.handId === hand.handId.toString();
-  const links = [
-    ...(whoNow()?.toLowerCase() === raiser.toLowerCase() ? await forHand("inbox", place).catch(() => []) : []).map((one) => one.giveLink),
-    ...(await all("given").catch(() => [])).filter((one) => sameHand(one.hand)).map((one) => one.giveLink),
-    ...(await all("held").catch(() => [])).filter((one) => sameHand(one.hand)).map((one) => one.giveLink),
-  ];
+  const [came, given, held] = await Promise.all([whoNow()?.toLowerCase() === raiser.toLowerCase() ? answered(forHand("inbox", place)) : undefined, answered(all("given")), answered(all("held"))]);
+  const links = [...(came ?? []), ...[...(given ?? []), ...(held ?? [])].filter((one) => sameHand(one.hand))].map((one) => one.giveLink);
   for (const link of [...new Set(links)].slice(0, 3)) {
     const keys = await openAddress(link, GET_HAND, OPTIONS).then(
       (one) => whyKeysOfHand(dataHash, one.ofHand, hand),
@@ -162,23 +160,34 @@ export function whyIdOf(hand: WhyHand, role: Role, from: Address): string {
  * or a send whose end is not known, leaves them here, to go once the 👎's place is known
  * (`sendKeptWhy`). Kept again, with other words, before another press, unless the words kept were
  * already sealed with their 👎's place: Signals takes one 👎 there, so that record stays as it is.
+ * A store that says nothing is waited for once (store/answered.ts) and written to no more: the 👎
+ * goes, and its words with it from memory.
  */
 export async function keepWhy(hand: WhyHand, keys: WhyKeys, text: string, role: Role, from: Address): Promise<WhyKept> {
-  const before = await keptWhyOf(hand, role, from);
-  if (before?.event) return before;
   const kept: WhyKept = { id: whyIdOf(hand, role, from), hand: placeOf(hand), role, from: from.toLowerCase(), text, mode: keys.mode, textHash: textCommitOf(text, keys.commit) };
-  await put("whys", kept).catch(() => undefined);
-  return kept;
+  let waited = false;
+  const keep = async (): Promise<WhyKept> => {
+    const before = await whyIn(hand, kept.id);
+    if (before?.event) return before;
+    if (!waited) await put("whys", kept);
+    return kept;
+  };
+  const out = await answered(keep());
+  waited = true;
+  return out ?? kept;
 }
 
 /** Lets go of words kept for a press that put a 👎 without them. */
 export async function forgetWhy(hand: WhyHand, role: Role, from: Address): Promise<void> {
-  await remove("whys", whyIdOf(hand, role, from)).catch(() => undefined);
+  await answered(remove("whys", whyIdOf(hand, role, from)));
 }
 
 /** The words this device kept for its own 👎 on one side of a Hand, if it kept any. */
-export async function keptWhyOf(hand: WhyHand, role: Role, from: Address): Promise<WhyKept | undefined> {
-  const id = whyIdOf(hand, role, from);
+export function keptWhyOf(hand: WhyHand, role: Role, from: Address): Promise<WhyKept | undefined> {
+  return answered(whyIn(hand, whyIdOf(hand, role, from)));
+}
+
+async function whyIn(hand: WhyHand, id: string): Promise<WhyKept | undefined> {
   return (await forHand("whys", placeOf(hand)).catch(() => [])).find((one) => one.id === id);
 }
 
@@ -198,7 +207,7 @@ async function sendWhy(kept: WhyKept): Promise<WhyKept> {
   const stored = await storeBlobs(config.relays, [kept.event], { timeoutMs: STORE_MS }).catch(() => undefined);
   if (!stored?.ok) return kept;
   const out = { ...kept, stored: deviceClock() };
-  await put("whys", out).catch(() => undefined);
+  await answered(put("whys", out));
   return out;
 }
 
@@ -228,12 +237,12 @@ export async function sendKeptWhy(kept: WhyKept, hand: WhyHand, keys: WhyKeys | 
   if (!keys || !kept.text) return kept;
   const at = place ?? (await placeOnChain(kept, hand, against));
   if (at === "other") {
-    await remove("whys", kept.id).catch(() => undefined);
+    await answered(remove("whys", kept.id));
     return undefined;
   }
   if (!at) return kept;
   const sealed: WhyKept = { ...kept, tx: at.tx.toLowerCase() as Hex, log: at.log, event: sealWhy(hand, keys, kept.text, at.tx, at.log) };
-  await put("whys", sealed).catch(() => undefined);
+  await answered(put("whys", sealed));
   return sendWhy(sealed);
 }
 
