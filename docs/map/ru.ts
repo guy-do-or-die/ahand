@@ -106,8 +106,8 @@ const ru: Record<string, string> = {
     "**Кто-то из знакомых**: страница сделает ему собственную ссылку, чтобы отправить дальше. Он может взять долю награды и тогда указывает, куда ей прийти.",
   "**Me**: they write how they can help and choose who gets the thanks, and the reward with them: their own account, or an address in another app or at an exchange that accepts Base.":
     "**Я**: он пишет, чем поможет, и выбирает, кого благодарить, а с благодарностью придёт и награда: на его аккаунт или на адрес в другом приложении или на бирже, которая принимает Base.",
-  "They can answer without an account, but then they can't put a [👎](people-4-signals.md) later. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
-    "Ответить можно и без аккаунта, но тогда потом не получится поставить [👎](people-4-signals.md). Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
+  "They can answer without an account, or name another address, but then they can't put a [👎](people-4-signals.md) later or get a 🙌. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
+    "Ответить можно и без аккаунта или назвав другой адрес, но тогда потом не получится ни поставить [👎](people-4-signals.md), ни получить 🙌. Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
@@ -175,8 +175,8 @@ const ru: Record<string, string> = {
     "👍 и 👎 считаются по деньгам и растут медленно: 4 засчитанных доллара дают 2, а 100 дают 10. Вам засчитывается половина того, что вы отправили в фонд. Если отправил поднявший руку, вторая половина засчитывается помощнику.",
   "The first one shows once a whole dollar is counted, and smaller sums add up from hand to hand. 1 % of 40 dollars is 40 cents, so one such hand alone shows neither. A hand with no reward takes no 👎.":
     "Первый появится, когда засчитан целый доллар, а меньшие суммы складываются от руки к руке. 1 % от 40 долларов это 40 центов, поэтому от одной такой руки не появится ни 👍, ни 👎. По руке без награды 👎 поставить нельзя.",
-  "A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.":
-    "Поставить 👎 можно в течение 30 дней после конца руки. Помощник ставит его поднявшему руку, если тот ему ответил, но его не поблагодарил. Поднявший руку ставит его помощнику, которого поблагодарил. Строку рядом с 👎 прочтёт любой, кто может прочесть руку.",
+  "A 👎 can be put within 30 days after the hand was thanked or its time ran out. A helper puts it on a raiser who replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.":
+    "Поставить 👎 можно в течение 30 дней после того, как по руке сказали спасибо или вышел её срок. Помощник ставит его поднявшему руку, если тот ему ответил, но его не поблагодарил. Поднявший руку ставит его помощнику, которого поблагодарил. Строку рядом с 👎 прочтёт любой, кто может прочесть руку.",
   "Longer, written for developers: [Signals](../../signals.md).": "Подробнее, для разработчиков, по-английски: [Сигналы](../../signals.md).",
 
   // Where can the reward go?
@@ -212,8 +212,8 @@ const ru: Record<string, string> = {
   "Look until when the hand is open. After that it can't be thanked, so if you need longer, ask the raiser to keep it open.":
     "Посмотрите, до какого дня рука открыта. Потом поблагодарить по ней уже нельзя, поэтому, если нужно больше времени, попросите поднявшего руку её продлить.",
   "If you were let down all the same:": "Если вас всё-таки подвели:",
-  "You can put a [👎](people-4-signals.md) on the raiser within 30 days of the hand's end, if they had replied to you and you had logged in to answer.":
-    "В течение 30 дней после конца руки вы можете поставить поднявшему её [👎](people-4-signals.md), если он вам ответил, а вы отвечали из своего аккаунта.",
+  "You can put a [👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets the thanks?”.":
+    "В течение 30 дней после того, как поблагодарили другого или вышел срок руки, вы можете поставить поднявшему её [👎](people-4-signals.md), если у руки была награда, вам ответили, а на вопрос «Кого благодарить?» вы выбрали «Меня».",
   "They can still send you a tip, from their own money: a tip needs no open hand.": "Он всё ещё может дать вам чаевые из своих денег: для них рука не обязана быть открыта.",
 
   // What is kept about me, and where?

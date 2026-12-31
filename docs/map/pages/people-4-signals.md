@@ -26,7 +26,8 @@ fund counts for you. When it is the raiser who sends, the other half counts for 
 The first one shows once a whole dollar is counted, and smaller sums add up from hand to hand. 1 % of 40 dollars is
 40 cents, so one such hand alone shows neither. A hand with no reward takes no 👎.
 
-A 👎 can be put within 30 days of the hand's end. A helper puts it on a raiser who replied to them and then did
-not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.
+A 👎 can be put within 30 days after the hand was thanked or its time ran out. A helper puts it on a raiser who
+replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by
+whoever can read the hand.
 
 Longer, written for developers: [Signals](../../signals.md).

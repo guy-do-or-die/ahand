@@ -15,5 +15,5 @@ Under it stands one question, “Who could help?”, with two answers:
 - **Me**: they write how they can help and choose who gets the thanks, and the reward with them: their own
   account, or an address in another app or at an exchange that accepts Base.
 
-They can answer without an account, but then they can't put a [👎](people-4-signals.md) later. What a chat shows
-beside the link depends on [how you raised the hand](people-1-who-sees.md).
+They can answer without an account, or name another address, but then they can't put a [👎](people-4-signals.md)
+later or get a 🙌. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).
