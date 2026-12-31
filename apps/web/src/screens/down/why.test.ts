@@ -3,7 +3,7 @@ import { BLOB_LIFETIME, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver
 import { decodeWhy, encodeWhy, publicWhyKeys, textCommitOf, whyFits, whyHandOf, whyKeysOf, WHY_BUCKET, type DownLog } from "@ahand/sdk";
 import { getAddress, keccak256, pad, stringToBytes, type Hex } from "viem";
 
-import { recordOfComment, saysDown, sealWhy, WHY_MARK } from "./why";
+import { drawnComments, recordOfComment, saysDown, sealWhy, WHY_MARK } from "./why";
 
 const HAND = { chainId: 31337, core: getAddress(pad("0xc0", { size: 20 })), handId: 7n };
 const TX: Hex = `0x${"ab".repeat(32)}`;
@@ -58,5 +58,12 @@ describe("a comment that says a 👎", () => {
     for (const lead of ["", " ", "\u200B", "\u200E", "\u2060", "\uFEFF", "\u00A0", "\u3000", "\uFE0F", "\uFE0E", "\u{E0100}", "\u034F", "\u0301", "\u3164", "\uFFA0", "\u115F", "\u1160", "\u2800", "\u0085", "\u0007"]) expect(saysDown(`${lead}👎 ghosted`)).toBe(true);
     expect(saysDown("ghosted 👎")).toBe(false);
     expect(saysDown("👍 fine")).toBe(false);
+  });
+});
+
+describe("a list's comments drawn as comments", () => {
+  test("leave out each that names a 👎 or says one, so the row counts what it draws", () => {
+    const comments = [{ text: "on my way" }, { text: `${WHY_MARK}ghosted`, down: { tx: TX, log: 2 } }, { text: "\uFE0F👎 ghosted" }, { text: "fine 👎" }];
+    expect(drawnComments(comments).map((one) => one.text)).toEqual(["on my way", "fine 👎"]);
   });
 });

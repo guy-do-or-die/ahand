@@ -17,7 +17,7 @@ import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
 import { ownWindow, signText, useWallet } from "../../wallet";
-import { readWhys, recordOfComment, saysDown, type Why } from "../down/why";
+import { drawnComments, readWhys, recordOfComment, type Why } from "../down/why";
 
 /**
  * What everyone says of a public Hand (src/lists.ts): on the Hand's own page and on its raiser's.
@@ -113,7 +113,8 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   if (!listed && said.length === 0) return null;
   const talk = listed ? <Talk key={key} {...listed} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} bare={row} said={said} /> : <Said said={said} bare={row} reader={reader} />;
   if (!row) return talk;
-  const many = (listed?.thread.comments.length ?? 0) + said.length;
+  // What is drawn: the comments and the whys, each once.
+  const many = (listed ? drawnComments(listed.thread.comments).length : 0) + said.length;
   return (
     <div className={opened ? "flex flex-col gap-3 pb-3" : "contents"}>
       <Row label={t(listed ? "hand.comments.title" : "hand.whys.title")} {...(many > 0 ? { value: String(many) } : {})} expanded={opened} onPress={() => setOpened((now) => !now)} testId={TID.hand.commentsRow} />
@@ -227,7 +228,7 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
   }, [place, ownPlace, raiser === undefined]);
 
   // A list's comment that says a 👎, or names one, is never drawn as a comment: proven, it stands once as the why; not, nowhere.
-  const comments = useMemo(() => thread.comments.filter((one) => !one.down && !saysDown(one.text)), [thread.comments]);
+  const comments = useMemo(() => drawnComments(thread.comments), [thread.comments]);
   const isRaiser = (one: Comment) => one.raiser || (one.account !== undefined && asker !== undefined && isAddressEqual(one.account, asker.account));
   const speaking = raiser ? asker?.account : account;
   const shown = useMemo(() => [...comments.flatMap((one) => (one.account ? [one.account] : [])), ...said.map((why) => why.down.from), ...(speaking ? [speaking] : [])], [comments, said, speaking]);

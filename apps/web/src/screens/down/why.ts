@@ -200,6 +200,11 @@ export function saysDown(text: string): boolean {
   return text.replace(LEAD, "").startsWith("👎");
 }
 
+/** The comments of a list drawn as comments: none that says a 👎 or names one, since a proven one stands once as the why and one not proven nowhere. */
+export function drawnComments<T extends Pick<Comment, "text" | "down">>(comments: readonly T[]): T[] {
+  return comments.filter((one) => !one.down && !saysDown(one.text));
+}
+
 /** A list's comment that names a 👎 as the record its words would be, for the reader to prove (`readWhys`). */
 export function recordOfComment(hand: WhyHand, comment: Pick<Comment, "text" | "down">): WhyRecord | undefined {
   if (!comment.down || !comment.text.startsWith(WHY_MARK)) return undefined;
