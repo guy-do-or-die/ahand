@@ -307,17 +307,26 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(pageLink).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${account(1).address}`);
   const glyph = pageLink.getByRole("button", { name: "Copy the link to this account's page" });
   await expect(glyph.locator("svg")).toHaveCount(1);
-  // The glyph follows the name's last word on its line, the address's line under both.
+  // The glyph follows the name's last word on its line, the address's letters under both. The two
+  // boxes may touch: how far a font's box goes past its line differs by engine.
   const last = await name.evaluate((element) => {
     const rects = element.getClientRects();
     const rect = rects[rects.length - 1]!;
     return { right: rect.right, top: rect.top, bottom: rect.bottom };
   });
-  const [glyphBox, addressBox] = [await glyph.locator("svg").boundingBox(), await sheet.getByTestId("shell-person-address").boundingBox()];
+  const glyphBox = await glyph.locator("svg").boundingBox();
+  const letters = await sheet
+    .getByTestId("shell-person-address")
+    .getByText(/^0x/)
+    .evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().top;
+    });
   expect(glyphBox!.x).toBeGreaterThan(last.right);
   expect(glyphBox!.y + glyphBox!.height / 2).toBeGreaterThan(last.top);
   expect(glyphBox!.y + glyphBox!.height / 2).toBeLessThan(last.bottom);
-  expect(addressBox!.y).toBeGreaterThanOrEqual(last.bottom - 1);
+  expect(letters).toBeGreaterThanOrEqual(last.bottom);
   await glyph.click();
   await expect(pageLink.getByTestId("kit-copy-button")).toHaveAttribute("data-state", "copied");
   // Where the clipboard is closed (a frame that gives none), the words that say so and the link go
