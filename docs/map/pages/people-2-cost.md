@@ -5,8 +5,8 @@ title: What does it cost?
 after: people-thank
 ---
 
-Passing on and answering are free. Raising and thanking cost less than a cent each, and so does the rest that
-the contract records: adding to a reward, keeping a hand open longer, sending a reward back, taking money out,
+Passing on and answering are free, raising and thanking cost less than a cent each. The rest that the contract
+records costs as little: adding to a reward, keeping a hand open longer, sending a reward back, taking money out,
 a tip. The page shows the cost before you confirm. It goes to the network, not to aHand: aHand takes no cut of
 a reward.
 

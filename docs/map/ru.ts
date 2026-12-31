@@ -112,7 +112,7 @@ const ru: Record<string, string> = {
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
   "Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer. An answer can't be taken back once it is sent.":
-    "Через шесть реле. Это небольшие серверы, где сообщение ждёт поднявшего руку; один из них у aHand. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Отправленный ответ забрать назад нельзя.",
+    "Через шесть реле, небольших серверов, где сообщение ждёт поднявшего руку; один из них у aHand. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Отправленный ответ забрать назад нельзя.",
   "If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who helped, not the words. Words sent beside it are open to whoever carries them.":
     "Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
   "How answers travel": "Как ходят ответы",
@@ -140,8 +140,8 @@ const ru: Record<string, string> = {
 
   // What does it cost?
   "What does it cost?": "Сколько это стоит?",
-  "Passing on and answering are free. Raising and thanking cost less than a cent each, and so does the rest that the contract records: adding to a reward, keeping a hand open longer, sending a reward back, taking money out, a tip. The page shows the cost before you confirm. It goes to the network, not to aHand: aHand takes no cut of a reward.":
-    "Передать руку и ответить можно бесплатно. Поднять руку и поблагодарить стоит меньше цента за раз, как и всё остальное, что записывает контракт: добавить к награде, продлить руку, вернуть награду, забрать деньги, дать чаевые. Стоимость страница показывает до подтверждения. Эти деньги получает сеть, а не aHand: от награды aHand ничего не берёт.",
+  "Passing on and answering are free, raising and thanking cost less than a cent each. The rest that the contract records costs as little: adding to a reward, keeping a hand open longer, sending a reward back, taking money out, a tip. The page shows the cost before you confirm. It goes to the network, not to aHand: aHand takes no cut of a reward.":
+    "Передать руку и ответить можно бесплатно, а поднять руку и поблагодарить стоит меньше цента за раз. Столько же стоит остальное, что записывает контракт: добавить к награде, продлить руку, вернуть награду, забрать деньги, дать чаевые. Стоимость страница показывает до подтверждения. Эти деньги получает сеть, а не aHand: от награды aHand ничего не берёт.",
   "An account in a crypto app, Farcaster's too, pays the cost in ETH, so keep a little ETH there. An account opened by email, a social account or a passkey pays it in USDC.":
     "Аккаунт в криптоприложении, и в Farcaster тоже, платит за это в ETH: держите там немного ETH. Аккаунт, открытый по почте, через соцсеть или passkey, платит в USDC.",
   "A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, if you logged in by email, a social account or a passkey, or are in Farcaster's phone app.":
@@ -151,8 +151,8 @@ const ru: Record<string, string> = {
 
   // How do I add money, and take it out?
   "How do I add money, and take it out?": "Как добавить деньги и как их вывести?",
-  "A reward is in USDC, a digital dollar, on the network called Base. aHand doesn't sell it or change it for other money: an exchange or another app does that. Your account on [ahand.in](https://ahand.in) has a button for each way.":
-    "Награда в USDC, это цифровой доллар, в сети Base. aHand его не продаёт и не меняет на другие деньги: это делает биржа или другое приложение. В вашем аккаунте на [ahand.in](https://ahand.in) для этого есть две кнопки.",
+  "Through an exchange or another app: aHand doesn't sell dollars or change them for other money. A reward is in USDC, a digital dollar, on the network called Base. Your account on [ahand.in](https://ahand.in) has a button for each way.":
+    "Через биржу или другое приложение: сам aHand доллары не продаёт и не меняет на другие деньги. Награда в USDC, это цифровой доллар, в сети Base. В вашем аккаунте на [ahand.in](https://ahand.in) для этого есть две кнопки.",
   "**Add money** says where to send it: USDC on Base, from an exchange or another app, to your account's address.":
     "**Добавить** показывает, куда отправить: USDC в сети Base, с биржи или из другого приложения, на адрес вашего аккаунта.",
   "**Take out** sends it on, to an exchange or a card that accepts Base. On another network the money can be lost.":
