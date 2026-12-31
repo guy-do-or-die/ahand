@@ -18,7 +18,7 @@ import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
 import { all, forHand, handKey } from "../store/db";
 import { setSync, useCopyState, useRaisedCopies, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
+import { CopyRow, LogIn, Proof, Qr, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots, useOpenOne } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { GlyphSwitch } from "./GlyphSwitch";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -255,17 +255,21 @@ function Me({ address }: { address: Address | undefined }) {
       <Settings address={address} />
 
       {address ? (
-        <Row
-          label={words.logOut}
-          testId={TID.shell.personLogOut}
-          onPress={() => {
+        // An act, done at once: a quiet word under the groups, not a row that reads as leading on.
+        <QuietButton
+          variant="text"
+          className="self-start"
+          data-testid={TID.shell.personLogOut}
+          onClick={() => {
             // Nothing of the account's unlocks stays on the device after a log out (store/keys.ts "kept unlocks").
             void forgetKeptUnlocks(address);
             forgetOwnName();
             void disconnectWallet();
             close();
           }}
-        />
+        >
+          {words.logOut}
+        </QuietButton>
       ) : null}
     </>
   );
@@ -412,20 +416,20 @@ function SyncGlyph({ on }: { on: boolean }) {
  * The group is named by a quiet label, "This device", drawn as the hands' one is (a `Section` with
  * `heading="h3"`), so the rows under it read as another group and not as more hands. Under it they
  * stand shut under one row, "Settings", the row that opens something under itself (ui/Rows.tsx
- * `expanded`, as the fund's row after a thank): a press opens them in place and a second shuts them.
- * They open only on that press, never by themselves, and each opening of the sheet finds them shut.
+ * `expanded`, its ⌄, as the fund's row after a thank): a press opens them in place, draws them in
+ * and brings them into view (ui/open-one.ts), and a second shuts them. They open only on that
+ * press, never by themselves, and each opening of the sheet finds them shut.
  * At the right of "Details", before its switch, quiet words name the `?` key that flips the lens,
  * only where there is a keyboard and a fine pointer (design/talk.css `.ah-key`): a screen reader has
  * it from the switch itself (`aria-keyshortcuts`, shell/LensToggle.tsx).
  */
 function Settings({ address }: { address: Address | undefined }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+  const { id, open, toggle, headRef, body } = useOpenOne("settings", { local: true });
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.device")}>
-      <Row label={t("common.person.settings")} expanded={open} {...(open ? { controls: id } : {})} onPress={() => setOpen((was) => !was)} testId={TID.shell.personSettings} />
+      <Row ref={headRef} label={t("common.person.settings")} expanded={open} {...(open ? { controls: id } : {})} onPress={toggle} testId={TID.shell.personSettings} />
       {open ? (
-        <div id={id} className="flex flex-col gap-1.5">
+        <div {...body} className="flex flex-col gap-1.5">
           <div className="ah-person__row">
             <span>{t("common.language")}</span>
             <LangSwitch testId={TID.shell.personLang} className="ah-person__lang" />
