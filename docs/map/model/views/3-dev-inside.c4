@@ -59,10 +59,11 @@ views 'Inside the parts' {
     #dev #components
     title 'What is inside the SDK?'
     description '''
-      Pure functions over links, keys, signatures and Core. It reads the chain only through a client
-      the caller passes in, and it builds transactions without sending them.
+      Functions that make, read and check hands: links, keys, signatures, calls. The SDK reads the chain
+      only through a client the caller passes in, and it builds transactions without sending them.
     '''
-    link ../../../sdk.md 'How it works and when it refuses'
+    link ../../../../packages/sdk/README.md 'A whole round in one program'
+    link ../../../sdk.md#calls-per-role 'Which calls each role makes'
 
     include ahand.sdk
     include ahand.sdk.*
@@ -75,16 +76,16 @@ views 'Inside the parts' {
     title 'Which contracts are there?'
     description '''
       Only Core holds rewards, and it calls none of the others. Tip and Signals move the payer's own
-      money and read Core to check it.
+      money and read Core to check it. For a fund Signals can swap another token into USDC on Uniswap.
     '''
     link ../../../core.md 'Core: functions, events, errors'
     link ../../../../contracts/deployments/README.md 'Addresses'
 
     include ahand.contracts
-    include ahand.contracts.*, ahand.web, uniswap, funds
+    include ahand.web, ahand.contracts.signals, ahand.contracts.core, ahand.contracts.tip, ahand.contracts.meta, funds
 
     include ahand.web -> ahand.contracts.core with { title 'raise, thank, refund' }
     include ahand.web -> ahand.contracts.signals with { title 'marks, funds, 👎' }
-    autoLayout LeftRight 68 20
+    autoLayout TopBottom 60 30
   }
 }

@@ -39,10 +39,11 @@ model {
       }
       sponsor = server 'Sponsor server' {
         summary 'Pays the fee of a raise with no reward and of its thanks, up to a daily cap'
-        technology 'own bundler'
+        technology 'Vercel Function'
         description '''
-          One free raise a day for a person and for an address, and some two dollars of fees a day for
-          everybody together. In a Farcaster phone app it puts the ETH on the person's account instead.
+          A bundler for these two actions alone: it sends the person's operation and pays for it. One free
+          raise a day for a person and for an address, and some two dollars of fees a day for everybody
+          together. In a Farcaster phone app it puts the ETH on the person's account instead.
         '''
         metadata {
           code 'apps/sponsor'
@@ -71,6 +72,10 @@ model {
         code 'apps/test-site'
         docs 'docs/public-test-deployment.md'
       }
+      description '''
+        No notifications, no counters and no Signals there, and hands do not move between the two sites.
+        Free hands need a sponsor key and a store of its own.
+      '''
     }
   }
 

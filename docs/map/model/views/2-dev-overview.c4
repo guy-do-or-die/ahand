@@ -4,13 +4,18 @@ views 'The big picture' {
     #dev #context
     title 'What does aHand talk to?'
     description '''
-      A static web app, a few optional functions, a relay and a list node of our own, over contracts on
-      Base. The rest is run by others: [what stops without each](#down).
+      Money stands in contracts on Base, messages go over six Nostr relays, Privy logs in whoever has no
+      wallet of their own, and Circle and Pimlico let a fee be paid in USDC. Each can fail on its own:
+      [what stops without it](#down).
     '''
     link ../../../README.md 'The repository'
 
     include raiser, helper, messengers, farcaster, ahand, base, relays, privy, usdcfees
 
+    include relays with {
+      title 'Nostr relays'
+      description 'Six, one of them ours; carry sealed answers, messages and short links'
+    }
     include raiser -> ahand with { title 'raises, thanks, takes out' }
     include helper -> ahand with { title 'answers' }
     include messengers -> ahand with { title 'fetch previews' }
@@ -28,21 +33,22 @@ views 'The big picture' {
     title 'What is aHand made of?'
     description '''
       The web app does the work and talks to the contracts itself. The site functions beside it only
-      add previews, notifications, free sends and counters; the open list runs apart, on a server of ours.
+      add previews, notifications, free sends and counters. The open list and one of the six relays run
+      apart, on a server of ours.
     '''
     link ../../../runbook.md 'What still works when a part is down'
 
-    include ahand, ahand.web, ahand.functions, ahand.contracts, ahand.listnode, relays, messengers
+    include ahand, ahand.web, ahand.functions, ahand.contracts, ahand.listnode, ahand.ownrelay, relays
 
     include ahand.web -> ahand.contracts with { title 'raises, thanks, reads' }
     include ahand.web -> ahand.functions with { title 'asks, reports' }
     include ahand.web -> relays with { title 'sends sealed notes' }
+    include ahand.web -> ahand.ownrelay with { title 'sealed notes, as one of six' }
     include ahand.web -> ahand.listnode with { title 'reads, offers' }
     include ahand.functions -> ahand.contracts with { title 'reads, sends free' }
     include ahand.functions -> relays with { title 'reads wraps' }
     include ahand.listnode -> ahand.contracts with { title 'checks posts' }
     include ahand.listnode -> ahand.functions with { title 'tells of comments' }
-    include messengers -> ahand.functions with { title 'ask for previews' }
     exclude ahand.functions -> ahand.listnode
     exclude ahand.listnode -> relays
     autoLayout TopBottom 40 30
@@ -53,7 +59,7 @@ views 'The big picture' {
     title 'What do the site functions add?'
     description '''
       Previews, notifications, free sends and counters: four optional functions beside the static app.
-      Money moves without any of them. [What each of them keeps](#kept).
+      Money moves without any of them. [What each of them keeps](#stores).
     '''
     link ../../../view.md 'View server'
     link ../../../notify.md 'Notify'

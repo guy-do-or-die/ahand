@@ -5,8 +5,9 @@ views 'Run, ship and watch' {
     title 'What does the local stand run?'
     description '''
       `bun run stand up --slot N` brings up a chain of its own with the contracts, a relay in memory, the
-      view server and the app; `N` picks its ports. Tests and videos drive it too. Notify, sponsor, the
-      counters and the open list are not in it: a test that needs one runs it beside the stand.
+      app and the view server that serves it; `N` picks the ports. With `--dev` Vite serves the app and there
+      are no previews. Notify, sponsor, the counters and the open list are not in it: a test that needs
+      one runs it beside the stand.
     '''
     link ../../../../README.md 'Set up and run'
 
@@ -22,10 +23,12 @@ views 'Run, ship and watch' {
     #dev
     title 'How does a change go live?'
     description '''
-      Run the gate before pushing: Vercel deploys `main` whether or not CI passes. A branch gets its
-      own address under ahand.in, built for Base.
+      Run the gate before pushing: Vercel deploys `main` whether or not CI passes. To take a bad build
+      back, revert it on `main`: the next build replaces it. A branch gets its own address under ahand.in,
+      built for Base, with no keys to pay for free hands or to count.
     '''
     link ../../../public-test-deployment.md 'The two sites'
+    link ../../../runbook.md#a-bad-build-was-served 'A bad build was served'
 
     maintainer -> ahand.gate 'bun run check' {
       notes 'infra/gate/gate.ts'
@@ -91,7 +94,8 @@ views 'Run, ship and watch' {
     title 'How are contracts deployed?'
     description '''
       CREATE2 gives Core and Tip one address on every chain; Signals is built with addresses of its
-      chain, so its own differs. After a new Core `bun tools/addresses.ts write` renews what repeats them.
+      chain, so its own differs. After a new Core or Tip `bun tools/addresses.ts write` renews what repeats
+      them; a new Signals is named in the site's configuration by hand.
     '''
     link ../../../deploy.md 'Deploy and how to check it'
 
@@ -110,8 +114,8 @@ views 'Run, ship and watch' {
     ahand.records -> ahand.abi 'are built into the ABI package' {
       notes 'packages/abi'
     }
-    ahand.records -> ahand.web 'stop a build whose Core is another' {
-      notes 'apps/web/deploy.ts apps/web/src/config/base.json'
+    ahand.records -> ahand.web 'stop a build with another Core; a test holds Signals' {
+      notes 'apps/web/deploy.ts apps/web/src/config/load.test.ts'
     }
   }
 

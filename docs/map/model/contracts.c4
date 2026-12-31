@@ -41,8 +41,9 @@ model {
         summary 'Records ✋ 🤝 🙌 🙏 👍 👎 and passes money to listed funds'
         technology 'has an owner'
         description '''
-          `AHandSignals` keeps no money. Its owner lists the funds, names the token it counts in and the
-          contract that draws; it cannot give, take or move a Signal, and has no say in any hand.
+          `AHandSignals` keeps no money. Its owner, on Base aHand's Safe, lists the funds, names the token it
+          counts in and the contract that draws; it cannot give, take or move a Signal, and has no say in any
+          hand.
           Base: `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`; Base Sepolia:
           `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB`.
         '''

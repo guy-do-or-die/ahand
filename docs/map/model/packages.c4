@@ -11,34 +11,34 @@ model {
       }
 
       links = component 'Hand links' {
-        summary 'The link format, passing on, public, unlisted, hidden, short'
+        summary 'Writes, opens and passes on links: public, unlisted, hidden, short'
         metadata {
           code ['packages/sdk/src/link.ts', 'packages/sdk/src/address.ts', 'packages/sdk/src/short.ts']
           docs 'docs/links.md'
         }
       }
       keys = component 'Keys' {
-        summary 'One confirmation by the account gives link, inbox and store keys'
+        summary 'Makes the keys of links, inbox and device store from one confirmation'
         metadata {
           code 'packages/sdk/src/keys.ts'
           docs 'docs/links.md'
         }
       }
       describe = component 'What a hand says' {
-        summary 'The words, their hash on chain, what each mode carries'
+        summary 'A hand’s words, their hash in Core, and what of them each link carries'
         metadata {
           code ['packages/sdk/src/data.ts', 'packages/sdk/src/describe.ts', 'packages/sdk/src/answer.ts']
         }
       }
       route = component 'Signed route' {
-        summary 'Passes and answers: signing and offline checks in Core’s order'
+        summary 'Signs passes and answers, and checks them offline just as Core will'
         metadata {
           code ['packages/sdk/src/sign.ts', 'packages/sdk/src/verify.ts', 'packages/sdk/src/steps.ts']
           owns ['packages/sdk/src/types.ts', 'packages/sdk/src/hash.ts', 'packages/sdk/src/shaker.ts', 'packages/sdk/src/resign.ts', 'packages/sdk/src/payee.ts']
         }
       }
       reads = component 'Chain reads and costs' {
-        summary 'Reads Core by chain time, bounds logs, sizes the thank'
+        summary 'Reads hands and events from Core, counts the gas a thank may need'
         metadata {
           code ['packages/sdk/src/client.ts', 'packages/sdk/src/chain.ts', 'packages/sdk/src/gas.ts']
           owns ['packages/sdk/src/errors.ts', 'packages/sdk/src/canonical.ts']
@@ -52,20 +52,20 @@ model {
         }
       }
       passport = component 'Passport' {
-        summary 'Proves a hand’s facts against Core; from a file alone, signatures and sums'
+        summary 'Proves what happened with a hand: against Core, or from a saved file'
         metadata {
           code 'packages/sdk/src/proof.ts'
         }
       }
       marks = component 'Signals' {
-        summary 'Signals reads and calls, gifts to funds, 👎 and the signed reply'
+        summary 'Reads Signals, builds the calls for funds and 👎, makes signed replies'
         metadata {
           code ['packages/sdk/src/down.ts', 'packages/sdk/src/donation.ts', 'packages/sdk/src/reply.ts']
           owns ['packages/sdk/src/why.ts']
         }
       }
       openlist = component 'Open list posts' {
-        summary 'Public hands and comments as list posts, for the app, the list node and notify'
+        summary 'Turns public hands and comments into posts of the open list, and back'
         metadata {
           code 'packages/sdk/src/bitsocial.ts'
         }

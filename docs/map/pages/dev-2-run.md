@@ -12,7 +12,9 @@ and Foundry, for the full check also `jq` and Node, the contract libraries, as
 | To | Run |
 |---|---|
 | See the app work, with a chain, contracts and a relay of its own, no network and no money | `bun run stand up --slot 3 --dev`, then open `http://127.0.0.1:18331` |
+| See a link's preview too | the same without `--dev`: a built site at `http://127.0.0.1:18330`, served by the view server |
 | Fill it with hands in every state | `bun infra/stand/seed.ts --slot 3` |
+| Have it ring | the notify server beside it, [with a settings file](../../notify.md#running-it) |
 | Take it down | `bun run stand down --slot 3` |
 | Check everything before a push | `bun run check`, one at a time on a computer: its ports are fixed |
 | Check one part | its own script: `bun run test:web`, `bun run test:sdk` and the rest in [`package.json`](../../../package.json) |
