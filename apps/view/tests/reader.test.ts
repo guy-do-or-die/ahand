@@ -63,6 +63,8 @@ type ThanksRow = readonly [Hex, Hex, Address, number, number];
 interface Rpc {
   url: string;
   mode: Mode;
+  /** How long it thinks before each answer. */
+  delayMs: number;
   /** Hands the node answers with terms of their own; any other number gets the same open Hand. */
   hands: Map<bigint, HandsRow>;
   thanks: Map<bigint, ThanksRow>;
@@ -104,7 +106,7 @@ async function gateway() {
 }
 
 async function scriptedNode(lookupUrl: string): Promise<Rpc> {
-  const rpc: Rpc = { url: "", mode: "hand", hands: new Map(), thanks: new Map(), requests: [], close: async () => undefined };
+  const rpc: Rpc = { url: "", mode: "hand", delayMs: 0, hands: new Map(), thanks: new Map(), requests: [], close: async () => undefined };
   const answer = (call: { id: number; method: string; params: unknown[] }) => {
     if (call.method === "eth_getBlockByNumber") {
       return {
@@ -157,6 +159,7 @@ async function scriptedNode(lookupUrl: string): Promise<Rpc> {
     const calls = Array.isArray(parsed) ? parsed : [parsed];
     rpc.requests.push(calls.map((call) => call.method));
     if (rpc.mode === "silent") return; // never answers; the request stays open until the reader gives up
+    if (rpc.delayMs > 0) await Bun.sleep(rpc.delayMs);
     const answers = calls.map(answer);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(Array.isArray(parsed) ? answers : answers[0]));
@@ -227,6 +230,40 @@ describe("the reader's own client", () => {
     expect(took).toBeGreaterThanOrEqual(150);
     expect(took).toBeLessThan(2_000);
     node.mode = "hand";
+  });
+
+  it("passes a node that takes the call and never answers, and reads the next one before the deadline, a closed Hand's thanks too", async () => {
+    const silent = await scriptedNode(lookup.url);
+    silent.mode = "silent";
+    node.mode = "hand";
+    node.hands.set(9n, ["0x0000000000000000000000000000000000000001", BLOCK_TIME + 86_400, BLOCK_TIME - 60, BLOCK_TIME - 30, DOLLAR, 250, 7_000, 40_000_000n, "0x0000000000000000000000000000000000000002", zeroHash]);
+    node.thanks.set(9n, [`0x${"33".repeat(32)}`, zeroHash, zeroAddress, 0, 2]);
+    // Three nodes, as the public configuration names.
+    const reader = readerFor({ ...config, rpc: silent.url, rpcs: [silent.url, node.url, node.url] }, undefined, { ttlMs: 0, deadlineMs: 1_500 });
+    try {
+      expect(await reader.preview("/7", "")).toMatchObject({ kind: "hand", handId: 7n, state: "open", reward: { amount: 40_000_000n } });
+      expect(await reader.preview("/9", "")).toMatchObject({ kind: "hand", handId: 9n, state: "thanked", passes: 2 });
+    } finally {
+      node.hands.delete(9n);
+      node.thanks.delete(9n);
+      await silent.close();
+    }
+  });
+
+  it("waits for a node that is well but slow until the deadline: when all of them are, the card still has its words", async () => {
+    const slow = await scriptedNode(lookup.url);
+    slow.delayMs = 2_000;
+    try {
+      const reader = readerFor({ ...config, rpc: slow.url, rpcs: [slow.url, slow.url, slow.url] }, undefined, { ttlMs: 0, deadlineMs: 3_000 });
+      expect(await reader.preview("/7", "")).toMatchObject({ kind: "hand", handId: 7n, state: "open", reward: { amount: 40_000_000n } });
+      // Each node asked is asked once for the Hand and once for the block, in one request or, on a busy machine, in two.
+      const asked = slow.requests.flat();
+      expect(asked.filter((method) => method === "eth_call").length).toBeGreaterThan(1);
+      expect(asked.filter((method) => method === "eth_getBlockByNumber").length).toBeLessThanOrEqual(3);
+      expect(asked.filter((method) => method === "eth_call").length).toBeLessThanOrEqual(3);
+    } finally {
+      await slow.close();
+    }
   });
 
   it("reads only the path and d: a parameter the SDK would refuse cannot blank the address it rides on", async () => {

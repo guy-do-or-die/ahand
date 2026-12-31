@@ -1,4 +1,4 @@
-import { createPublicClient, fallback, http, isAddressEqual, type Address, type PublicClient } from "viem";
+import { createPublicClient, createTransport, http, isAddressEqual, shouldThrow, type Address, type PublicClient, type Transport } from "viem";
 
 import {
   LinkError,
@@ -371,6 +371,53 @@ function linkOptionsOf(config: ViewConfig): LinkOptions {
 class Refused extends Error {}
 
 /**
+ * The chain's nodes, asked in turn: the next one once the last one failed or has said nothing for
+ * its share of the deadline, so one that takes the call and never answers leaves time for the
+ * others. One that is only slow may still answer after its turn: the first answer is taken.
+ */
+function nodesInTurn(rpcs: readonly string[], deadlineMs: number): Transport {
+  return ({ chain }) => {
+    const asks = rpcs.map((rpc) => http(rpc, { timeout: deadlineMs, retryCount: 0, batch: true })({ chain }).request);
+    return createTransport({
+      key: "nodes",
+      name: "RPC nodes",
+      type: "nodes",
+      retryCount: 0,
+      request: (asked) =>
+        new Promise<never>((resolve, reject) => {
+          let at = 0;
+          let failed = 0;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const next = () => {
+            clearTimeout(timer);
+            const mine = (at += 1);
+            const ask = asks[mine - 1];
+            if (!ask) return;
+            timer = setTimeout(next, deadlineMs / asks.length);
+            ask(asked).then(
+              (answer) => {
+                at = asks.length;
+                clearTimeout(timer);
+                resolve(answer as never);
+              },
+              (error: Error) => {
+                failed += 1;
+                // What the chain itself refused is an answer, and no other node is asked.
+                if (shouldThrow(error) || failed === asks.length) {
+                  at = asks.length;
+                  clearTimeout(timer);
+                  reject(error);
+                } else if (at === mine) next();
+              },
+            );
+          };
+          next();
+        }),
+    });
+  };
+}
+
+/**
  * The reader with no memory: every call reads the chain.
  *
  * One reading is `hands(id)` and the latest block, sent together as one JSON-RPC batch (a closed
@@ -382,9 +429,7 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
   const chainClient =
     client ??
     (createPublicClient({
-      transport: config.rpcs
-        ? fallback(config.rpcs.map((rpc) => http(rpc, { timeout: deadlineMs, retryCount: 0, batch: true })), { retryCount: 0 })
-        : http(config.rpc, { timeout: deadlineMs, retryCount: 0, batch: true }),
+      transport: nodesInTurn(config.rpcs ?? [config.rpc], deadlineMs),
       ccipRead: false,
     }) as PublicClient);
   // No VIEW_CANONICAL means no canonical Core: an address that leaves Core's address out is then
