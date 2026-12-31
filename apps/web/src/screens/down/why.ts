@@ -379,7 +379,9 @@ export function provenAgainst(hand: WhyHand, keys: Pick<WhyKeys, "commit" | "mod
 /**
  * The whys of one Hand that hold, the oldest first, each the words of one of the Hand's own Downs
  * (Signals' `Down` of this Hand whose `textHash` its words make). One a 👎: Signals takes one
- * `textHash`. The Downs are found on the chain (`downsOfHand`), so records that name other
+ * `textHash`. Signals is asked first whether any was put (`downs(handId)`): where none was, no
+ * relay is asked and no past state read, unless a list names one, for a node may answer from
+ * before it. The Downs are then found on the chain (`downsOfHand`), so records that name other
  * places, however many, hide none. Only where they could not be read is each record proven by its
  * 👎's receipt instead: one a transaction, a few at once, for `MOST_DOWNS` transactions at most,
  * what a list proved first, then what the relays carry.
@@ -392,7 +394,9 @@ export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly Wh
   // What a list carries of a public Hand stands beside what the relays carry, and is proven the same way.
   const named: Found[] = keys.mode === "public" ? listed.map((record) => ({ record })) : [];
   const taken = await readHandDowns(client, signals, hand.handId).catch(() => undefined);
-  const [{ found }, downs] = await Promise.all([recordsOf(hand, keys), downsOfHand(hand, taken)]);
+  const none = taken !== undefined && taken.againstRaiser === 0n && !taken.againstGiver;
+  if (none && named.length === 0) return [];
+  const [{ found }, downs] = await Promise.all([recordsOf(hand, keys), none ? undefined : downsOfHand(hand, taken)]);
   const records = [...named, ...found];
   const { proven, held } = downs ? provenAgainst(hand, keys, records, downs) : await provenByReceipts(client, signals, name, keys, records);
   tend(held);

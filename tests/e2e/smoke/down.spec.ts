@@ -350,7 +350,11 @@ async function downUnthanked(browser: Browser, mode: "public" | "unlisted", word
   await expect(helper.page.getByTestId("give-thread").locator('[data-from="raiser"]')).toHaveCount(1, { timeout: 20_000 });
 
   await jump(chain, 2 * DAY);
-  await helper.page.goto("/my/given");
+  // The hand's page is read before there is any 👎, and again in the same tab right after it.
+  await helper.page.goto(raised.address);
+  await expect(helper.page.getByTestId("hand-expired")).toBeVisible({ timeout: 30_000 });
+  await expect(helper.page.getByTestId("hand-whys")).toHaveCount(0);
+  await inApp(helper.page, "/my/given");
   await helper.page.getByTestId("my-given-item").first().locator("a").click({ timeout: 20_000 });
   await helper.page.getByTestId("down-go").click({ timeout: 30_000 });
   await logIn(helper.page);
@@ -363,8 +367,11 @@ async function downUnthanked(browser: Browser, mode: "public" | "unlisted", word
   // The allowance and one 👎.
   expect(helper.wallet.asked(SEND)).toBe(asked + 2);
   expect(await against(asking)).toBe(50_000n);
+  const down = helper.page.url();
+  await inApp(helper.page, raised.address);
+  await expect(helper.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
   // Back on the screen later, the words stand with the 👎 already put.
-  await helper.page.reload();
+  await helper.page.goto(down);
   await expect(helper.page.getByTestId("down-said")).toBeVisible({ timeout: 30_000 });
   await expect(helper.page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 20_000 });
   await helper.context.close();

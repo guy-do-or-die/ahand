@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionResult, getAddress, numberToHex, pad, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
 /**
- * Whose 👎 words a Hand's page finds: of a Hand that was not thanked too. The nodes are two servers on this machine that answer from the
+ * Whose 👎 words a Hand's page finds: of a Hand that was not thanked too, and with no relay asked
+ * where Signals says no 👎 was put. The nodes are two servers on this machine that answer from the
  * Downs below, the relays' records are given here, and all that reads them is the app's own. Run by
  * whys-of-hand.test.ts in a process of its own, for its configuration.
  */
@@ -175,10 +176,30 @@ test("a thanked Hand: the words on its raiser and those on the giver it thanked,
   expect(await said()).toEqual(["Thanked another.", "Took it and left."]);
 });
 
+test("a Hand with no 👎: no relay is asked, and nothing of the past", async () => {
+  // One on the same raiser, of another Hand.
+  downs.push({ tx: newTx(), hand: 8n, role: "raiser", from: OTHER, to: RAISER, block: 30, textHash: textCommitOf("Elsewhere.") });
+  expect(await said()).toEqual([]);
+  expect(relayed).toBe(0);
+  expect(asked).toEqual(["downs"]);
+  // One put after that look is found by the next.
+  put("Replied, then let it run out.");
+  expect(await said()).toEqual(["Replied, then let it run out."]);
+});
+
 test("whether there is any could not be read: the words are looked for all the same", async () => {
   put("Replied, then let it run out.");
   answers = false;
   expect(await said()).toEqual(["Replied, then let it run out."]);
+});
+
+test("a list names a 👎 that Signals does not say yet: it is proven by its receipt", async () => {
+  // Put a block after the one the node reads at.
+  const record = put("A moment ago.", { block: HEIGHT + 1 });
+  records = [];
+  expect(await said(PUBLIC, [record])).toEqual(["A moment ago."]);
+  // A place that is nobody's 👎 is nobody's words.
+  expect(await said(PUBLIC, [{ ...record, log: 3 }])).toEqual([]);
 });
 
 test("Signals says a 👎 that the node of the past has not seen: its words are proven by its receipt", async () => {
