@@ -40,7 +40,7 @@ views 'How things happen' {
     title 'What happens on a pass?'
     description '''
       Nothing goes to the chain: the link's own key signs the pass, and the new link carries a new
-      key. Core sees the route only when its answer is thanked.
+      key. The route goes on the chain only when its answer is thanked.
     '''
     link ../../../links.md 'What a link holds'
 
@@ -97,7 +97,7 @@ views 'How things happen' {
       notes 'apps/notify/src/push.ts apps/notify/src/farcaster.ts'
     }
     raiser -> ahand.web 'opens My hands and unlocks' {
-      notes 'apps/web/src/screens/my/hooks.ts'
+      notes 'apps/web/src/screens/my/parts.tsx apps/web/src/screens/my/session.ts'
     }
     ahand.web -> relays 'reads the inbox; Core judges each' {
       notes 'apps/web/src/screens/my/inbox.ts apps/web/src/screens/my/answers.ts'

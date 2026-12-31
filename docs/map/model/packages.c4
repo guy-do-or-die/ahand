@@ -65,7 +65,7 @@ model {
         }
       }
       openlist = component 'Open list posts' {
-        summary 'Public hands and comments as list posts; only the app and the node use it'
+        summary 'Public hands and comments as list posts, for the app, the list node and notify'
         metadata {
           code 'packages/sdk/src/bitsocial.ts'
         }

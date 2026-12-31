@@ -14,7 +14,7 @@ Everyone, or only those with its link: you choose when you raise it.
 - **Hidden**: everything is inside the link. Its preview shows no title and does not say which hand it is.
 
 With the whole link anyone reads everything, so send it to those you trust with it. The reward, the dates
-and the account that raised it are open in every mode. An answer is sealed: only the raiser reads it,
-unless it had to go back by hand, as a link.
+and the account that raised it are open in every mode. An answer is sealed: only the raiser reads it. One
+that had to go back by hand is a link without the words; words sent beside it are open to whoever carries them.
 
 What stays where, and for how long, is on [a page of its own](people-3-kept.md).

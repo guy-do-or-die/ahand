@@ -27,8 +27,9 @@ model {
         summary 'Rings a person when an answer, a reply or thanks arrive'
         technology 'Vercel Function'
         description '''
-          The page that sent something tells it so. It then reads that sealed message (a wrap) and the
-          other person's sealed wish to be told (a watch) from the relays, and rings only who asked.
+          The page that sent something tells it so, and the open list's node tells of a comment. It reads
+          that for itself (a sealed message from the relays, a thanks or a tip from the chain, a comment
+          from the list) with the other person's sealed wish to be told (a watch), and rings only who asked.
         '''
         metadata {
           code 'apps/notify'

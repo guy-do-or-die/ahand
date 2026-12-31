@@ -77,8 +77,8 @@ views 'From raise to thanks' {
     title 'How does an answer get back?'
     description '''
       Sealed, straight to the raiser's page, and the helper's page marks it once it is delivered. If no
-      relay can be reached, it becomes a link to send back the way the hand came: whoever carries that
-      link can read it.
+      relay can be reached, it becomes a link to send back the way the hand came: it says who helped, not
+      the words. Words sent beside it are open to whoever carries them.
     '''
     link ../../../delivery.md 'How answers travel'
 
@@ -157,8 +157,9 @@ views 'Money and safety' {
     title 'What if the site is gone?'
     description '''
       The money stays in reach: a saved copy of the app, an exit page or a block explorer can thank,
-      send the reward back and take out. Save them now, from [ahand.in/without-us](https://www.ahand.in/without-us).
-      An account logged in by email does not open in the copy.
+      send the reward back and take out. Save the copy now, from [ahand.in/without-us](https://www.ahand.in/without-us).
+      An account logged in by email, a social account or a passkey opens in none of them. Once time is up,
+      anyone can still send the reward back.
     '''
     link ../../../without-the-site.md 'Without the site'
 
