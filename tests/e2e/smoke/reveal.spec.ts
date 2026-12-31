@@ -1,16 +1,31 @@
 /**
- * What a press opens in place comes into view (apps/web/src/ui/reveal.ts, ui/open-one.ts): the
- * person sheet scrolled to its end, "Settings" pressed, and its last row ends inside the sheet's
- * visible part with the row pressed still on it, with motion and with less of it. A shut moves
- * nothing. The arithmetic is apps/web/src/ui/reveal.test.ts.
+ * What a press opens in place comes into view (apps/web/src/ui/reveal.ts, ui/open-one.ts), with
+ * motion and with less of it:
+ *
+ * - the person sheet scrolled to its end, "Settings" pressed: its last row ends inside the sheet's
+ *   visible part with the row pressed still on it, and a shut moves nothing;
+ * - on a wide screen the sheet keeps its top (ui/Sheet.tsx): "Settings" pressed high in the sheet
+ *   stays where it was pressed while the panel grows under it;
+ * - a Hand's comments on its raiser's page: the row pressed low on the screen, the thread comes up
+ *   into view (an open list beside the stand, tests/demo/engine/services.ts, carries them);
+ * - a lower part of the passport opened while an upper one stands open: the upper one shuts, the
+ *   head pressed stays where it was (`hold`), and the lines it opened stand in view.
+ *
+ * The arithmetic is apps/web/src/ui/reveal.test.ts, the hook's presses apps/web/src/ui/open-one.test.tsx.
  *
  *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/reveal.spec.ts
  */
-import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
+import { expect, test, type Page } from "@playwright/test";
+import type { Address } from "viem";
+
+import { SiteServers } from "../../demo/engine/services";
 import { quiet } from "../guards/lib/guard";
 import { pickDevAccount } from "../lib/accounts";
-import { readStand } from "../lib/stand";
+import { devicePut, handKey } from "../lib/feat-my/store";
+import { readStand, runProgram, seed, standFile, standSlot } from "../lib/stand";
 
 const stand = readStand();
 const MARGIN = 12;
@@ -81,3 +96,180 @@ test("the sheet's settings are drawn in on the press that opens them, and not wh
   await expect(part).toHaveAttribute("data-unfolding", "");
   await expect(part).not.toHaveAttribute("data-unfolding", /.*/, { timeout: 2_000 });
 });
+
+/** Waits until the page and every sheet stand still: a glide takes the tone's time at most. */
+async function still(page: Page): Promise<void> {
+  const where = () => page.evaluate(() => [scrollY, ...Array.from(document.querySelectorAll("dialog[open]"), (one) => one.scrollTop)].join(","));
+  await expect
+    .poll(async () => {
+      const one = await where();
+      await page.waitForTimeout(150);
+      return (await where()) === one;
+    })
+    .toBe(true);
+}
+
+/** The part of the window a reader sees, inside the margins and what the page declares covered (ui/reveal.ts `band`). */
+async function windowBand(page: Page): Promise<{ top: number; bottom: number }> {
+  return page.evaluate((margin) => {
+    const style = getComputedStyle(document.documentElement);
+    return { top: (parseFloat(style.scrollPaddingTop) || 0) + margin, bottom: innerHeight - (parseFloat(style.scrollPaddingBottom) || 0) - margin };
+  }, MARGIN);
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  const how = reducedMotion === "reduce" ? "less motion" : "motion";
+
+  test(`on a wide screen the sheet keeps its top: the panel grows under Settings, which moves only by what brings its part into view (${how})`, async ({ browser }) => {
+    // A desktop: a mouse and no touch, whatever the project's phone is.
+    const context = await browser.newContext({ baseURL: stand.site!, viewport: { width: 1280, height: 800 }, reducedMotion });
+    await quiet(context, stand.site!);
+    const page = await context.newPage();
+    await page.goto("/raise");
+    await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+    await pickDevAccount(page, 1);
+    await page.getByTestId("shell-person-open").click();
+    const sheet = page.getByTestId("shell-person");
+    await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[0-9]+$/);
+    const settings = sheet.getByTestId("shell-person-settings");
+    // The row brought as high in the sheet as the sheet goes, as a reader who scrolled to it finds it.
+    await settings.evaluate((row) => {
+      const dialog = row.closest("dialog")!;
+      dialog.scrollTop += row.getBoundingClientRect().top - 160;
+    });
+    await still(page);
+    const at = () =>
+      settings.evaluate((row) => {
+        const dialog = row.closest("dialog")!;
+        const panel = dialog.querySelector(".ah-sheet__panel")!;
+        const part = document.getElementById(row.getAttribute("aria-controls") ?? "");
+        return { row: row.getBoundingClientRect().top, panel: panel.getBoundingClientRect().top + dialog.scrollTop, scroll: dialog.scrollTop, end: part?.lastElementChild?.getBoundingClientRect().bottom, pin: dialog.style.getPropertyValue("--ah-sheet-top") };
+      });
+    const before = await at();
+    expect(before.pin).toMatch(/^\d+px$/);
+    await settings.click();
+    await expect(settings).toHaveAttribute("aria-expanded", "true");
+    await still(page);
+    const after = await at();
+    // The panel's top stands where it stood: it grew downward, and did not centre itself again.
+    expect(Math.abs(after.panel - before.panel)).toBeLessThanOrEqual(1);
+    // The row moved by the sheet's own move alone, the one that brings its part's end into view.
+    expect(Math.abs(after.row - before.row + (after.scroll - before.scroll))).toBeLessThanOrEqual(1);
+    expect(after.row).toBeGreaterThanOrEqual(MARGIN - 1);
+    expect(after.end!).toBeLessThanOrEqual(800 - MARGIN + 1);
+    await context.close();
+  });
+
+  test(`a Hand's comments, opened low on its raiser's page, come up into view with their row on screen (${how})`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 700 });
+    const up = await commentedHand(8);
+    try {
+      await up.servers.serve(context);
+      await ownPage(page, up.raised);
+      const row = page.getByTestId("hand-comments-row");
+      await expect(row).toContainText("8", { timeout: 30_000 });
+      // The row at the foot of the window, as a reader who scrolled to it finds it.
+      await row.evaluate((head) => scrollBy({ top: head.getBoundingClientRect().bottom - innerHeight + 24, behavior: "instant" }));
+      await still(page);
+      const before = await page.evaluate(() => scrollY);
+      await row.click();
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+      await still(page);
+      const band = await windowBand(page);
+      const at = await row.evaluate((head) => {
+        const part = document.getElementById(head.getAttribute("aria-controls") ?? "")!;
+        return { head: head.getBoundingClientRect().top, end: part.getBoundingClientRect().bottom, scroll: scrollY };
+      });
+      expect(at.scroll).toBeGreaterThan(before);
+      expect(at.head).toBeGreaterThanOrEqual(band.top - 1);
+      // Its end in view, or, taller than the window, its head at the top of what is seen.
+      expect(at.end <= band.bottom + 1 || at.head <= band.top + 1).toBe(true);
+    } finally {
+      await up.servers.stop();
+    }
+  });
+
+  test(`a lower part of the passport opened under an open one: its head stays where it was pressed and its lines stand in view (${how})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/${thanked().handId}/proof`);
+    await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
+    const parts = page.getByTestId("proof-part");
+    const count = await parts.count();
+    expect(count).toBeGreaterThan(2);
+    // The lower part with the fewest lines, measured open, then shut again.
+    const heights: number[] = [];
+    for (let index = 1; index < count; index++) {
+      await parts.nth(index).click();
+      heights.push(await parts.nth(index).evaluate((head) => document.getElementById(head.getAttribute("aria-controls")!)!.getBoundingClientRect().height));
+      await parts.nth(index).click();
+    }
+    const lower = 1 + heights.indexOf(Math.min(...heights));
+    const head = parts.nth(lower);
+    // The first part open above it, and the lower head brought to the middle of the window.
+    await parts.first().click();
+    await expect(parts.first()).toHaveAttribute("aria-expanded", "true");
+    await head.evaluate((one) => scrollBy({ top: one.getBoundingClientRect().top - 300, behavior: "instant" }));
+    await still(page);
+    const top = () => head.evaluate((one) => one.getBoundingClientRect().top);
+    const before = await top();
+    await head.click();
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await expect(parts.first()).toHaveAttribute("aria-expanded", "false");
+    await still(page);
+    const band = await windowBand(page);
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+    const end = await head.evaluate((one) => document.getElementById(one.getAttribute("aria-controls")!)!.getBoundingClientRect().bottom);
+    expect(end).toBeLessThanOrEqual(band.bottom + 1);
+  });
+}
+
+/** The seed's thanked Hand, made once for this file. */
+let seeded: { handId: string } | undefined;
+function thanked(): { handId: string } {
+  return (seeded ??= seed<{ fixtures: { thanked: { handId: string } } }>(standSlot(), ["thanked"]).fixtures.thanked);
+}
+
+interface Raised {
+  handId: string;
+  chainId: number;
+  core: string;
+  raiser: string;
+  book: string;
+  n: number;
+  mode: string;
+  title: string;
+  content: string;
+  salt?: string;
+  address: string;
+}
+
+/** A public Hand raised as a device raises it, offered to an open list beside the stand with `many` comments under it. */
+async function commentedHand(many: number): Promise<{ raised: Raised; servers: SiteServers }> {
+  const folder = join(standFile(), "..");
+  const config = JSON.parse(readFileSync(join(folder, "config.json"), "utf8")) as Record<string, unknown>;
+  const servers = new SiteServers({ site: stand.site!, relay: stand.relay!, rpcUrl: stand.rpc, chainId: stand.chainId, core: stand.core as Address, config }, ["list"]);
+  await servers.start();
+  const title = "Who can take in an old piano for free?";
+  const content = "It plays, but wants tuning. The reward is for the one who takes it away.";
+  const raised = JSON.parse(runProgram("tests/e2e/lib/feat-my/raise.ts", ["--mode", "public", "--title", title, "--content", content, "--reward", "20", "--slot", String(standSlot())]).stdout) as Raised;
+  const post = await servers.offer({ link: raised.address, title, content });
+  for (let index = 1; index <= many; index++) await servers.comment(post, `Question ${index}: which floor is it on, and is there a lift?`);
+  return { raised, servers };
+}
+
+/** The raiser's own page of that Hand: the Hand written into this device as the raise keeps it, logged in as its raiser. */
+async function ownPage(page: Page, r: Raised): Promise<void> {
+  await page.goto("/my/raised");
+  await devicePut(page, [
+    { store: "books", value: { raiser: r.raiser.toLowerCase(), book: r.book, next: r.n + 1, repeats: true } },
+    {
+      store: "hands",
+      value: { intent: `reveal-${r.handId}`, raiser: r.raiser.toLowerCase(), chainId: r.chainId, core: r.core, book: r.book, n: r.n, mode: r.mode, title: r.title, content: r.content, ...(r.salt ? { salt: r.salt } : {}), hand: handKey(r.chainId, r.core, r.handId), handId: r.handId, status: "up" },
+    },
+  ]);
+  await page.goto(`/my/raised/${r.handId}`);
+  await pickDevAccount(page, 1);
+}
