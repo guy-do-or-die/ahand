@@ -178,6 +178,8 @@ describe("the board and its comments", () => {
     expect(why({}, true, talk({ quiet: true }))).toBe("comments-closed");
     expect(whyNotSaid(talk(), { postCid: "QmOne", content: "👎 not proven" })).toBe("down-unproven");
     expect(whyNotSaid(talk(), { postCid: "QmOne", content: "👍 fine" })).toBeUndefined();
+    // A mark of format or a space of another kind before the 👎 hides it from nobody.
+    for (const lead of ["\u200B", "\u200E", "\u2060", "\uFEFF", "\u00A0", "\u3000 "]) expect(whyNotSaid(talk(), { postCid: "QmOne", content: `${lead}👎 ghosted` })).toBe("down-unproven");
     expect(handAt(talk(), "QmOver")).toBe("84532/0xc0/3");
     expect(handAt(talk(), "QmNone")).toBeUndefined();
   });

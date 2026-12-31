@@ -57,7 +57,9 @@ export interface DownPlace {
 
 /** A 👎's why, as a comment says it: 👎, a space, the words (the site's screens/down/why.ts). */
 export const WHY_MARK = "👎 ";
-const isWhy = (content: unknown) => typeof content === "string" && content.trimStart().startsWith("👎");
+/** Marks of format and spaces of every kind before the words: none of them hides a 👎 from this check. */
+const LEAD = /^[\p{Cf}\p{Zs}\s]+/u;
+const isWhy = (content: unknown) => typeof content === "string" && content.replace(LEAD, "").startsWith("👎");
 
 /** A 👎 as its `Down` names it, where it was found. */
 export interface DownRead {
