@@ -4,8 +4,9 @@
  *
  * - the person sheet scrolled to its end, "Settings" pressed: its last row ends inside the sheet's
  *   visible part with the row pressed still on it, and a shut moves nothing;
- * - on a wide screen the sheet keeps its top (ui/Sheet.tsx): "Settings" pressed high in the sheet
- *   stays where it was pressed while the panel grows under it;
+ * - on a wide screen the sheet stands centred once what it reads is in, and keeps its top from a
+ *   press on (ui/Sheet.tsx): "Settings" stays where it was pressed while the panel grows under it;
+ * - in a sheet with room to spare a part that opens moves nothing behind it (ui/reveal.ts `scrollerOf`);
  * - a Hand's comments on its raiser's page: the row pressed low on the screen, the thread comes up
  *   into view (an open list beside the stand, tests/demo/engine/services.ts, carries them);
  * - a lower part of the passport opened while an upper one stands open: the upper one shuts, the
@@ -78,11 +79,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     expect(at.partBottom).toBeLessThanOrEqual(at.height - MARGIN + 1);
     expect(at.rowTop).toBeGreaterThanOrEqual(MARGIN - 1);
     expect(at.wide).toBeLessThanOrEqual(0);
-    // Shut again, nothing moves.
+    // Shut again, nothing moves: the sheet stays where it stood, or as far down as it still goes.
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(400);
-    expect(await sheet.evaluate((inside) => inside.closest("dialog")!.scrollTop)).toBeLessThanOrEqual(at.scrollTop);
+    const shut = await sheet.evaluate((inside) => {
+      const dialog = inside.closest("dialog")!;
+      return { scrollTop: dialog.scrollTop, most: dialog.scrollHeight - dialog.clientHeight };
+    });
+    expect(Math.abs(shut.scrollTop - Math.min(at.scrollTop, shut.most))).toBeLessThanOrEqual(1);
   });
 }
 
@@ -120,9 +125,10 @@ async function windowBand(page: Page): Promise<{ top: number; bottom: number }> 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   const how = reducedMotion === "reduce" ? "less motion" : "motion";
 
-  test(`on a wide screen the sheet keeps its top: the panel grows under Settings, which moves only by what brings its part into view (${how})`, async ({ browser }) => {
-    // A desktop: a mouse and no touch, whatever the project's phone is.
-    const context = await browser.newContext({ baseURL: stand.site!, viewport: { width: 1280, height: 800 }, reducedMotion });
+  test(`on a wide screen the sheet stands centred once its rows are in, and keeps its top when Settings is pressed: the panel grows under it, which moves only by what brings its part into view (${how})`, async ({ browser }) => {
+    // A desktop tall enough for the whole sheet: centred, it fits, so a panel that centred itself
+    // again around what opened would move. A mouse and no touch, whatever the project's phone is.
+    const context = await browser.newContext({ baseURL: stand.site!, viewport: { width: 1920, height: 1080 }, reducedMotion });
     await quiet(context, stand.site!);
     const page = await context.newPage();
     await page.goto("/raise");
@@ -131,33 +137,62 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.getByTestId("shell-person-open").click();
     const sheet = page.getByTestId("shell-person");
     await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[0-9]+$/);
-    const settings = sheet.getByTestId("shell-person-settings");
-    // The row brought as high in the sheet as the sheet goes, as a reader who scrolled to it finds it.
-    await settings.evaluate((row) => {
-      const dialog = row.closest("dialog")!;
-      dialog.scrollTop += row.getBoundingClientRect().top - 160;
-    });
     await still(page);
+    const settings = sheet.getByTestId("shell-person-settings");
     const at = () =>
       settings.evaluate((row) => {
         const dialog = row.closest("dialog")!;
         const panel = dialog.querySelector(".ah-sheet__panel")!;
         const part = document.getElementById(row.getAttribute("aria-controls") ?? "");
-        return { row: row.getBoundingClientRect().top, panel: panel.getBoundingClientRect().top + dialog.scrollTop, scroll: dialog.scrollTop, end: part?.lastElementChild?.getBoundingClientRect().bottom, pin: dialog.style.getPropertyValue("--ah-sheet-top") };
+        const pad = parseFloat(getComputedStyle(dialog).paddingTop) || 0;
+        const box = panel.getBoundingClientRect();
+        return { row: row.getBoundingClientRect().top, panel: box.top + dialog.scrollTop, height: box.height, room: dialog.clientHeight - 2 * pad, pad, scroll: dialog.scrollTop, end: part?.lastElementChild?.getBoundingClientRect().bottom };
       });
+    // What came in after the sheet opened (its hands, its signals) is in: the panel stands in the
+    // middle of the window as a whole, not where its first, shorter drawing was centred.
+    await expect.poll(async () => {
+      const one = await at();
+      return Math.abs(one.panel - (one.pad + (one.room - one.height) / 2)) <= 1;
+    }).toBe(true);
     const before = await at();
-    expect(before.pin).toMatch(/^\d+px$/);
+    expect(before.height).toBeLessThan(before.room);
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     await still(page);
     const after = await at();
     // The panel's top stands where it stood: it grew downward, and did not centre itself again.
+    expect(after.height).toBeGreaterThan(before.height);
     expect(Math.abs(after.panel - before.panel)).toBeLessThanOrEqual(1);
     // The row moved by the sheet's own move alone, the one that brings its part's end into view.
     expect(Math.abs(after.row - before.row + (after.scroll - before.scroll))).toBeLessThanOrEqual(1);
     expect(after.row).toBeGreaterThanOrEqual(MARGIN - 1);
-    expect(after.end!).toBeLessThanOrEqual(800 - MARGIN + 1);
+    expect(after.end!).toBeLessThanOrEqual(1080 - MARGIN + 1);
     await context.close();
+  });
+
+  test(`a part opened in a sheet that fits the window moves nothing behind it: the page under the sheet stays where it was (${how})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    // A phone tall enough for the whole sheet with its settings open, over a screen whose action
+    // is pinned at its foot: the settings end lower than the page's own band would let them.
+    await page.setViewportSize({ width: 390, height: 1200 });
+    await page.goto("/raise");
+    await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+    await pickDevAccount(page, 1);
+    await page.getByTestId("shell-person-open").click();
+    const sheet = page.getByTestId("shell-person");
+    await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[0-9]+$/);
+    await still(page);
+    const under = () => page.evaluate(() => ({ y: scrollY, classes: ["ah-moving", "ah-unsnapped"].filter((one) => document.documentElement.classList.contains(one)) }));
+    const before = await under();
+    const settings = sheet.getByTestId("shell-person-settings");
+    await settings.click();
+    await expect(settings).toHaveAttribute("aria-expanded", "true");
+    await still(page);
+    expect(await under()).toEqual(before);
+    await settings.click();
+    await expect(settings).toHaveAttribute("aria-expanded", "false");
+    await still(page);
+    expect(await under()).toEqual(before);
   });
 
   test(`a Hand's comments, opened low on its raiser's page, come up into view with their row on screen (${how})`, async ({ page, context }) => {
