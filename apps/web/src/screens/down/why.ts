@@ -1,6 +1,6 @@
-import { fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
-import { decodeWhy, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, verifyWhy, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
-import { getAddress, type Address, type Hex } from "viem";
+import { BLOB_LIFETIME, fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
+import { decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
+import { getAddress, type Address, type Hex, type TransactionReceipt } from "viem";
 import { generatePrivateKey } from "viem/accounts";
 
 import { clientOf } from "../../chain";
@@ -145,53 +145,107 @@ export interface Why {
   mode: WhyKeys["mode"];
 }
 
-/** The records under a Hand's tag that open with its keys and name it, each with its sealed event. */
-async function recordsOf(hand: WhyHand, keys: WhyKeys): Promise<{ record: WhyRecord; event: NostrEvent }[]> {
+/** How many 👎 a Hand's whys are proven for at most: one on its helper and one a helper on its raiser, so a few dozen, and records that name more are someone's flood. */
+const MOST_DOWNS = 32;
+/** Receipts read at once. */
+const AT_ONCE = 4;
+
+/**
+ * The records under a Hand's tag that open with its keys and name it, each with its sealed event,
+ * and whether any relay answered to the end: none did, and nothing is known of the records.
+ */
+async function recordsOf(hand: WhyHand, keys: WhyKeys): Promise<{ found: { record: WhyRecord; event: NostrEvent }[]; answered: boolean }> {
   const name = whyHandOf(hand);
-  const found = await fetchBlobs(config.relays, keys.reader, { timeoutMs: READ_MS, accept: (text) => decodeWhy(text)?.hand === name }).catch(() => []);
-  // Whoever reads them gives them back to a relay that lost them.
-  if (found.length > 0) void tendBlobs(config.relays, found.map((one) => one.event)).catch(() => undefined);
-  return found.map(({ text, event }) => ({ record: decodeWhy(text)!, event }));
+  let answered = false;
+  const found = await fetchBlobs(config.relays, keys.reader, { timeoutMs: READ_MS, accept: (text) => decodeWhy(text)?.hand === name, onAnswer: () => (answered = true) }).catch(() => []);
+  return { found: found.map(({ text, event }) => ({ record: decodeWhy(text)!, event })), answered };
+}
+
+/** Whoever reads a record that holds gives it back to a relay that lost it; one that does not hold goes nowhere. */
+function tend(events: readonly NostrEvent[]): void {
+  if (events.length > 0) void tendBlobs(config.relays, events).catch(() => undefined);
+}
+
+/** The receipts read in this tab, by transaction: a receipt that was found does not change. */
+const receipts = new Map<string, Promise<TransactionReceipt | undefined>>();
+
+function receiptOf(client: ReturnType<typeof clientOf>, tx: Hex): Promise<TransactionReceipt | undefined> {
+  const id = `${client.chain?.id ?? 0}:${tx.toLowerCase()}`;
+  const known = receipts.get(id);
+  if (known) return known;
+  const read = client.getTransactionReceipt({ hash: tx }).catch(() => undefined);
+  receipts.set(id, read);
+  // One that was not found may be found later.
+  void read.then((receipt) => receipt || receipts.delete(id));
+  return read;
 }
 
 /**
  * The whys of one Hand that hold, the oldest first: each proven by its 👎's receipt (Signals' own
  * `Down` of this Hand whose `textHash` its words make). One a 👎: Signals takes one `textHash`.
+ * One receipt a transaction, a few at once, for `MOST_DOWNS` transactions at most: what a list
+ * proved comes first, then what the relays carry.
  */
 export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly WhyRecord[] = []): Promise<Why[]> {
   const signals = config.signals?.address;
   if (!signals) return [];
   const client = clientOf(hand.chainId);
+  const name = whyHandOf(hand);
+  const { found } = await recordsOf(hand, keys);
   // What a list carries of a public Hand stands beside what the relays carry, and is proven the same way.
-  const records = [...(await recordsOf(hand, keys)).map((one) => one.record), ...(keys.mode === "public" ? listed : [])];
-  const proven = new Map<string, Why>();
-  for (const record of records) {
-    const id = `${record.tx}:${record.log}`;
-    if (proven.has(id)) continue;
-    const down = await verifyWhy(client, record, { signals, hand, ...(keys.commit ? { commit: keys.commit } : {}) });
-    if (down) proven.set(id, { record, down, mode: keys.mode });
+  const records: { record: WhyRecord; event?: NostrEvent }[] = [...(keys.mode === "public" ? listed.map((record) => ({ record })) : []), ...found];
+  const byTx = new Map<string, { record: WhyRecord; event?: NostrEvent }[]>();
+  for (const one of records) {
+    if (one.record.hand !== name) continue;
+    const tx = one.record.tx.toLowerCase();
+    if (!byTx.has(tx) && byTx.size >= MOST_DOWNS) continue;
+    byTx.set(tx, [...(byTx.get(tx) ?? []), one]);
   }
+  const proven = new Map<string, Why>();
+  const held: NostrEvent[] = [];
+  const txs = [...byTx];
+  for (let at = 0; at < txs.length; at += AT_ONCE) {
+    await Promise.all(
+      txs.slice(at, at + AT_ONCE).map(async ([tx, ofTx]) => {
+        const receipt = await receiptOf(client, tx as Hex);
+        if (!receipt || receipt.status !== "success") return;
+        for (const { record, event } of ofTx) {
+          const id = `${tx}:${record.log}`;
+          const down = downInLogs(receipt.logs, signals, record.log);
+          if (!down || !whyFits(record, down, keys.commit)) continue;
+          if (event) held.push(event);
+          if (!proven.has(id)) proven.set(id, { record, down, mode: keys.mode });
+        }
+      }),
+    );
+  }
+  tend(held);
   return [...proven.values()].sort((a, b) => (a.down.blockNumber === b.down.blockNumber ? a.down.logIndex - b.down.logIndex : a.down.blockNumber < b.down.blockNumber ? -1 : 1));
 }
 
 /**
  * A 👎 on a person, with what a reader of it can say of its words: `words` where they were found
- * and hold; else why not. "none": it carries none. "sealed": the Hand hides its words and nothing
- * here holds its link. "lost": the reader holds the link, or the Hand is public, and no record came.
+ * and hold; else why not. "none": it carries none. "sealed": nothing here can read them, the Hand
+ * hiding its words and no link of it being here, or the Hand being public and its record gone: the
+ * two are not told apart, as a reader without the link cannot tell them. "lost": the reader holds
+ * the link, a relay answered, and no record came. "unread": no relay answered. "gone": the relays
+ * keep words 180 days, and these are older.
  */
 export interface DownOn {
   down: DownLog;
   /** The block's time, seconds. */
   at: number;
   words?: string;
-  quiet?: "none" | "sealed" | "lost";
+  quiet?: "none" | "sealed" | "lost" | "unread" | "gone";
 }
+
+const ZERO = /^0x0{64}$/;
 
 /**
  * The Downs put on `account`, the newest first, each with its words as this device can read them
  * (shell/signals.tsx, the 👎 of a person's sheet). Downs are found by Signals' state alone
  * (`findDownsOn`); a Hand's records are read once, under its public tag and, where this device holds
- * its link, under the tag its salt gives.
+ * its link, under the tag its salt gives. Only the records that hold are given back to the relays.
  */
 export async function downsOn(account: Address): Promise<DownOn[]> {
   const signals = config.signals;
@@ -204,9 +258,11 @@ export async function downsOn(account: Address): Promise<DownOn[]> {
   for (const down of downs) byHand.set(down.handId, [...(byHand.get(down.handId) ?? []), down]);
   const words = new Map<string, string>();
   const sealed = new Set<bigint>();
+  const answered = new Set<bigint>();
+  const held: NostrEvent[] = [];
   await Promise.all(
     [...byHand].map(async ([handId, ofHand]) => {
-      if (ofHand.every((down) => /^0x0{64}$/.test(down.textHash))) return;
+      if (ofHand.every((down) => ZERO.test(down.textHash))) return;
       const hand: WhyHand = { chainId, core: core as Address, handId };
       const read = await readHand(client, core as Address, handId).catch(() => undefined);
       if (!read) return;
@@ -214,20 +270,28 @@ export async function downsOn(account: Address): Promise<DownOn[]> {
       const keys = [publicWhyKeys(dataHash, hand), await keptWhyKeys(hand, dataHash)].filter((one): one is WhyKeys => one !== undefined);
       if (keys.length === 1) sealed.add(handId);
       for (const one of keys) {
-        for (const { record } of await recordsOf(hand, one)) {
+        const { found, answered: some } = await recordsOf(hand, one);
+        if (some) answered.add(handId);
+        for (const { record, event } of found) {
           const down = ofHand.find((each) => whyFits(record, each, one.commit));
-          if (down) words.set(`${down.transactionHash}:${down.logIndex}`, record.text);
+          if (!down) continue;
+          words.set(`${down.transactionHash}:${down.logIndex}`, record.text);
+          held.push(event);
         }
       }
     }),
   );
+  tend(held);
   const blocks = new Map<bigint, number>();
   await Promise.all([...new Set(downs.map((down) => down.blockNumber))].map(async (block) => blocks.set(block, Number((await client.getBlock({ blockNumber: block })).timestamp))));
+  const now = Math.floor(Date.now() / 1000);
   return downs.map((down) => {
     const said = words.get(`${down.transactionHash}:${down.logIndex}`);
     const at = blocks.get(down.blockNumber) ?? 0;
     if (said) return { down, at, words: said };
-    if (/^0x0{64}$/.test(down.textHash)) return { down, at, quiet: "none" };
+    if (ZERO.test(down.textHash)) return { down, at, quiet: "none" };
+    if (at > 0 && now > at + BLOB_LIFETIME) return { down, at, quiet: "gone" };
+    if (!answered.has(down.handId)) return { down, at, quiet: "unread" };
     return { down, at, quiet: sealed.has(down.handId) ? "sealed" : "lost" };
   });
 }
