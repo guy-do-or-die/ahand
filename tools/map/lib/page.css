@@ -869,6 +869,10 @@ th {
   font-weight: 600;
   color: var(--muted);
 }
+/* Beside long text Safari gives a column of short words little more than its longest word. */
+.doc th:first-child:nth-last-child(n + 3) {
+  min-width: 126px;
+}
 .cols-4 {
   table-layout: fixed;
 }
