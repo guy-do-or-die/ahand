@@ -1,8 +1,7 @@
-# NOTE: this workflow has not run on GitHub yet; the same commands were run by hand.
-#
-# The watcher (infra/watch, docs/watch.md): every quarter of an hour it reads the money in Core and
-# asks each service the public site stands on, for the site and for the test site, and once a day it counts the day before and sends
-# the robot person through a whole round on the test network.
+# The watcher (infra/watch, docs/watch.md): asked for every quarter of an hour and started by GitHub
+# some hours apart, it reads the money in Core and asks each service the public site stands on, for
+# the site and for the test site, and once a day it counts the day before and sends the robot person
+# through a whole round on the test network.
 #
 # A run fails when a trouble rings, not while it goes on, and GitHub then writes to whoever last
 # changed the schedule below. Each trouble is also an issue, "watch: <check>" for the site and
