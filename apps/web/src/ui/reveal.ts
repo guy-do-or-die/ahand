@@ -141,10 +141,15 @@ function typingOutside(body: Element): boolean {
   return (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && !body.contains(active);
 }
 
+function isField(element: EventTarget | null): boolean {
+  return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement || (element instanceof HTMLElement && element.isContentEditable);
+}
+
 /**
  * Keeps an opened part in view while it grows (a thread that loads, checks that come in), until
- * the reader touches the page. Nothing moves while a field outside the part has the focus: the
- * reader is typing there. Returns what stops it.
+ * the reader touches the page or a field inside the part takes the focus: from then on the page is
+ * theirs. Nothing moves while a field outside the part has the focus: the reader is typing there.
+ * Returns what stops it.
  */
 export function follow(head: Element, body: HTMLElement, smooth: boolean): () => void {
   if (typeof ResizeObserver === "undefined") return () => undefined;
@@ -154,10 +159,15 @@ export function follow(head: Element, body: HTMLElement, smooth: boolean): () =>
     height = body.offsetHeight;
   });
   watch.observe(body);
+  const typing = (event: FocusEvent) => {
+    if (isField(event.target)) stop();
+  };
   const stop = () => {
     watch.disconnect();
+    body.removeEventListener("focusin", typing);
     for (const input of READER_INPUTS) window.removeEventListener(input, stop, { capture: true });
   };
+  body.addEventListener("focusin", typing);
   for (const input of READER_INPUTS) window.addEventListener(input, stop, { capture: true, once: true, passive: true });
   return stop;
 }
