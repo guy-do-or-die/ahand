@@ -419,7 +419,10 @@ class Renderer {
 
   private section(item: { id: string; entry: string }, kind: string, content: string): string {
     const lang = this.config.entries.find((entry) => entry.id === item.entry)?.lang;
-    return `<section class="page ${kind}" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${this.other(item.id)}${content}</section>`;
+    // Links find a section by its name with no script too. With one, the script turns to it, and an id
+    // of that name would send the browser there as well.
+    const name = `<noscript><a id="${esc(item.id)}"></a></noscript>`;
+    return `<section class="page ${kind}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${name}${this.other(item.id)}${content}</section>`;
   }
 
   /** A section's heading: a link followed to it takes the keyboard here. */

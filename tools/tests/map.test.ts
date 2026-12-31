@@ -155,13 +155,32 @@ describe("the contents", () => {
   });
 });
 
+/** A page built of a few made-up boxes with the real map's settings. */
+const built = (over: Partial<Export>): string => {
+  const options = { stamp: "", fonts: "", css: "", js: "", source: () => ({ root, base: BASE }), viewFile: (path: string) => path, uses: [], russian: {} };
+  return render(model(over), [], readConfig(join(import.meta.dir, "../../docs/map")), options);
+};
+
+describe("the page", () => {
+  const part = (id: string, kind: string, tags: string[] = []) => ({ ...element(id, ""), kind, tags }) as unknown as Element;
+  const elements = { who: part("who", "person"), all: part("all", "system"), app: part("app", "app"), core: part("core", "contract", ["money"]) };
+  const view = (id: string, entry: string, nodes: ViewNode[]) => ({ id, _type: "element", title: "G / What?", tags: [entry], bounds: { x: 0, y: 0, width: 400, height: 300 }, nodes, edges: [] }) as unknown as View;
+  const frame = { ...node("all"), children: ["app", "core"] } as unknown as ViewNode;
+  const page = () => built({ elements, views: { v: view("v", "people", [node("who"), frame, node("app"), node("core")]), w: view("w", "dev", [node("app")]) } });
+
+  test("has the name every link inside it goes to, for a browser that runs no script", () => {
+    const names = [...new Set([...page().matchAll(/href="#([^"]+)"/g)].map(([, name]) => name!))];
+    expect(names).toEqual(expect.arrayContaining(["v", "v-ru", "w", "people", "dev"]));
+    for (const name of names) expect(page()).toContain(`<noscript><a id="${name}"></a></noscript>`);
+  });
+});
+
 describe("a box", () => {
   test("opens its own words where one part stands in two places", () => {
     const box = (id: string, title: string) => ({ ...node(id), title, parent: "host", modelRef: "x" });
     const nodes = [{ ...node("host"), parent: null, children: ["host.a", "host.b"] }, box("host.a", "First"), box("host.b", "Second")];
     const view = { id: "v", _type: "deployment", title: "G / Where?", tags: ["dev"], nodes, edges: [] } as unknown as View;
-    const options = { stamp: "", fonts: "", css: "", js: "", source: () => ({ root, base: BASE }), viewFile: (path: string) => path, uses: [], russian: {} };
-    const page = render(model({ elements: { x: element("x", "") }, views: { v: view } }), [], readConfig(join(import.meta.dir, "../../docs/map")), options);
+    const page = built({ elements: { x: element("x", "") }, views: { v: view } });
     for (const [id, title] of [["host.a", "First"], ["host.b", "Second"]]) {
       expect(page).toContain(`data-el="${id}"`);
       expect(page).toContain(`<li data-row="${id}"><h3>${title} `);

@@ -103,6 +103,10 @@ h3 {
   margin: 14px 0 4px;
   font-size: 13.5px;
 }
+/* With no script a link goes to its section's name, which the line on top would cover. */
+noscript a {
+  scroll-margin-top: 64px;
+}
 .sr {
   position: absolute;
   width: 1px;
