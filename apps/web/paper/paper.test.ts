@@ -71,6 +71,16 @@ describe("whitepaper: the two languages are one paper", () => {
     }
   });
 
+  test("a route is paid if the raiser thanks, Circle can freeze what Core holds, and no 👍 is given on", () => {
+    const say = { en: ["if the raiser decides to thank", "can freeze any address"], ru: ["если raiser решит поблагодарить", "может заморозить любой адрес"] };
+    const promise = /once a giver is found|when the giver is found|nobody can take it, change the split or stop it|to another account is the next step|models? of the next step|👍 are given to others|когда giver найден|никто не может их забрать|другому аккаунту — следующий шаг|модел[ьи] следующего шага|👍 отдают другим/;
+    for (const lang of LANGS) {
+      expect(paper(lang).meta.abstract, lang).toContain(say[lang][0]);
+      expect(source(lang), lang).toContain(say[lang][1]);
+      expect(source(lang), lang).not.toMatch(promise);
+    }
+  });
+
   test("the public text names no private record, path or person's chat", () => {
     for (const lang of LANGS) expect(source(lang), lang).not.toMatch(/\/home\/|IDEA-|CONFLICT-|\bIN-\d|\bР-\d|knowledge\/|scratchpad|INBOX/);
   });
