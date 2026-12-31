@@ -10,6 +10,7 @@ import { t } from "../../i18n";
 import { listingOf, refKey, type Comment, type Listing, type Thread } from "../../lists";
 import { useNames } from "../../names";
 import { showPerson } from "../../shell/person";
+import { answered } from "../../store/answered";
 import { deviceClock, get, handKey, put, type VoiceRecord } from "../../store/db";
 import { TID } from "../../testids";
 import { Chat, ChatBox, ChipRow, ErrorBand, OPENED, Proof, Row, shortAddress, useOpenOne, useWords, type ChatLine } from "../../ui";
@@ -52,14 +53,15 @@ const MOST = 1_000;
 /** Keys of this tab, for a device that keeps none (a private window). */
 const voices = new Map<string, VoiceRecord>();
 
-/** The key this device comments with under one Hand, or the one an account there puts its name on; made with the first comment. */
+/** The key this device comments with under one Hand, or the one an account there puts its name on; made with the first comment. A store that says nothing is not waited for without end (store/answered.ts). */
 async function voiceOf(hand: string): Promise<VoiceRecord | undefined> {
-  return voices.get(hand) ?? (await get("voices", hand).catch(() => undefined));
+  return voices.get(hand) ?? (await answered(get("voices", hand)));
 }
 
+/** Keeps a key in this tab and on the device, unless the device holds another there: one its store gave too late to be used now. */
 async function keepVoice(voice: VoiceRecord): Promise<VoiceRecord> {
   voices.set(voice.hand, voice);
-  await put("voices", voice).catch(() => undefined);
+  await answered(get("voices", voice.hand).then((kept) => (kept && kept.secret !== voice.secret ? undefined : put("voices", voice))));
   return voice;
 }
 

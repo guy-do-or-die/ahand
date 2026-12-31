@@ -2,14 +2,14 @@ import "fake-indexeddb/auto";
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
-import { beforeAll, expect, mock, test } from "bun:test";
+import { afterEach, beforeAll, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAddress, type Address } from "viem";
+import { getAddress, type Address, type Hex } from "viem";
 
 /**
  * A comment being written under a public Hand, and the name it goes under, when the account leaves
- * the page. The screen is the real one; the list, the names and which wallet is in are played here.
+ * the page; and one sent where the device's store never answers, or answers late. The screen is the real one; the list, the names and which wallet is in are played here.
  * Run by comment-left.test.ts in a process of its own: the played modules would stand for other
  * files too.
  */
@@ -26,9 +26,14 @@ const at = (tail: string): Address => getAddress(`0x${tail.padStart(40, "0")}`);
 const [ANA, BEN] = [at("a1"), at("b2")];
 const { setWho, useWho } = await import("../../wallet/who");
 const lists = await import("../../lists");
-mock.module("../../lists", () => ({ ...lists, listingOf: () => ({ kind: "bitsocial", name: "List", elsewhere: { name: "List", at: "list", url: "https://list.test" }, thread: async () => ({ entry: "e", open: true, count: 0, comments: [] }), say: () => new Promise((resolve) => (refuse = () => resolve({ ok: false, reason: "unreachable" }))) }) }));
+mock.module("../../lists", () => ({ ...lists, listingOf: () => ({ kind: "bitsocial", name: "List", elsewhere: { name: "List", at: "list", url: "https://list.test" }, thread: async () => ({ entry: "e", open: true, count: 0, comments: [] }), say: (...of: unknown[]) => {
+    said.push((of[3] as { secret: Hex }).secret);
+    return new Promise((resolve) => (refuse = () => resolve({ ok: false, reason: "unreachable" })));
+  } }) }));
 /** Ends the comment under way: the list did not take it. */
 let refuse: (() => void) | undefined;
+/** The keys the list was given a comment with. */
+const said: Hex[] = [];
 const names = await import("../../names");
 mock.module("../../names", () => ({ ...names, useNames: (of: Address[]) => new Map(of.map((one) => [one.toLowerCase(), { name: one === ANA ? "Ana" : "Ben", source: "ens" }])) }));
 const wallet = await import("../../wallet");
@@ -49,6 +54,71 @@ beforeAll(async () => {
   i18n.load("en", compileCatalogue({ ...common, ...hand }));
   i18n.activate("en");
 });
+
+const { STORE_WAIT_MS } = await import("../../store/answered");
+const db = await import("../../store/db");
+const { transaction } = IDBDatabase.prototype;
+afterEach(() => {
+  IDBDatabase.prototype.transaction = transaction;
+  setWho(undefined);
+});
+
+/** The comments of a Hand on the screen, with nobody in: how to write one and to take the screen away. */
+async function commentsOf(handId: string) {
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const { Comments } = await import("./Comments");
+  const box = document.createElement("div");
+  document.body.appendChild(box);
+  const root = createRoot(box);
+  const wait = (ms = 50) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+  await act(async () => root.render(<Comments hand={{ chainId: 31337, core: at("c0"), handId }} />));
+  await wait();
+  return {
+    wait,
+    say: async (value: string) => {
+      const field = box.querySelector('[data-testid="hand-comment-input"]')! as unknown as Record<string, { onChange: (event: unknown) => void }>;
+      await act(async () => field[Object.keys(field).find((key) => key.startsWith("__reactProps$"))!]!.onChange({ target: { value }, currentTarget: { value } }));
+      await act(async () => void box.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    },
+    close: () => act(async () => root.unmount()),
+  };
+}
+
+test("a comment goes once though the device's store never answers", async () => {
+  await db.openDb();
+  const page = await commentsOf("8");
+  const asked = () => ({});
+  IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ put: asked, get: asked, getAll: asked }) }) as unknown as IDBTransaction;
+  said.length = 0;
+  await page.say("Is it far?");
+  // One more while the first waits for the store goes nowhere.
+  await page.say("Is it far?");
+  for (let n = 0; n < (2 * STORE_WAIT_MS + 2_000) / 50 && said.length === 0; n++) await page.wait();
+  expect(said).toHaveLength(1);
+  refuse!();
+  await page.wait();
+  expect(said).toHaveLength(1);
+  await page.close();
+}, 30_000);
+
+test("a key kept for the Hand that the store gave too late is not lost to the one made meanwhile", async () => {
+  const kept = { hand: db.handKey(31337, at("c0"), "9"), secret: `0x${"7a".repeat(32)}` as Hex };
+  await db.put("voices", kept);
+  const page = await commentsOf("9");
+  // The first thing asked of the store from here on gets no answer, the rest do.
+  IDBDatabase.prototype.transaction = () => {
+    IDBDatabase.prototype.transaction = transaction;
+    return { objectStore: () => ({ get: () => ({}) }) } as unknown as IDBTransaction;
+  };
+  said.length = 0;
+  await page.say("Is it far?");
+  for (let n = 0; n < (2 * STORE_WAIT_MS + 2_000) / 50 && said.length === 0; n++) await page.wait();
+  expect(said).toHaveLength(1);
+  expect(said[0]).not.toBe(kept.secret);
+  expect(await db.get("voices", kept.hand)).toEqual(kept);
+  await page.close();
+}, 30_000);
 
 test("a comment not said and the name chosen for it go with the account that leaves; one begun before anyone is in stays", async () => {
   const { createRoot } = await import("react-dom/client");
