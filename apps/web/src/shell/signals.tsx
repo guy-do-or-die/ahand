@@ -1,5 +1,5 @@
 import { CORE_ABI, DATA_FORMAT, findLaterHands, giveHash, handLogsAt, LATER_HANDS_BATCH, LATER_HANDS_CAP, mintRaiseCall, mintShakeCall, mintThankCall, namesAuthor, readHand, routeOf, type Call, type CoreHand, type HandRecord, type SignalsList } from "@ahand/sdk";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { encodeAbiParameters, isAddressEqual, keccak256, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { config } from "../config";
@@ -8,7 +8,8 @@ import { t, useLang } from "../i18n";
 import { TID } from "../testids";
 import { exactMoney } from "../screens/raise/exact";
 import { count } from "../ui/format";
-import { useLens, Dots, Proof, day } from "../ui";
+import { useLens, useOpenOne, Dots, Proof, day } from "../ui";
+import { calm, drawIn, reveal } from "../ui/reveal";
 import type { DownOn } from "../screens/down/why";
 import { SignalRing } from "../ui/SignalRing";
 import type { Probe } from "../chain/finality";
@@ -647,8 +648,21 @@ function TakeThank({ mine, ...recording }: { mine: Mine } & Recording) {
 export function SignalsRow({ read, lens, facts, mine, account }: { read: SignalsRead | undefined; lens: boolean; facts?: HandFacts | undefined; mine?: Mine | undefined; /** Whose sheet it is: their 👎 opens the 👎 put on them, with their words. */ account?: Address | undefined }) {
   // The disc whose line is open, and whether it carried what waits when it was pressed: that press records it.
   const [pressed, setPressed] = useState<{ id: bigint; record: boolean }>();
-  // The 👎 put on the account stand under their 👎 once it is pressed.
-  const [downs, setDowns] = useState(false);
+  // The 👎 put on the account stand under their 👎 once it is pressed, drawn in and brought into
+  // view, and kept there while they are read (ui/open-one.ts).
+  const downs = useOpenOne("downs", { local: true, grows: true });
+  // A disc's line is drawn in and brought into view with the disc, on the press that opens it or
+  // moves it to another disc (ui/reveal.ts); a press that shuts it moves nothing.
+  const lineId = useId();
+  const line = useRef<HTMLDivElement>(null);
+  const disc = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const head = disc.current;
+    disc.current = null;
+    if (!head || !line.current || pressed === undefined) return;
+    drawIn(line.current);
+    reveal(head, line.current, { smooth: !calm() });
+  }, [pressed?.id]);
   const [going, setGoing] = useState(false);
   const rows = rowsOf(read);
   const gestures = rows.filter(({ row }) => !comesAtSum(row));
@@ -676,7 +690,7 @@ export function SignalsRow({ read, lens, facts, mine, account }: { read: Signals
           // Someone's 👎 opens the 👎 put on them; there is nothing to open while none was.
           if (row.id === SIGNAL_DOWN && account && held !== undefined && held + (read?.downed ?? 0n) > 0n)
             return (
-              <button key={row.key} type="button" className="ah-sum ah-sum--press" aria-label={`${t(row.key)}: ${said(held)}`} aria-expanded={downs} data-signal={row.hand} data-testid={TID.shell.personDownPress} onClick={() => setDowns((now) => !now)}>
+              <button key={row.key} ref={downs.headRef} type="button" className="ah-sum ah-sum--press" aria-label={`${t(row.key)}: ${said(held)}`} aria-expanded={downs.open} aria-controls={downs.open ? downs.id : undefined} data-signal={row.hand} data-testid={TID.shell.personDownPress} onClick={downs.toggle}>
                 {ring}
                 <span className="ah-label ah-sum__words m-0">{words}</span>
               </button>
@@ -689,27 +703,36 @@ export function SignalsRow({ read, lens, facts, mine, account }: { read: Signals
           );
         })}
       </div>
-      {downs && account ? <DownsLine account={account} lens={lens} /> : null}
+      {downs.open && account ? (
+        <div {...downs.body}>
+          <DownsLine account={account} lens={lens} />
+        </div>
+      ) : null}
       {facts ? <p className="ah-label m-0">{t("common.person.signals.facts", { raised: facts.raised, thanked: facts.thanked, returned: facts.returned })}</p> : null}
       <div className="ah-signals__row">
         {gestures.map(({ row, count: held }, at) => {
           const more = waits(row).length;
+          const open = picked?.row.id === row.id;
+          // A press that records what waits is a press (`aria-pressed`); one that only opens the disc's line under the row opens it (`aria-expanded`).
+          const records = open ? pressed!.record : more > 0;
           return (
             <button
               key={row.key}
               type="button"
               className="ah-signal"
-              aria-pressed={picked?.row.id === row.id}
+              {...(records ? { "aria-pressed": open } : { "aria-expanded": open })}
+              aria-controls={open ? lineId : undefined}
               aria-label={`${t(row.key)}: ${said(held)}${more > 0 ? `. ${t("common.person.signals.waiting", { marks: `${more} ${row.hand}` })}` : ""}`}
               data-signal={row.hand}
               // The right half of the row is turned round, as 👎 is over it: its hands stand out to the right, so the row leans to neither side.
               data-turned={at >= gestures.length / 2 ? "" : undefined}
               aria-busy={going && picked?.row.id === row.id ? true : undefined}
-              onClick={() => {
+              onClick={(event) => {
                 // A recording on its way keeps its disc: the row waits for it.
                 if (going) return;
                 // The press that shuts a line never sends: what waits may have come to the disc after the line was opened, and a refusal may stand in it.
-                setPressed(pressed?.id === row.id ? undefined : { id: row.id, record: more > 0 });
+                disc.current = open ? null : event.currentTarget;
+                setPressed(open ? undefined : { id: row.id, record: more > 0 });
               }}
             >
               <SignalRing out={row.hand}>
@@ -734,7 +757,7 @@ export function SignalsRow({ read, lens, facts, mine, account }: { read: Signals
           words belong to it without naming its hand again. In the viewer's own sheet a recording
           that is on its way, or did not go, is said in the same place. */}
       {picked ? (
-        <div className="ah-signals__said" style={{ "--at": gestures.length > 1 ? pickedAt / (gestures.length - 1) : 0 } as CSSProperties} data-testid={TID.shell.personSignalSaid} data-value={picked.row.hand}>
+        <div ref={line} id={lineId} className="ah-signals__said" style={{ "--at": gestures.length > 1 ? pickedAt / (gestures.length - 1) : 0 } as CSSProperties} data-testid={TID.shell.personSignalSaid} data-value={picked.row.hand}>
           <div className="flex min-w-0 flex-col gap-1">
             <p className="ah-label m-0" role="status">
               <span className="ah-signals__name">{t(picked.row.key)}</span>

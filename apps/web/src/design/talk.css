@@ -685,7 +685,8 @@ dialog.ah-sheet .ah-sheet__panel {
   flex-grow: calc(1 - var(--at, 0));
 }
 /* The gesture whose words stand under the row: a deeper disc. */
-.ah-signal[aria-pressed="true"] .ah-ring__disc {
+.ah-signal[aria-pressed="true"] .ah-ring__disc,
+.ah-signal[aria-expanded="true"] .ah-ring__disc {
   fill: var(--ink-a16);
 }
 .ah-signal__count {
