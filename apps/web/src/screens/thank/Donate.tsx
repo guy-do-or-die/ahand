@@ -1,5 +1,5 @@
 import { COUNT_UNIT, donationCalls, donationCounts, donationOf, mintGiveCall, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type DonationStep, type Give, type SignalsList } from "@ahand/sdk";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useChainStatus, useCost, useHand } from "../../chain";
@@ -13,7 +13,7 @@ import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { ActButton, addrsIn, Carried, CostLine, ErrorBand, OPENED, Proof, Row, StepList, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
-import { calm, follow, reveal } from "../../ui/reveal";
+import { calm, drawIn, follow, reveal } from "../../ui/reveal";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { baresTitle, countAfter } from "../down/model";
@@ -160,17 +160,19 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const cost = useCost(ready ? plan.live!.calls : undefined, ready ? account : undefined, chainId);
   const refused = cost.status === "refused" || cost.status === "failed";
 
-  // Opened by a press: what opened under the row is brought into view with the row (ui/reveal.ts),
-  // and kept there while it grows, until the reader moves the page. Sent by one: the row's head,
-  // then the line that says what went, is in the window and clear of the strip, wherever the page
-  // was left (the form that was pressed is gone by then).
+  // Opened by a press: what opened under the row is drawn in and brought into view with the row
+  // before the frame is drawn (ui/reveal.ts), and kept there while it grows, until the reader moves
+  // the page. Sent by one: the row's head, then the line that says what went, is in the window and
+  // clear of the strip, wherever the page was left (the form that was pressed is gone by then).
   const head = useRef<HTMLDivElement>(null);
+  const partId = useId();
   const done = outcome?.kind === "done";
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pressed || !up.current || done) return;
     const row = head.current;
     const part = row?.nextElementSibling;
     if (!row || !(part instanceof HTMLElement)) return;
+    drawIn(part);
     reveal(row, part, { smooth: !calm() });
     return follow(row, part, !calm());
   }, [pressed, up.current, done]);
@@ -291,16 +293,16 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     <div className={open ? `${OPENED} flex flex-col` : "flex flex-col"} data-testid={TID.thank.fund} data-value={pays ? "money" : "signals"}>
       <div ref={head} className={pressed ? "ah-rests" : undefined}>
         {/* Why anyone would: the money is counted toward the 👍 in their sheet. Said on the row itself, so the shut row is not a bare request for money. */}
-        <Row label={label} {...(pays && half > 0n ? { value: <span data-testid={TID.thank.fundWhy}>{t("thank.fund.toward")}</span> } : {})} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
+        <Row label={label} {...(pays && half > 0n ? { value: <span data-testid={TID.thank.fundWhy}>{t("thank.fund.toward")}</span> } : {})} expanded={open} {...(open ? { controls: partId } : {})} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
       </div>
       {open && formed && broke ? (
-        <p className="ah-note m-0 pt-2" data-testid={TID.thank.fundError} data-value="none">
+        <p id={partId} className="ah-note m-0 pb-3 pt-2" data-testid={TID.thank.fundError} data-value="none">
           {t("thank.fund.none", { have: sum(balance), amount: exact })}
         </p>
       ) : open && !up.current && !sending && !followed ? (
-        <p className="ah-label m-0 pt-2">{t(purse.error || money.error ? "common.error.offline" : "common.loading")}</p>
+        <p id={partId} className="ah-label m-0 pb-3 pt-2">{t(purse.error || money.error ? "common.error.offline" : "common.loading")}</p>
       ) : open ? (
-        <div className="flex flex-col gap-4 pt-2">
+        <div id={partId} className="flex flex-col gap-4 pb-3 pt-2">
           {formed ? (
             <>
               <FundPick
