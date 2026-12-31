@@ -214,8 +214,10 @@ const ru: Record<string, string> = {
 
   // What if the site is gone?
   "What if the site is gone?": "Что, если сайта не станет?",
-  "The money stays in the contract, which needs no site. With an account in your own crypto app you can still thank, send the reward back and take out what waits for you: from a saved copy of aHand, an exit page or a block explorer. An account opened by email, a social account or a passkey works only on the site. Once time is up, anyone can send the reward back. Save the copy now, from [ahand.in/without-us](https://www.ahand.in/without-us).":
-    "Деньги остаются в контракте, а ему сайт не нужен. Если аккаунт в вашем собственном криптоприложении, вы и без сайта сможете поблагодарить, вернуть награду и забрать то, что вас ждёт: из сохранённой копии aHand, со страницы выхода или через обозреватель блоков. Аккаунт, в который входят по почте, через соцсеть или passkey, работает только на сайте. Когда срок вышел, вернуть награду может кто угодно. Сохраните копию сейчас: [ahand.in/without-us](https://www.ahand.in/without-us).",
+  "The money stays in the contract, which needs no site. With an account in your own crypto app you can still thank while the hand is open, send the reward back and take out what waits for you: from a saved copy of aHand, an exit page or a block explorer. An account opened by email, a social account or a passkey works only on the site. Once time is up, anyone can send the reward back.":
+    "Деньги остаются в контракте, а ему сайт не нужен. Если аккаунт в вашем собственном криптоприложении, вы и без сайта сможете поблагодарить, пока рука открыта, вернуть награду и забрать то, что вас ждёт: из сохранённой копии aHand, со страницы выхода или через обозреватель блоков. Аккаунт, в который входят по почте, через соцсеть или passkey, работает только на сайте. Когда срок вышел, вернуть награду может кто угодно.",
+  "Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. Opened as a file it shows everything, but a crypto app in the browser may not see it: the copy says what to do then.":
+    "Сохраните копию сейчас, с [ahand.in/without-us](https://ahand.in/without-us), и один раз попробуйте. Открытая как файл, она всё показывает, но криптоприложение в браузере может её не увидеть: что тогда делать, сказано в самой копии.",
   "Without the site": "Без сайта",
   "Block explorer": "Обозреватель блоков",
   "A public website that can call the contract": "Общедоступный сайт, который умеет обращаться к контракту",
