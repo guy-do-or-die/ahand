@@ -6,7 +6,7 @@ import type { Checked, CoreEvent, HandNow } from "../check.ts";
 import { MAX_BODY, domainOf, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
 import { TELL_MS, teller } from "../tell.ts";
-import { boardOf, handAt, keepSaid, MOST, saidOf, threadOf, whyHolds, whyNotSaid, WHY_MARK, type Talk } from "../talk.ts";
+import { boardOf, handAt, keepSaid, MOST, saidOf, threadOf, whyHolds, whyNotSaid, whySaid, WHY_MARK, type Talk } from "../talk.ts";
 import { keccak256, stringToBytes } from "viem";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
@@ -192,6 +192,15 @@ describe("the board and its comments", () => {
     expect(whyHolds({ handId: 3n, textHash }, "84532/0xc0/3", "ghosted")).toBe(false);
     expect(whyHolds({ handId: 3n, textHash: `0x${"0".repeat(64)}` }, "84532/0xc0/3", WHY_MARK)).toBe(false);
     expect(whyHolds(undefined, "84532/0xc0/3", `${WHY_MARK}ghosted`)).toBe(false);
+  });
+
+  test("a 👎's why stands once under its post, however often its words come again", () => {
+    const place = { tx: `0x${"ab".repeat(32)}`, log: 2 };
+    const kept = talk({ comments: { QmOver: [{ id: "w", publication: {}, down: place }] } });
+    expect(whySaid(kept, "QmOver", place)).toBe(true);
+    expect(whySaid(kept, "QmOver", { ...place, tx: place.tx.toUpperCase().replace("0X", "0x") })).toBe(true);
+    expect(whySaid(kept, "QmOver", { ...place, log: 3 })).toBe(false);
+    expect(whySaid(kept, "QmOne", place)).toBe(false);
   });
 
   test("a comment that comes twice is kept once", () => {

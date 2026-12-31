@@ -77,6 +77,11 @@ export function whyHolds(down: DownRead | undefined, hand: string, content: unkn
   return hand.split("/")[2] === down.handId.toString() && down.textHash !== `0x${"0".repeat(64)}` && textCommitOf(words).toLowerCase() === down.textHash.toLowerCase();
 }
 
+/** Whether a comment under the post already says the why of the 👎 at this place: one why a 👎, however often its words come again. */
+export function whySaid(talk: Talk, cid: unknown, place: DownPlace): boolean {
+  return (talk.comments?.[String(cid)] ?? []).some((said) => said.down !== undefined && said.down.tx.toLowerCase() === place.tx.toLowerCase() && said.down.log === place.log);
+}
+
 /** The Hand a post stands for, by its CID. */
 export function handAt(talk: Talk, cid: unknown): string | undefined {
   return Object.entries(talk.posts).find(([, post]) => post.cid === cid)?.[0];

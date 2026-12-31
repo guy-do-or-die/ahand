@@ -13,7 +13,7 @@ import { bsoResolver, handsOf, type Checked } from "./check.ts";
 import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
 import { teller } from "./tell.ts";
-import { boardOf, handAt, keepSaid, saidOf, threadOf, whyHolds, whyNotSaid, type DownPlace, type Talk } from "./talk.ts";
+import { boardOf, handAt, keepSaid, saidOf, threadOf, whyHolds, whyNotSaid, whySaid, type DownPlace, type Talk } from "./talk.ts";
 import { watcher, type Post } from "./watch.ts";
 
 const DATA = process.env.DATA ?? "/data";
@@ -211,7 +211,7 @@ async function say(publication: Record<string, unknown>, raiser?: string, down?:
   // A 👎's why is proven by its own receipt before anything else is asked of it.
   const hand = handAt(state, publication.postCid);
   const proven = down !== undefined && hand !== undefined && whyHolds(await hands.down(down.tx, down.log).catch(() => undefined), hand, publication.content);
-  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication, proven) : "not-a-comment";
+  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication, proven) ?? (proven && whySaid(state, publication.postCid, down) ? "why-said" : undefined) : "not-a-comment";
   if (why) return { ok: false, reason: why };
   fromDoor.add(signature);
   if (proven) provenAtDoor.add(signature);
