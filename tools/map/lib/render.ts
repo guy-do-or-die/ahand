@@ -382,7 +382,7 @@ class Renderer {
     if (!this.entry(item.entry).details) return "";
     const s = this.strings(item.entry);
     const levels = { ...this.config.levels, ...this.entry(item.entry).levels };
-    const level = "view" in item ? (levels[item.view._type] ?? Object.entries(levels).find(([tag]) => item.view.tags?.includes(tag))?.[1]) : undefined;
+    const level = "view" in item ? (Object.entries(levels).find(([tag]) => item.view.tags?.includes(tag))?.[1] ?? levels[item.view._type]) : undefined;
     const up = "view" in item ? this.up(item) : undefined;
     return `<p class="crumb">${[item.group && esc(item.group), level && esc(level), up && `<a href="#${esc(up.id)}" title="${esc(s.up)}">↑ ${esc(up.title)}</a>`].filter(Boolean).join(" <span>·</span> ")}</p>`;
   }
