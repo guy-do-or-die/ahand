@@ -1,0 +1,88 @@
+// Tools, tests, the ways out without the site, and the written pages: tools/, tests/, docs/.
+model {
+  extend ahand {
+    tools = tool 'Command line' {
+      summary 'The site’s work from a clone: inspect, pass on, verify, thank calldata'
+      technology 'bun tools/ahand.ts'
+      metadata {
+        code 'tools'
+        docs 'docs/links.md'
+      }
+    }
+    copy = app 'Saved copy' {
+      summary 'ahand.html: the whole app in one file, with no site at all'
+      metadata {
+        code 'apps/web/pack.ts'
+        docs 'docs/without-the-site.md'
+      }
+    }
+    exitpage = app 'Exit page' {
+      summary 'exit.html: thank, send back and take out with any RPC and a wallet'
+      metadata {
+        code 'apps/web/exit'
+        docs 'docs/without-the-site.md'
+      }
+    }
+    exitsh = tool 'Exit script' {
+      summary 'ahand.sh: the same money actions from a terminal, with cast'
+      metadata {
+        code 'contracts/exit'
+        docs 'contracts/exit/README.md'
+      }
+    }
+    contracttests = tool 'Contract tests' {
+      summary 'Behaviour, invariants, symbolic checks, Base forks, gas price lists'
+      technology 'forge, Halmos, Echidna'
+      metadata {
+        code 'contracts/test'
+        docs ['docs/evidence.md', 'docs/50-implementation/testing.md']
+      }
+    }
+    scenarios = tool 'Demo and scenarios' {
+      #local
+      summary 'Plays the use cases in a browser, records videos, walks the hand model'
+      technology 'tests/demo, Playwright'
+      metadata {
+        code 'tests/demo'
+        docs ['tests/demo/README.md', 'tests/demo/CATALOGUE.md']
+      }
+    }
+    e2e = tool 'End-to-end tests' {
+      #local
+      summary 'Drives the app on a stand: smoke, guards, a fork of the test chain'
+      technology 'tests/e2e, Playwright'
+      metadata {
+        code 'tests/e2e'
+      }
+    }
+    pages = library 'Written pages' {
+      summary 'docs/: how it works, the glossary, the whitepaper and this map'
+      technology 'Markdown'
+      metadata {
+        code 'docs'
+        docs ['docs/README.md', 'docs/whitepaper/whitepaper.en.md']
+      }
+    }
+  }
+
+  raiser -> ahand.copy 'opens with no site'
+  raiser -> ahand.exitpage 'opens with no site'
+  raiser -> ahand.exitsh 'runs'
+  raiser -> explorer 'fills a form in'
+  ahand.copy -> ahand.contracts.core 'thank, send back, take out'
+  ahand.exitpage -> ahand.contracts.core 'thank, send back, take out'
+  ahand.exitsh -> ahand.contracts.core 'thank, send back, take out'
+  explorer -> ahand.contracts.core 'calls'
+  ahand.web.keeper -> ahand.copy 'builds'
+  ahand.web.keeper -> ahand.exitpage 'builds'
+  ahand.tools -> ahand.contracts.core 'reads and builds calls'
+  ahand.tools -> ahand.sdk 'uses the source of'
+
+  ahand.scenarios -> ahand.stand 'plays on'
+  ahand.e2e -> ahand.stand 'runs against'
+  ahand.contracttests -> ahand.contracts 'tests'
+  ahand.gate -> ahand.contracttests 'runs'
+  ahand.gate -> ahand.pages 'checks links and words of'
+  ahand.ci -> ahand.contracttests 'runs'
+  ahand.ci -> ahand.scenarios 'runs'
+}

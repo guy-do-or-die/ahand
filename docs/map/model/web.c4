@@ -1,0 +1,142 @@
+// The web app, apps/web: a static app. Its state is the chain, public relays and the browser.
+model {
+  extend ahand {
+    web = app 'Web app' {
+      summary 'Where people raise, pass on, answer, thank and take money out'
+      technology 'React, Vite, viem'
+      description '''
+        A static app, the same for everyone. It keeps no accounts or database of ours: what it knows
+        is on the chain, on public relays and in the browser.
+      '''
+      metadata {
+        code 'apps/web'
+        docs ['docs/app.md', 'docs/phone.md']
+        down 'Money still moves: the saved copy, the exit page, a block explorer or a script.'
+      }
+
+      entry = component 'Entry and links' {
+        summary 'Takes a link’s secret out of the address bar and picks the screen'
+        metadata {
+          code ['apps/web/src/main.tsx', 'apps/web/src/app.tsx', 'apps/web/src/routes.ts', 'apps/web/src/link-intake.ts']
+        }
+      }
+      screens = component 'Action screens' {
+        summary 'Raise, hand page, pass on, answer, thank, my hands, waiting, 👎'
+        metadata {
+          code 'apps/web/src/screens'
+          docs 'docs/app.md'
+        }
+      }
+      reading = component 'Reading pages' {
+        summary 'Start page, open hands, people, passport, “without us”, Handy'
+        metadata {
+          code ['apps/web/src/screens/landing', 'apps/web/src/screens/proof', 'apps/web/paper']
+        }
+      }
+      shell = component 'Frame and UI kit' {
+        summary 'Header, account sheet, controls, English and Russian words, the Handy chat'
+        metadata {
+          code ['apps/web/src/shell', 'apps/web/src/ui', 'apps/web/src/design', 'apps/web/src/i18n']
+          docs ['docs/phone.md', 'docs/glossary.md']
+        }
+      }
+      config = component 'Configuration' {
+        summary 'One checked JSON per network: contracts, relays, services'
+        metadata {
+          code ['apps/web/src/config', 'apps/web/deploy.ts']
+          docs 'docs/public-test-deployment.md'
+        }
+      }
+      chain = component 'Chain access' {
+        summary 'Reads the chain, follows blocks, asks Core if an answer holds'
+        metadata {
+          code 'apps/web/src/chain'
+        }
+      }
+      login = component 'Login and wallets' {
+        summary 'Privy, a browser wallet or the Farcaster app’s wallet'
+        metadata {
+          code ['apps/web/src/wallet/ConnectSheet.tsx', 'apps/web/src/wallet/privy.ts', 'apps/web/src/miniapp.ts']
+        }
+      }
+      send = component 'Sending and fees' {
+        summary 'Turns a press into a transaction, follows it, picks who pays'
+        metadata {
+          code ['apps/web/src/wallet/send.ts', 'apps/web/src/wallet/userop.ts', 'apps/web/src/wallet/free.ts']
+          docs ['docs/sponsor.md', 'docs/runbook.md']
+        }
+      }
+      store = component 'Device store and keys' {
+        summary 'IndexedDB, sealed for the account; link and inbox keys'
+        metadata {
+          code 'apps/web/src/store'
+          docs 'docs/app.md'
+        }
+      }
+      messaging = component 'Relay messaging' {
+        summary 'Sends and reads sealed answers, replies, copies and short links'
+        metadata {
+          code ['apps/web/src/screens/give', 'apps/web/src/short.ts', 'apps/web/src/store/copies.ts']
+          docs 'docs/delivery.md'
+        }
+      }
+      alerts = component 'Notifications' {
+        summary 'Leaves a watch on the relays and tells the notify server'
+        metadata {
+          code ['apps/web/src/notify.ts', 'apps/web/src/push-worker.ts']
+          docs 'docs/notify.md'
+        }
+      }
+      tally = component 'Counts' {
+        summary 'Nameless daily counters: screens, steps, errors, speed'
+        metadata {
+          code ['apps/web/src/count.ts', 'apps/web/src/count-crash.ts']
+          docs 'docs/count.md'
+        }
+      }
+      lists = component 'Open lists and names' {
+        summary 'Public hands and comments from the open list, and account names'
+        metadata {
+          code ['apps/web/src/lists.ts', 'apps/web/src/bitsocial.ts', 'apps/web/src/names.ts']
+        }
+      }
+      keeper = component 'Keeper' {
+        summary 'Keeps the site in the browser; builds the saved copy and exit page'
+        metadata {
+          code ['apps/web/keep', 'apps/web/pack.ts', 'apps/web/exit']
+          docs 'docs/without-the-site.md'
+        }
+      }
+    }
+  }
+
+  raiser -> ahand.web 'raises a hand, thanks'
+  passer -> ahand.web 'passes a hand on'
+  helper -> ahand.web 'answers “I can help”'
+
+  ahand.web.entry -> ahand.web.screens 'opens'
+  ahand.web.entry -> ahand.web.reading 'opens'
+  ahand.web.screens -> ahand.web.shell 'is drawn inside'
+  ahand.web.config -> ahand.web.chain 'names chain, contracts'
+  ahand.web.screens -> ahand.web.chain 'reads hands'
+  ahand.web.screens -> ahand.web.send 'sends actions'
+  ahand.web.screens -> ahand.web.store 'keeps records'
+  ahand.web.screens -> ahand.web.messaging 'sends answers'
+  ahand.web.reading -> ahand.web.chain 'reads and proves'
+  ahand.web.reading -> ahand.web.lists 'shows lists'
+  ahand.web.shell -> ahand.web.login 'opens login'
+  ahand.web.send -> ahand.web.login 'asks the account'
+  ahand.web.send -> ahand.web.chain 'follows each send'
+  ahand.web.store -> ahand.web.login 'asks to unlock keys'
+  ahand.web.messaging -> ahand.web.store 'queues and keeps'
+  ahand.web.messaging -> ahand.web.alerts 'reports what it sent'
+
+  ahand.web.login -> privy 'logs in'
+  ahand.web.login -> farcaster 'uses its wallet inside it'
+  ahand.web.send -> usdcfees 'pays the fee in USDC'
+  ahand.web.messaging -> relays 'sends and reads sealed notes'
+  ahand.web.alerts -> relays 'leaves watches'
+  ahand.web.alerts -> push 'subscribes to'
+  ahand.web.lists -> names 'asks names'
+  ahand.web.shell -> handy 'asks questions'
+}

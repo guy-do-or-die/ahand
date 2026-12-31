@@ -1,0 +1,76 @@
+// The site's own functions. Every one is optional: with all of them off, money still moves.
+model {
+  extend ahand {
+    functions = server 'Site functions' {
+      summary 'Optional: previews, notifications, free sends and counters'
+      technology 'Vercel Functions'
+      description '''
+        Built from their own apps and served beside the static app. Each can be switched off in the
+        site's configuration; money moves without all of them.
+      '''
+
+      preview = server 'View server' {
+        summary 'Gives a hand’s link its title and picture in a chat'
+        technology 'Vercel Function'
+        description '''
+          Reads the hand and, for a short link, its record on the relays, then draws a 1200 × 630 card.
+          A preview never holds a link's secret: that part of the address stays in the browser.
+        '''
+        metadata {
+          code 'apps/view'
+          docs 'docs/view.md'
+          down 'Only link previews stop; any static host can serve the app.'
+        }
+      }
+      notify = server 'Notify server' {
+        summary 'Rings a person when an answer, a reply or thanks arrive'
+        technology 'Vercel Function'
+        metadata {
+          code 'apps/notify'
+          docs 'docs/notify.md'
+          down 'Nobody is rung; the app still shows everything.'
+        }
+      }
+      sponsor = server 'Sponsor server' {
+        summary 'Pays the fee of a raise with no reward and of its thanks, up to a daily cap'
+        technology 'Vercel Function, own bundler'
+        metadata {
+          code 'apps/sponsor'
+          docs 'docs/sponsor.md'
+          down 'The app shows the cost and the person pays it.'
+        }
+      }
+      count = server 'Count server' {
+        summary 'Adds up nameless daily counters; no cookies, no identities'
+        technology 'Vercel Function'
+        metadata {
+          code 'apps/count'
+          docs 'docs/count.md'
+          down 'Counts are lost; nothing else changes.'
+        }
+      }
+    }
+    testsite = server 'Test site' {
+      summary 'The same app, view and sponsor on Base Sepolia, for trying things'
+      technology 'test.ahand.in'
+      metadata {
+        code 'apps/test-site'
+        docs 'docs/public-test-deployment.md'
+      }
+    }
+  }
+
+  ahand.web.alerts -> ahand.functions.notify 'posts what was sent'
+  ahand.web.tally -> ahand.functions.count 'sends counters'
+  ahand.web.send -> ahand.functions.sponsor 'asks for a free send'
+
+  messengers -> ahand.functions.preview 'asks for a preview'
+  ahand.functions.preview -> relays 'reads short links'
+  ahand.functions.notify -> relays 'reads wraps and watches'
+  ahand.functions.notify -> push 'sends Web Push'
+  ahand.functions.notify -> farcaster 'sends notifications'
+  ahand.functions.sponsor -> privy 'checks who asks'
+  ahand.functions.sponsor -> redis 'keeps the daily cap'
+  ahand.functions.count -> redis 'stores counters'
+  ahand.testsite -> ahand.web 'is a second build of'
+}

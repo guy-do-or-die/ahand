@@ -1,0 +1,185 @@
+// Entry "For people": one question a view, in the glossary's words (checked: tools/map/lib/rules.ts).
+views 'From raise to thanks' {
+  view people-what {
+    #people
+    title 'What is aHand?'
+    description '''
+      You raise a hand for what you need and put a reward on it. The hand travels from one person or
+      agent to the next until it reaches someone who can help. You thank the answer that helped, and
+      the reward is split along the way it came.
+    '''
+    link ../../../how-it-works.md 'How it works, step by step'
+
+    include raiser, passer, helper, ahand.web, ahand.contracts.core, relays
+
+    include ahand.web with {
+      title 'The aHand site'
+      description 'Raise, pass on, answer and thank, in the browser'
+      technology 'ahand.in'
+    }
+    include ahand.contracts.core with {
+      title 'The contract on Base'
+      description 'Holds each reward until thanks, or sends it back'
+      technology ''
+    }
+    include relays with {
+      title 'Relays'
+      description 'Carry sealed answers; no account there'
+      technology ''
+    }
+    include raiser -> ahand.web with { title 'raises a hand, says thanks' }
+    include helper -> ahand.web with { title 'answers “I can help”' }
+    include passer -> ahand.web with { title 'passes it on' }
+    include raiser -> passer with { title 'sends' }
+    include passer -> helper with { title 'passes on' }
+    include ahand.web -> ahand.contracts.core with { title 'keeps the reward there' }
+    include ahand.web -> relays with { title 'sends sealed answers' }
+    rank same { raiser, passer, helper }
+    autoLayout TopBottom 70 30
+  }
+
+  dynamic view people-raise {
+    #people
+    title 'How do I raise a hand?'
+    description 'Write what you need, choose a reward and how long the hand stays open, and get a link to send.'
+
+    raiser -> ahand.web 'writes what is needed, sets reward and time'
+    ahand.web -> raiser 'asks once to unlock links and replies'
+    ahand.web -> ahand.contracts.core 'puts the reward in the contract'
+    ahand.web -> raiser 'shows the link to send, and a short one'
+    raiser -> passer 'sends it to someone who may know'
+
+    include ahand.web with { title 'The aHand site' }
+    include ahand.contracts.core with { title 'The contract' }
+  }
+
+  dynamic view people-pass {
+    #people
+    title 'How does a hand reach someone who can help?'
+    description '''
+      It travels from account to account. Each pass is made on the page, with no account and at no
+      cost, and whoever passes it on may keep a share of the reward.
+    '''
+
+    raiser -> passer 'sends the link'
+    passer -> passer 'may pass it on again, keeping a share'
+    passer -> helper 'sends it to someone who knows'
+    helper -> ahand.web 'opens it: “Who could help?” — “Me”'
+
+    include ahand.web with { title 'The aHand site' }
+  }
+
+  dynamic view people-answer {
+    #people
+    title 'How does an answer get back?'
+    description '''
+      The answer travels sealed to the raiser. If no relay can be reached, the helper sends a link
+      back the way the hand came: it holds no secret.
+    '''
+    link ../../../delivery.md 'How answers travel'
+
+    helper -> ahand.web 'presses “I can help” and writes how'
+    ahand.web -> ahand.contracts.core 'checks the answer would be paid'
+    ahand.web -> relays 'sends it sealed, for the raiser only'
+    relays -> ahand.web 'hands it to the raiser’s page'
+    ahand.web -> raiser 'shows it; a notification if asked for'
+    raiser -> helper 'replies; held-back details then follow'
+
+    include ahand.web with { title 'The aHand site' }
+    include ahand.contracts.core with { title 'The contract' }
+    include relays with { title 'Relays' }
+  }
+
+  dynamic view people-thank {
+    #people
+    title 'Who gets the reward?'
+    description '''
+      The whole reward is split along the way the hand came: each pass keeps the share it chose and
+      the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34.
+    '''
+    link ../../../how-it-works.md 'The same example with numbers'
+
+    raiser -> ahand.web 'picks the answer and presses Thank'
+    ahand.web -> raiser 'shows who gets what'
+    ahand.web -> ahand.contracts.core 'thanks that answer'
+    ahand.contracts.core -> passer 'the share each pass kept'
+    ahand.contracts.core -> helper 'the rest of the reward'
+
+    include ahand.web with { title 'The aHand site' }
+    include ahand.contracts.core with { title 'The contract' }
+  }
+}
+
+views 'Money and safety' {
+  dynamic view people-money {
+    #people
+    title 'Where can the reward go?'
+    description '''
+      Only the ways below move it, and no one can change them: the contract has no owner. A payment
+      that cannot go through waits under “Waiting for you” until it is taken out.
+    '''
+
+    raiser -> ahand.contracts.core 'puts it in, on Raise'
+    ahand.contracts.core -> helper 'thanks: the rest to the helper'
+    ahand.contracts.core -> passer 'thanks: each pass’s share'
+    ahand.contracts.core -> raiser 'time’s up: all of it back'
+    helper -> ahand.contracts.core 'takes out what waits for them'
+
+    include ahand.contracts.core with { title 'The contract' }
+  }
+
+  dynamic view people-nobody {
+    #people
+    title 'What if nobody helps?'
+    description '''
+      Before time is up you may keep the hand open longer or add to the reward. After it, “Send the
+      reward back” returns the whole reward; anyone may press it, and it only goes to the raiser.
+    '''
+
+    raiser -> ahand.web 'may keep it open longer, or add to it'
+    anyone -> ahand.web 'once time’s up: “Send the reward back”'
+    ahand.web -> ahand.contracts.core 'asks for the reward back'
+    ahand.contracts.core -> raiser 'returns the whole reward'
+
+    include ahand.web with { title 'The aHand site' }
+    include ahand.contracts.core with { title 'The contract' }
+  }
+
+  view people-alone {
+    #people
+    title 'What if the site is gone?'
+    description '''
+      The money does not depend on the site. A saved copy of the app, a single exit page or a block
+      explorer can thank, send the reward back and take out.
+    '''
+    link ../../../without-the-site.md 'Without the site'
+
+    include raiser, ahand.copy, ahand.exitpage, explorer, ahand.contracts.core
+
+    include ahand.copy with {
+      title 'Saved copy of aHand'
+      description 'The whole app in one file, ahand.html'
+      technology ''
+    }
+    include ahand.exitpage with {
+      title 'Exit page'
+      description 'A small page, exit.html, for the three money actions'
+      technology ''
+    }
+    include explorer with {
+      title 'Block explorer'
+      description 'A public website that can call the contract'
+    }
+    include ahand.contracts.core with {
+      title 'The contract on Base'
+      description 'Holds the rewards; the site is not needed'
+      technology ''
+    }
+    include raiser -> ahand.copy with { title 'opens' }
+    include raiser -> ahand.exitpage with { title 'opens' }
+    include raiser -> explorer with { title 'opens' }
+    include ahand.copy -> ahand.contracts.core with { title 'thank, send back, take out' }
+    include ahand.exitpage -> ahand.contracts.core with { title 'thank, send back, take out' }
+    include explorer -> ahand.contracts.core with { title 'the same, field by field' }
+  }
+}

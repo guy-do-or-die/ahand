@@ -1,0 +1,34 @@
+// Where the public site runs. Addresses and providers of anything not public stay out of this file.
+specification {
+  deploymentNode host {
+    notation 'Where programs run'
+  }
+}
+deployment {
+  host vercelMain 'Vercel: ahand.in and every branch' {
+    instanceOf ahand.web
+    instanceOf ahand.functions.preview
+    instanceOf ahand.functions.notify
+    instanceOf ahand.functions.sponsor
+    instanceOf ahand.functions.count
+  }
+  host vercelTest 'Vercel: test.ahand.in' {
+    instanceOf ahand.testsite
+  }
+  host ownServer 'One small server of our own' {
+    instanceOf ahand.ownrelay
+    instanceOf ahand.listnode
+  }
+  host actions 'GitHub Actions' {
+    instanceOf ahand.watcher
+    instanceOf ahand.ci
+  }
+  host notDeployed 'Written, not deployed' {
+    instanceOf ahand.shortrelay
+  }
+  host chain 'Base' {
+    instanceOf ahand.contracts.core
+    instanceOf ahand.contracts.tip
+    instanceOf ahand.contracts.signals
+  }
+}

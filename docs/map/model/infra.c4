@@ -1,0 +1,99 @@
+// What aHand runs beside the site, and what checks and ships it: infra/ and .github/workflows.
+model {
+  extend ahand {
+    ownrelay = server 'Own relay' {
+      summary 'aHand’s Nostr relay, one of the six the app uses'
+      technology 'nostr-rs-relay, Docker'
+      metadata {
+        code 'infra/own-relay'
+        down 'The other relays still carry everything.'
+      }
+    }
+    listnode = server 'Open list node' {
+      summary 'The open list of public hands and their comments, checked against Core'
+      technology 'Bitsocial, Docker'
+      metadata {
+        code 'infra/bitsocial-node'
+        down 'The list and comments are missing; hands are not affected.'
+      }
+    }
+    shortrelay = server 'Short-link relay' {
+      #off
+      summary 'Keeps the first record for a key, so no one can get ahead of a link'
+      technology 'Bun, SQLite'
+      metadata {
+        code 'infra/short-relay'
+      }
+    }
+    watcher = server 'Watcher' {
+      summary 'Checks the site, services and Core’s money; opens an issue on trouble'
+      technology 'GitHub Actions cron'
+      metadata {
+        code ['infra/watch', '.github/workflows/watch.yml']
+        docs 'docs/watch.md'
+        down 'Trouble goes unnoticed until someone looks.'
+      }
+    }
+    stand = tool 'Local stand' {
+      #local
+      summary 'A whole aHand on one computer: chain, contracts, relay, site'
+      technology 'bun run stand, Anvil'
+      metadata {
+        code 'infra/stand'
+        docs 'README.md'
+      }
+    }
+    testrelay = tool 'Test relay' {
+      #local
+      summary 'A relay in memory, for stands and tests only'
+      metadata {
+        code 'infra/relay'
+      }
+    }
+    gate = tool 'Gate' {
+      #local
+      summary 'bun run check: every typecheck, test and guard, in order'
+      technology 'infra/gate'
+      metadata {
+        code 'infra/gate'
+        docs 'README.md'
+      }
+    }
+    ci = tool 'CI workflows' {
+      summary 'Run the checks, the screens atlas, videos and branch previews on GitHub'
+      technology 'GitHub Actions'
+      metadata {
+        code ['.github/workflows/check.yml', '.github/workflows/atlas.yml', '.github/workflows/gallery.yml', '.github/workflows/model.yml', '.github/workflows/branch-domains.yml']
+      }
+    }
+  }
+
+  ahand.web.messaging -> ahand.ownrelay 'uses as one relay'
+  ahand.web.lists -> ahand.listnode 'reads, offers, comments'
+  ahand.listnode -> ahand.contracts.core 'checks each post against'
+  ahand.listnode -> ahand.functions.notify 'tells of new comments'
+  ahand.listnode -> ahand.sdk 'reads hands with'
+  ahand.functions.notify -> ahand.listnode 'reads comments'
+
+  ahand.watcher -> ahand.web 'checks pages and build'
+  ahand.watcher -> ahand.contracts.core 'checks its money'
+  ahand.watcher -> ahand.functions.preview 'asks for a card'
+  ahand.watcher -> ahand.functions.notify 'asks if it is ready'
+  ahand.watcher -> ahand.functions.sponsor 'asks if it can pay'
+  ahand.watcher -> relays 'connects to'
+  ahand.watcher -> usdcfees 'asks'
+  ahand.watcher -> privy 'asks'
+  ahand.watcher -> github 'opens issues on'
+  ahand.watcher -> ahand.sdk 'reads hands with'
+
+  ahand.stand -> ahand.testrelay 'starts'
+  ahand.stand -> ahand.functions.preview 'serves the build through'
+  ahand.stand -> ahand.web 'builds and serves'
+  ahand.stand -> ahand.contracts 'deploys to its own chain'
+
+  maintainer -> ahand.gate 'runs before pushing'
+  maintainer -> ahand.stand 'works on'
+  ahand.ci -> github 'runs on'
+  ahand.ci -> vercel 'adds branch previews'
+  vercel -> ahand.web 'serves'
+}

@@ -1,0 +1,118 @@
+// The shared packages, packages/, and the parts of the SDK.
+model {
+  extend ahand {
+    sdk = library 'SDK' {
+      summary 'Makes, reads and checks hands and links, with no server'
+      technology '@ahand/sdk'
+      metadata {
+        code 'packages/sdk'
+        docs ['packages/sdk/README.md', 'docs/sdk.md', 'docs/links.md']
+      }
+
+      links = component 'Hand links' {
+        summary 'The link format, passing on, public, unlisted, hidden, short'
+        metadata {
+          code ['packages/sdk/src/link.ts', 'packages/sdk/src/address.ts', 'packages/sdk/src/short.ts']
+          docs 'docs/links.md'
+        }
+      }
+      keys = component 'Keys' {
+        summary 'One confirmation by the account gives link, inbox and store keys'
+        metadata {
+          code 'packages/sdk/src/keys.ts'
+          docs 'docs/links.md'
+        }
+      }
+      describe = component 'What a hand says' {
+        summary 'The words, their hash on chain, what each mode carries'
+        metadata {
+          code ['packages/sdk/src/data.ts', 'packages/sdk/src/describe.ts', 'packages/sdk/src/answer.ts']
+        }
+      }
+      route = component 'Signed route' {
+        summary 'Passes and answers: signing and offline checks in Core’s order'
+        metadata {
+          code ['packages/sdk/src/sign.ts', 'packages/sdk/src/verify.ts', 'packages/sdk/src/steps.ts']
+        }
+      }
+      reads = component 'Chain reads and costs' {
+        summary 'Reads Core by chain time, bounds logs, sizes the thank'
+        metadata {
+          code ['packages/sdk/src/client.ts', 'packages/sdk/src/chain.ts', 'packages/sdk/src/gas.ts']
+        }
+      }
+      tx = component 'Transactions' {
+        summary 'Builds calls for Core and Tip; never sends them'
+        metadata {
+          code ['packages/sdk/src/tx.ts', 'packages/sdk/src/usdcgas.ts', 'packages/sdk/src/money.ts']
+        }
+      }
+      passport = component 'Passport' {
+        summary 'Proves each fact of a hand against Core, also from a saved file'
+        metadata {
+          code 'packages/sdk/src/proof.ts'
+        }
+      }
+      marks = component 'Signals' {
+        summary 'Signals reads and calls, gifts to funds, 👎 and the signed reply'
+        metadata {
+          code ['packages/sdk/src/down.ts', 'packages/sdk/src/donation.ts', 'packages/sdk/src/reply.ts']
+        }
+      }
+      openlist = component 'Open list posts' {
+        summary 'How a public hand and a comment read in the open list'
+        metadata {
+          code 'packages/sdk/src/bitsocial.ts'
+        }
+      }
+    }
+    deliver = library 'Delivery' {
+      summary 'Sealed messages and short-link records over Nostr relays'
+      technology '@ahand/deliver'
+      metadata {
+        code 'packages/deliver'
+        docs 'docs/delivery.md'
+      }
+    }
+    abi = library 'ABIs and addresses' {
+      summary 'Contract interfaces and network addresses, generated from the build'
+      technology '@ahand/abi'
+      metadata {
+        code 'packages/abi'
+      }
+    }
+    card = library 'Hand card' {
+      summary 'One card for a hand, the same in a preview and on screen'
+      technology '@ahand/card'
+      metadata {
+        code 'packages/card'
+        docs 'docs/view.md'
+      }
+    }
+  }
+
+  ahand.sdk.links -> ahand.sdk.route 'carries'
+  ahand.sdk.links -> ahand.sdk.describe 'carries the words of'
+  ahand.sdk.keys -> ahand.sdk.links 'makes keys for'
+  ahand.sdk.route -> ahand.sdk.describe 'commits to'
+  ahand.sdk.tx -> ahand.sdk.route 'sends'
+  ahand.sdk.tx -> ahand.sdk.reads 'takes the costs from'
+  ahand.sdk.passport -> ahand.sdk.reads 'reads with'
+  ahand.sdk.passport -> ahand.sdk.route 'checks'
+  ahand.sdk.marks -> ahand.sdk.reads 'reads with'
+
+  ahand.sdk -> ahand.abi 'calls contracts by'
+  ahand.abi -> ahand.records 'is generated from'
+  ahand.deliver -> relays 'speaks to'
+
+  ahand.web -> ahand.sdk 'builds and checks with'
+  ahand.web -> ahand.deliver 'delivers with'
+  ahand.web -> ahand.abi 'reads addresses from'
+  ahand.web -> ahand.card 'draws'
+  ahand.functions.preview -> ahand.sdk 'reads hands with'
+  ahand.functions.preview -> ahand.card 'draws'
+  ahand.functions.preview -> ahand.deliver 'fetches short links with'
+  ahand.functions.notify -> ahand.sdk 'checks with'
+  ahand.functions.notify -> ahand.deliver 'opens wraps with'
+  ahand.functions.sponsor -> ahand.abi 'calls Core by'
+}

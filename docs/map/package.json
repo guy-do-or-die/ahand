@@ -1,0 +1,8 @@
+{
+  "name": "ahand-map",
+  "private": true,
+  "description": "The C4 map of aHand: the tool that lays its views out, installed only when the map is built or checked",
+  "devDependencies": {
+    "likec4": "1.62.0"
+  }
+}

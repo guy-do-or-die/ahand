@@ -1,0 +1,169 @@
+// How things happen, step by step.
+views 'How things happen' {
+  dynamic view dev-raise {
+    #dev
+    title 'What happens on Raise?'
+    description '''
+      The intent is kept on the device before anything is sent, so a reload finds the send again and
+      never sends it twice.
+    '''
+    link ../../../app.md 'Screen by screen'
+
+    raiser -> ahand.web 'writes the words; sets reward, time, mode'
+    ahand.web -> raiser 'asks for the keys confirmation'
+    ahand.web -> ahand.sdk 'derives keys, hashes the words'
+    ahand.web -> ahand.web 'keeps the intent on the device'
+    ahand.web -> ahand.contracts.core 'approve, then raise with the hash'
+    ahand.contracts.core -> ahand.web 'Raised: the hand’s number'
+    ahand.web -> relays 'stores the short link and a watch'
+    ahand.web -> raiser 'shows the link, short link and QR'
+  }
+
+  dynamic view dev-answer {
+    #dev
+    title 'How does an answer reach the raiser?'
+    description '''
+      No server of ours stores answers: they live on relays and on both devices. With no relay, the
+      answer goes back by hand as a link with no secret.
+    '''
+    link ../../../delivery.md 'Delivery'
+    link ../../../notify.md 'Notifications'
+
+    helper -> ahand.web 'presses “I can help” on a live link'
+    ahand.web -> ahand.contracts.core 'checkGive: would it be paid?'
+    ahand.web -> relays 'gift wrap to six relays; two acks count'
+    ahand.web -> ahand.functions.notify 'POST /api/notify/sent'
+    ahand.functions.notify -> relays 'reads the wrap and the watch'
+    ahand.functions.notify -> raiser 'rings: Web Push or Farcaster'
+    raiser -> ahand.web 'opens My hands and unlocks'
+    ahand.web -> relays 'reads the inbox; Core judges each'
+    raiser -> ahand.web 'replies with the hand’s reply key'
+    ahand.web -> helper 'releases held details on the reply'
+  }
+
+  dynamic view dev-thank {
+    #dev
+    title 'What happens on Thank?'
+    description '''
+      Core checks the whole route again and pays it in one call; a payout that fails waits in
+      `pending` and the rest is still paid.
+    '''
+    link ../../../core.md 'thank in Core'
+
+    raiser -> ahand.web 'opens an answer and presses Thank'
+    ahand.web -> ahand.contracts.core 'checkGive; sizes the worst gas'
+    ahand.web -> raiser 'shows every payout and any warning'
+    ahand.web -> ahand.contracts.core 'thank'
+    ahand.contracts.core -> passer 'each share kept on the way'
+    ahand.contracts.core -> helper 'the rest'
+    ahand.web -> ahand.web 'checks the receipt against the logs'
+    ahand.web -> ahand.functions.notify 'POST /api/notify/thanked'
+    ahand.functions.notify -> helper 'rings'
+  }
+
+  dynamic view dev-money {
+    #dev
+    title 'Where can money move?'
+    description '''
+      Core pays out by `thank`, `refund` and `withdraw` only. Tip and Signals never touch a reward:
+      they move the payer's own money.
+    '''
+    link ../../../core.md 'Core'
+    link ../../../limits.md 'What cannot be promised'
+
+    raiser -> ahand.contracts.core 'raise, fund: the reward goes in'
+    ahand.contracts.core -> passer 'thank: each kept share'
+    ahand.contracts.core -> helper 'thank: the rest'
+    ahand.contracts.core -> raiser 'refund: from expiry, anyone sends'
+    ahand.contracts.core -> ahand.contracts.core 'a failed payout waits in pending'
+    helper -> ahand.contracts.core 'withdraw: take out what waits'
+    raiser -> ahand.contracts.tip 'tip: own money, the same route'
+    raiser -> ahand.contracts.signals 'donate or 👎: own money, 1 %'
+    ahand.contracts.signals -> funds 'passes it on to a fund'
+  }
+
+  dynamic view dev-gas {
+    #dev
+    title 'Who pays the network fee?'
+    description '''
+      Three ways: ETH from the account, USDC through a paymaster, or aHand itself for a hand with no
+      reward. The fee never comes out of a reward.
+    '''
+    link ../../../sponsor.md 'The fee aHand pays, and its bounds'
+
+    ahand.web -> ahand.contracts.core 'any account: the fee in ETH'
+    ahand.web -> usdcfees 'Privy account: a UserOp, fee in USDC'
+    usdcfees -> ahand.contracts.core 'bundler lands it, paymaster takes USDC'
+    ahand.web -> ahand.functions.sponsor 'no reward: asks for a free send'
+    ahand.functions.sponsor -> ahand.contracts.core 'sends it itself, under a daily cap'
+  }
+
+  dynamic view dev-preview {
+    #dev
+    title 'How does a link get its title and picture?'
+    description '''
+      Hosting rewrites a hand's address to the view server, which answers robots and browsers alike.
+      A link's secret stays after `#` and never reaches it.
+    '''
+    link ../../../view.md 'The view server'
+
+    messengers -> ahand.functions.preview 'asks for the hand’s page'
+    ahand.functions.preview -> relays 'reads a short link’s record'
+    ahand.functions.preview -> ahand.contracts.core 'reads the hand and latest block'
+    ahand.functions.preview -> ahand.card 'draws a 1200 × 630 card'
+    ahand.functions.preview -> messengers 'title, words and picture'
+  }
+
+  dynamic view dev-lists {
+    #dev
+    title 'How does a public hand reach the open list?'
+    description '''
+      The list is a Bitsocial community run by a node of ours. It takes a post only after checking the
+      hand against Core; hands themselves need no list.
+    '''
+    link ../../../../infra/bitsocial-node/README.md 'The node'
+
+    ahand.web -> ahand.listnode 'offers a public hand after raising'
+    ahand.listnode -> ahand.contracts.core 'checks it on chain'
+    ahand.web -> ahand.listnode 'reads the list; posts comments'
+    ahand.listnode -> ahand.functions.notify 'tells of a new comment'
+    ahand.listnode -> ahand.contracts.core 'closes posts of ended hands'
+  }
+
+  view dev-alone {
+    #dev
+    title 'How does money move without the site?'
+    description '''
+      Every money action can be done with any RPC and no server of ours: a saved copy of the app, the
+      exit page, a script, or a block explorer.
+    '''
+    link ../../../without-the-site.md 'Without the site'
+
+    include raiser, ahand.copy, ahand.exitpage, ahand.exitsh, explorer, ahand.contracts.core
+    include raiser -> ahand.copy with { title 'opens' }
+    include raiser -> ahand.exitpage with { title 'opens' }
+    include raiser -> explorer with { title 'fills a form in' }
+    include ahand.copy -> ahand.contracts.core with { title 'thank, back, take out' }
+    include ahand.exitpage -> ahand.contracts.core with { title 'thank, back, take out' }
+    include ahand.exitsh -> ahand.contracts.core with { title 'the same, with cast' }
+    autoLayout TopBottom 90 30
+  }
+
+  dynamic view dev-failures {
+    #dev
+    title 'How does money still move when parts fail?'
+    description '''
+      With the site down the saved copy or the script does it; with the relays down the answer link
+      goes by hand. Only the chain itself can stop money.
+    '''
+    link ../../../runbook.md 'The runbook'
+
+    raiser -> ahand.copy 'site down: opens the saved copy'
+    ahand.copy -> ahand.contracts.core 'thank, send back, take out'
+    raiser -> ahand.exitsh 'or runs the script from a clone'
+    ahand.exitsh -> ahand.contracts.core 'the same actions'
+    helper -> raiser 'relays down: answer link by hand'
+    raiser -> ahand.web 'pastes it into /thank'
+    ahand.web -> ahand.contracts.core 'Core checks it and pays'
+  }
+}

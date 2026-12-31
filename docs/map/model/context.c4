@@ -1,0 +1,100 @@
+// Who uses aHand, and what it leans on that others run.
+model {
+  raiser = person 'Raiser' {
+    summary 'Needs something and raises a hand for it, with a reward if they like'
+  }
+  passer = person 'Whoever passes it on' {
+    summary 'Sends the hand on to someone who may know, and may keep a share'
+  }
+  helper = person 'Helper' {
+    summary 'Answers “I can help” and gets the reward when thanked'
+  }
+  anyone = person 'Anyone' {
+    summary 'Anyone with the link or the chain: may read, and may send a reward back'
+  }
+  maintainer = person 'Developer' {
+    summary 'Changes, checks and ships aHand'
+  }
+
+  base = external 'Base' {
+    summary 'The chain the contracts run on, reached through public RPCs'
+    technology 'chain 8453, tests on 84532'
+    metadata {
+      down 'Nothing that moves money works until it is back; a link still opens and reads.'
+    }
+  }
+  relays = external 'Public Nostr relays' {
+    summary 'Carry sealed answers, messages and short links; no account there'
+    technology 'Nostr, NIP-17'
+    metadata {
+      docs 'docs/delivery.md'
+      down 'Answers are not delivered in the app: the helper sends a link back by hand.'
+    }
+  }
+  privy = external 'Privy' {
+    summary 'Login by email or a social account, for someone with no crypto wallet'
+    metadata {
+      down 'Browser wallets still log in; accounts that Privy keeps cannot be used meanwhile.'
+    }
+  }
+  farcaster = external 'Farcaster' {
+    summary 'A social app: aHand also runs inside it and can notify there'
+  }
+  usdcfees = external 'Paymaster and bundler' {
+    summary 'Circle and Pimlico: let an account pay the network fee in USDC'
+    technology 'ERC-4337, EIP-7702'
+    metadata {
+      down 'The fee is paid in ETH instead; an account without ETH cannot act.'
+    }
+  }
+  push = external 'Browser push services' {
+    summary 'Deliver a Web Push to a phone or a computer'
+  }
+  names = external 'web3.bio' {
+    summary 'Says which name an account goes by'
+    metadata {
+      down 'Accounts show default names.'
+    }
+  }
+  messengers = external 'Chats and feeds' {
+    summary 'Fetch a link to show its title and picture'
+  }
+  explorer = external 'Block explorer' {
+    summary 'Shows the contracts and can call them from a form'
+  }
+  handy = external 'Handy' {
+    summary 'A chat that answers questions about aHand; runs apart from this repository'
+    metadata {
+      code 'apps/web/src/screens/handy'
+      down 'The chat says Handy is not answering; nothing else needs it.'
+    }
+  }
+  redis = external 'Redis (Upstash)' {
+    summary 'Keeps the daily counters and the sponsor’s daily cap'
+  }
+  usdc = external 'USDC' {
+    summary 'The token rewards are in on Base; Core takes any ERC-20'
+  }
+  uniswap = external 'Uniswap' {
+    summary 'Swaps another token into USDC on the way to a fund'
+  }
+  funds = external 'Listed funds' {
+    summary 'Protocol Guild and GiveDirectly: where 1 % and 👎 money goes'
+  }
+  vercel = external 'Vercel' {
+    summary 'Hosts the site and runs its functions'
+  }
+  github = external 'GitHub' {
+    summary 'Holds the repository, runs its checks and the watcher'
+  }
+
+  ahand = system 'aHand' {
+    summary 'Raise a hand for what you need; the reward waits in a contract'
+    metadata {
+      docs ['README.md', 'docs/how-it-works.md']
+    }
+  }
+
+  raiser -> passer 'sends the link to'
+  passer -> helper 'passes it on to'
+}

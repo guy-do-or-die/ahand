@@ -1,0 +1,87 @@
+// Inside the parts: components of the web app and the SDK, and the contracts.
+views 'Inside the parts' {
+  view dev-web of ahand.web {
+    #dev
+    title 'How does the web app act on a hand?'
+    description '''
+      Screens read the chain and send actions through one sending path, which keeps each intent on the
+      device before asking the account.
+    '''
+    link ../../../app.md 'The app, screen by screen'
+
+    include ahand.web
+    include ahand.web.screens, ahand.web.config, ahand.web.chain, ahand.web.send, ahand.web.store, ahand.web.login
+    include ahand.contracts, privy
+
+    include ahand.web.send -> ahand.contracts with { title 'raise, thank, refund' }
+    include ahand.web.chain -> ahand.contracts with { title 'reads and asks' }
+    autoLayout TopBottom 60 30
+  }
+
+  view dev-web-ui {
+    #dev
+    title 'What does a visit go through?'
+    description '''
+      One static app: a link is read once, its secret leaves the address bar, and the screen for the
+      path opens inside the shared frame. The keeper lets it open again without the site.
+    '''
+    link ../../../app.md 'Every screen'
+
+    include ahand.web.entry, ahand.web.screens, ahand.web.reading, ahand.web.shell, ahand.web.keeper, handy
+    include ahand.web.keeper -> ahand.web.entry with { title 'serves from the browser' }
+    autoLayout TopBottom 80 30
+  }
+
+  view dev-web-talk of ahand.web {
+    #dev
+    title 'How does the web app talk to others?'
+    description '''
+      Answers travel on public relays; the functions of the site only ring and count, and the open
+      list and names are extras the app can do without.
+    '''
+    link ../../../delivery.md 'Delivery over relays'
+
+    include ahand.web
+    include ahand.web.messaging, ahand.web.alerts, ahand.web.tally, ahand.web.lists
+    include relays, ahand.functions, ahand.listnode, names
+    include ahand.web.alerts -> ahand.functions with { title 'posts what was sent' }
+    include ahand.web.tally -> ahand.functions with { title 'sends counters' }
+    exclude ahand.functions -> relays
+    exclude ahand.functions -> ahand.listnode
+    exclude ahand.listnode -> ahand.functions
+    autoLayout LeftRight 60 20
+  }
+
+  view dev-sdk of ahand.sdk {
+    #dev
+    title 'What is inside the SDK?'
+    description '''
+      Pure functions over links, keys, signatures and Core. It reads the chain only through a client
+      the caller passes in, and it builds transactions without sending them.
+    '''
+    link ../../../sdk.md 'How it works and when it refuses'
+
+    include ahand.sdk
+    include ahand.sdk.*
+    rank same { ahand.sdk.describe, ahand.sdk.openlist }
+    autoLayout TopBottom 40 30
+  }
+
+  view dev-contracts of ahand.contracts {
+    #dev
+    title 'Which contracts are there, and who calls whom?'
+    description '''
+      Only Core holds rewards, and it calls none of the others. Tip and Signals move the payer's own
+      money and read Core to check it.
+    '''
+    link ../../../core.md 'Core: functions, events, errors'
+    link ../../../../contracts/deployments/README.md 'Addresses'
+
+    include ahand.contracts
+    include ahand.contracts.*, ahand.web, uniswap, funds
+
+    include ahand.web -> ahand.contracts.core with { title 'raise, thank, refund' }
+    include ahand.web -> ahand.contracts.signals with { title 'marks, funds, 👎' }
+    autoLayout LeftRight 100 24
+  }
+}

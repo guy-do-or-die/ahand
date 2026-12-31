@@ -1,0 +1,75 @@
+{
+  "title": "The aHand map",
+  "lead": "aHand in C4 pictures: what it is, how a hand goes from raise to thanks, and where everything lives.",
+  "entries": [
+    {
+      "id": "people",
+      "title": "For people",
+      "lead": "What aHand is and how one hand goes from raise to thanks, in plain words."
+    },
+    {
+      "id": "dev",
+      "title": "For developers",
+      "lead": "What runs, what talks to what, where the code is, what to change and how to run it."
+    }
+  ],
+  "linkBases": {
+    "code": "https://github.com/guy-do-or-die/ahand/blob/main/",
+    "docs": "https://github.com/guy-do-or-die/ahand/blob/main/"
+  },
+  "kinds": {
+    "person": "person",
+    "system": "aHand",
+    "external": "outside aHand",
+    "app": "web app",
+    "server": "service",
+    "contract": "contract",
+    "library": "package",
+    "component": "part",
+    "store": "storage",
+    "tool": "tool",
+    "infra": "machine",
+    "doc": "document"
+  },
+  "legend": {
+    "person": "someone who uses aHand, or an agent acting as one",
+    "system": "aHand as a whole",
+    "app": "runs in the browser",
+    "server": "a service aHand runs",
+    "contract": "a contract on the chain: amber holds money",
+    "library": "a package or set of files in the repository",
+    "component": "a part inside one app or package",
+    "tool": "builds, checks or runs aHand",
+    "external": "run by someone else"
+  },
+  "tags": {
+    "off": "off in production",
+    "local": "local only"
+  },
+  "strings": {
+    "home": "Start",
+    "boxes": "In this picture",
+    "connections": "What connects",
+    "steps": "Step by step",
+    "code": "Code",
+    "docs": "Read more",
+    "down": "If it is down",
+    "shownIn": "Also in",
+    "inside": "Look inside",
+    "parts": "All parts",
+    "partsLead": "Every box of the developers' pictures, with its code.",
+    "filter": "Filter by name or path",
+    "built": "Built from docs/map,",
+    "swipe": "The picture is wider than the screen: swipe it sideways.",
+    "theme": "Light or dark",
+    "contents": "Contents",
+    "prev": "Before",
+    "next": "Next",
+    "legend": "How to read the pictures",
+    "solid": "an arrow says what the box at its tail does with the box at its head",
+    "dashed": "a reply, in a step-by-step picture",
+    "open": "press the box to look inside it",
+    "lost": "What stops or still works",
+    "part": "Part"
+  }
+}

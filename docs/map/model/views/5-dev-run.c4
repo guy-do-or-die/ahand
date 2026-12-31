@@ -1,0 +1,99 @@
+// Running it, shipping it, watching it.
+views 'Run, ship and watch' {
+  view dev-local {
+    #dev
+    title 'What does the local stand run?'
+    description '''
+      `bun run stand up --slot N` brings up a chain of its own, a relay in memory and the built app
+      behind the view server. Tests and videos drive the same stand.
+    '''
+    link ../../../../README.md 'Set up and run'
+
+    include ahand.stand, ahand.testrelay, ahand.contracts, ahand.functions.preview, ahand.web, ahand.scenarios, ahand.e2e
+    exclude ahand.web -> ahand.contracts
+    exclude ahand.functions.preview -> ahand.contracts
+    include ahand.stand -> ahand.contracts with { title 'deploys to' }
+    include ahand.stand -> ahand.functions.preview with { title 'serves through' }
+    autoLayout TopBottom 60 30
+  }
+
+  dynamic view dev-ship {
+    #dev
+    title 'How does a change reach ahand.in?'
+    description '''
+      Run the gate before pushing: Vercel deploys `main` whether or not CI passes. A branch gets its
+      own address under ahand.in, built for Base.
+    '''
+    link ../../../public-test-deployment.md 'The two sites'
+
+    maintainer -> ahand.gate 'bun run check'
+    maintainer -> github 'pushes to main'
+    github -> ahand.ci 'runs check and the videos'
+    github -> vercel 'starts a build of main'
+    vercel -> ahand.web 'serves it on ahand.in'
+    ahand.watcher -> ahand.web 'compares build.json with main'
+  }
+
+  deployment view dev-hosting {
+    #dev
+    title 'Where does the public site run?'
+    description '''
+      The site is static files and functions on Vercel; the contracts are on Base. The relay and the
+      list node share one server of ours, and the watcher runs on GitHub's schedule.
+    '''
+    link ../../../public-test-deployment.md 'Hosting and builds'
+
+    include vercelMain.*, vercelTest.*, ownServer.*, actions.*, chain.*, notDeployed.*
+    exclude * -> *
+    autoLayout LeftRight 60 30
+  }
+
+  dynamic view dev-watch {
+    #dev
+    title 'What does the watcher check?'
+    description '''
+      It reads the site, the services and Core's money from outside and opens a GitHub issue when
+      something is wrong. Its schedule runs on GitHub and may run late.
+    '''
+    link ../../../watch.md 'What it checks'
+
+    ahand.watcher -> ahand.web 'pages, files, card, served commit'
+    ahand.watcher -> ahand.functions.notify 'is it ready; can the sponsor pay'
+    ahand.watcher -> relays 'does each relay answer'
+    ahand.watcher -> ahand.contracts.core 'holds at least what it owes'
+    ahand.watcher -> usdcfees 'do bundler, paymaster, login answer'
+    ahand.watcher -> github 'opens an issue on trouble'
+  }
+
+  dynamic view dev-deploy {
+    #dev
+    title 'How do the contracts reach a chain?'
+    description '''
+      CREATE2 puts each contract at one address on every chain. The script writes the record of what
+      it put there, and the packages and the site take addresses from those records.
+    '''
+    link ../../../deploy.md 'Deploy and how to check it'
+
+    maintainer -> ahand.deploy 'runs it for a network'
+    ahand.deploy -> ahand.contracts 'CREATE2: the same address everywhere'
+    ahand.deploy -> ahand.records 'writes address, commit, hashes'
+    ahand.deploy -> ahand.contracts 'checks what stands there'
+    ahand.records -> ahand.abi 'are built into the ABI package'
+    ahand.records -> ahand.web 'name the contracts it trusts'
+  }
+
+  view dev-checks {
+    #dev
+    title 'What checks a change?'
+    description '''
+      `bun run check` runs every suite, guard and typecheck on this computer; CI runs most of it
+      again on GitHub. The end-to-end suites run only locally.
+    '''
+    link ../../../evidence.md 'Which check shows what'
+    link ../../../50-implementation/testing.md 'The test suites'
+
+    include ahand.gate, ahand.ci, ahand.contracttests, ahand.scenarios, ahand.e2e, ahand.stand, ahand.contracts, ahand.pages
+    exclude ahand.stand -> ahand.contracts
+    autoLayout TopBottom 60 30
+  }
+}

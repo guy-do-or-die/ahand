@@ -1,0 +1,101 @@
+// The contracts, contracts/, and how they reach the chain. Core alone holds money.
+model {
+  extend ahand {
+    contracts = contract 'Contracts' {
+      summary 'Core holds the rewards; Tip and Signals sit beside it'
+      technology 'Solidity on Base'
+      metadata {
+        code 'contracts/src'
+        docs ['docs/core.md', 'docs/signals.md']
+      }
+
+      core = contract 'Core' {
+        summary 'Holds each reward until a thanks splits it, or sends it back'
+        technology 'AHandCore, no owner'
+        description '''
+          No owner, pause, upgrade or fee. Money leaves only by `thank`, `refund` and `withdraw`; a
+          payment that fails waits in `pending`. Base and Base Sepolia:
+          `0x313469E9EC48AaEAE9470496841c50446E28dB49`.
+        '''
+        metadata {
+          code 'contracts/src/AHandCore.sol'
+          docs ['docs/core.md', 'docs/limits.md']
+          down 'Core cannot be switched off; if the chain stops, nothing moves until it returns.'
+        }
+      }
+      tip = contract 'Tip' {
+        summary 'Lets anyone pay an answer and its route from their own money'
+        technology 'AHandTip, holds nothing'
+        description '''
+          Reads Core to check the answer; the money goes straight from the tipper to each payee, split
+          as a thanks would split it. `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb`.
+        '''
+        metadata {
+          code 'contracts/src/AHandTip.sol'
+          docs 'docs/app.md'
+        }
+      }
+      signals = contract 'Signals' {
+        summary 'Records ✋ 🤝 🙌 🙏 👍 👎 and passes money to listed funds'
+        technology 'AHandSignals, has an owner'
+        description '''
+          Keeps no money. Its owner can change the list of funds, the measure token and the drawing.
+          Base: `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`; Base Sepolia:
+          `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB`.
+        '''
+        metadata {
+          code 'contracts/src/AHandSignals.sol'
+          docs 'docs/signals.md'
+        }
+      }
+      meta = contract 'Signals drawing' {
+        summary 'Draws the name and picture of each Signal'
+        technology 'AHandSignalsMeta'
+        metadata {
+          code 'contracts/src/AHandSignalsMeta.sol'
+        }
+      }
+    }
+    records = library 'Deployment records' {
+      summary 'Which contract stands on which network, from which commit'
+      technology 'JSON, one per chain'
+      metadata {
+        code 'contracts/deployments'
+        docs 'contracts/deployments/README.md'
+      }
+    }
+    deploy = tool 'Deploy scripts' {
+      summary 'Put the contracts at the same address on every chain and check them'
+      technology 'Foundry, CREATE2'
+      metadata {
+        code 'contracts/script'
+        docs 'docs/deploy.md'
+      }
+    }
+  }
+
+  ahand.contracts.tip -> ahand.contracts.core 'checks the answer in'
+  ahand.contracts.signals -> ahand.contracts.core 'reads hands and thanks'
+  ahand.contracts.signals -> ahand.contracts.meta 'draws with'
+  ahand.contracts.core -> usdc 'holds and pays in'
+  ahand.contracts.tip -> usdc 'moves the tipper’s'
+  ahand.contracts.signals -> usdc 'counts and passes'
+  ahand.contracts.signals -> uniswap 'swaps through'
+  ahand.contracts.signals -> funds 'passes money to'
+  ahand.contracts.core -> base 'runs on'
+
+  ahand.deploy -> ahand.contracts 'puts on chain'
+  ahand.deploy -> ahand.records 'writes'
+
+  ahand.web.send -> ahand.contracts.core 'raise, thank, refund, take out'
+  ahand.web.send -> ahand.contracts.tip 'tips'
+  ahand.web.send -> ahand.contracts.signals 'marks, funds, 👎'
+  ahand.web.chain -> ahand.contracts.core 'reads hands, checks answers'
+  ahand.web.chain -> ahand.contracts.signals 'reads marks'
+  ahand.web.chain -> base 'reads through RPCs'
+  ahand.web.config -> ahand.records 'takes addresses from'
+
+  ahand.functions.preview -> ahand.contracts.core 'reads the hand'
+  ahand.functions.notify -> ahand.contracts.core 'checks on chain'
+  ahand.functions.sponsor -> ahand.contracts.core 'sends the free actions'
+}

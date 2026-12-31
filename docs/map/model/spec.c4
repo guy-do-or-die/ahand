@@ -1,0 +1,77 @@
+// The kinds of boxes on the map. A new kind also gets a label in ../map.json ("kinds") and, if it
+// should look different on the page, a `.box.k-<kind>` rule in tools/map/lib/page.css.
+specification {
+  color amber_fill #f5b841
+
+  element person {
+    notation 'Someone using aHand'
+    style {
+      shape person
+      color sky
+    }
+  }
+  element system {
+    notation 'aHand as a whole'
+    style {
+      color amber_fill
+    }
+  }
+  element external {
+    notation 'Run by others'
+    style {
+      color gray
+      border dashed
+    }
+  }
+  element app {
+    notation 'Web app that runs in the browser'
+    style {
+      shape browser
+      color primary
+    }
+  }
+  element server {
+    notation 'Service aHand runs'
+    style {
+      color secondary
+    }
+  }
+  element contract {
+    notation 'Contract on the chain: it holds money'
+    style {
+      color amber_fill
+    }
+  }
+  element library {
+    notation 'Package of this repository'
+    style {
+      color slate
+    }
+  }
+  element component {
+    notation 'Part inside an app, a service or a package'
+    style {
+      color slate
+    }
+  }
+  element store {
+    notation 'Where data is kept'
+    style {
+      shape storage
+      color indigo
+    }
+  }
+  element tool {
+    notation 'Program for building, checking or running aHand'
+    style {
+      color muted
+    }
+  }
+
+  // The page's three entries: a view belongs to the one whose tag it carries.
+  tag people
+  tag dev
+  // Switched off on the public site; runs only on a developer's computer.
+  tag off
+  tag local
+}
