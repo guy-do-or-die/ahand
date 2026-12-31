@@ -102,6 +102,33 @@ export function Sheet({ label, labelEmoji, labelLead, labelShown, tall = false, 
     };
   }, [cornered]);
 
+  // On a wide screen the panel stands in the middle of the window as it first opens, and then
+  // keeps its top there: a part opened inside it grows it downward, so the row pressed stays under
+  // the pointer instead of the panel centring itself again around it (components.css reads it).
+  // A new size of the window centres it again.
+  useEffect(() => {
+    const element = dialog.current;
+    const box = panel.current;
+    if (corner || !element || !box || !window.matchMedia) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    let frame = 0;
+    const pin = () => {
+      element.style.removeProperty("--ah-sheet-top");
+      cancelAnimationFrame(frame);
+      if (!wide.matches) return;
+      frame = requestAnimationFrame(() => {
+        const top = box.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - (parseFloat(getComputedStyle(element).paddingTop) || 0);
+        element.style.setProperty("--ah-sheet-top", `${Math.max(0, Math.round(top))}px`);
+      });
+    };
+    pin();
+    window.addEventListener("resize", pin);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", pin);
+    };
+  }, []);
+
   // Aside: closed while the other window is up, opened again (and focused) once it is gone.
   useEffect(() => {
     const element = dialog.current;
