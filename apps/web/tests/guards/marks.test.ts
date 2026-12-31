@@ -5,8 +5,8 @@ import { code, filesUnder } from "./files";
 /**
  * The marks guard: one look, one behaviour (ui/Rows.tsx). › leads away and ⌄ opens here; both are
  * drawn by `Chevron` alone, so no screen draws an arrow of its own or picks the wrong one. A `Row`
- * leads (`href`, `layer`) or opens in place (`expanded`): one that does a thing at once is a quiet
- * word (ui/QuietButton.tsx). Dotted words open with no caret.
+ * leads (`href`, `layer`), opens in place (`expanded`) or acts at once (`acts`, with no mark), and
+ * says which. Dotted words open with no caret.
  */
 
 const SCREENS = filesUnder(".", /\.tsx$/).filter((file) => !/\.(test|case)\.tsx$/.test(file));
@@ -39,10 +39,10 @@ describe("marks: one look, one behaviour", () => {
     expect(counted.length).toBeGreaterThan(20);
   });
 
-  test("every Row leads or opens in place", () => {
+  test("every Row leads, opens in place or acts", () => {
     const bare = SCREENS.flatMap((file) =>
       rows(file)
-        .filter(({ props }) => !/\bhref=/.test(props) && !/\blayer\b/.test(props) && !/\bexpanded=/.test(props))
+        .filter(({ props }) => !/\bhref=/.test(props) && !/\blayer\b/.test(props) && !/\bexpanded=/.test(props) && !/\bacts\b/.test(props))
         .map(({ line }) => `${file}:${line}`),
     );
     expect(bare).toEqual([]);

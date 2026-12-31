@@ -18,17 +18,18 @@ export function Chevron({ dir, className }: { dir: "right" | "down"; className?:
 }
 
 /**
- * A quiet row that leads somewhere or opens something: what it is on the left, a figure and its
- * mark on the right (design/talk.css, `.ah-row`). A screen's lesser ways on stand as a short list
- * of these under its one action, never as a row of equal buttons: the eye then finds the action
- * first and the rest reads as a list.
+ * A quiet row that leads somewhere, opens something or does a thing: what it is on the left, a
+ * figure and its mark on the right (design/talk.css, `.ah-row`). A screen's lesser ways on stand as
+ * a short list of these under its one action, never as a row of equal buttons: the eye then finds
+ * the action first and the rest reads as a list.
  *
- * Its mark says what a press does, and comes from what the row is given, never picked by hand:
- * - `href` (a link; `onPress` may take the press over, to hand something on before the page
- *   changes) or `layer` (a button that opens a layer with its own close): ›, it leads away.
- * - `expanded` (a button that opens something under itself): ⌄, turning up while that stands open.
- * A row with neither does a thing at once, and that is a quiet word (ui/QuietButton.tsx), not a row:
- * tests/guards/marks.test.ts holds every screen to it.
+ * A row is one of three kinds, and its mark comes from the kind, never picked by hand:
+ * - It leads: `href` (a link; `onPress` may take the press over, to hand something on before the
+ *   page changes) or `layer` (a button that opens a layer with its own close). Its mark is ›.
+ * - It opens: `expanded` (a button that opens something under itself). Its mark is ⌄, turning up
+ *   while that stands open.
+ * - It acts: `acts` (a button that does its thing at once, as "Log out" does). It has no mark.
+ * tests/guards/marks.test.ts holds every screen's rows to one of the three.
  */
 export function Row({
   label,
@@ -39,6 +40,7 @@ export function Row({
   expanded,
   controls,
   layer,
+  acts,
   ref,
   testId,
 }: {
@@ -53,12 +55,14 @@ export function Row({
   controls?: string;
   /** For a row that opens a layer (a sheet with its own close) over the page. */
   layer?: true;
+  /** For a row that does its thing at once: no mark, nothing opens. */
+  acts?: true;
   /** The row's own control, for what brings its part into view (ui/open-one.ts). */
   ref?: Ref<HTMLButtonElement>;
   testId?: string;
 }) {
   const leads = href !== undefined || layer === true;
-  const mark = leads ? <Chevron dir="right" /> : expanded !== undefined ? <Chevron dir="down" /> : null;
+  const mark = leads ? <Chevron dir="right" /> : !acts && expanded !== undefined ? <Chevron dir="down" /> : null;
   const inside = (
     <>
       <span>{label}</span>
@@ -79,7 +83,7 @@ export function Row({
       className="ah-row"
       data-testid={testId}
       disabled={disabled}
-      {...(layer ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": expanded, "aria-controls": controls })}
+      {...(layer ? { "aria-haspopup": "dialog" as const } : acts ? {} : { "aria-expanded": expanded, "aria-controls": controls })}
       onClick={onPress}
     >
       {inside}
