@@ -181,15 +181,19 @@ function shelfOfAccount(at: Opening): Shelf {
   // Whoever had the account's keys can write an answer under any name, and none that the account signed.
   const signed = async (record: HelpedRecord): Promise<boolean> => (await import("./by-link")).isGiven(record);
   const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+  /** Whether every link `r` says was made is among these. */
+  const within = (r: ShakenRecord, ...others: (ShakenRecord | undefined)[]): boolean => (r.made ?? []).every((one) => others.some((other) => other?.made?.some((had) => same(one, had))));
   const before = async (one: Copied, other: Copied): Promise<boolean> => {
+    const [r, had] = [pass(one), pass(other)];
+    if (r && had) return within(had, r) && !within(r, had);
     const [a, b] = [answer(one), answer(other)];
     return a !== undefined && b !== undefined && !same(a, b) && !(await signed(b)) && (await signed(a));
   };
-  const keeps = async (one: Copied): Promise<boolean> => {
+  const keeps = async (one: Copied, stand: readonly Copied[]): Promise<boolean> => {
     const r = pass(one);
     if (r) {
-      const shown = passed.get(r.id);
-      return (shown !== undefined && same(withoutMade(r), withoutMade(shown)) && (r.made ?? []).every((one) => shown.made?.some((had) => same(one, had)))) || (await get("shaken", r.id)) !== undefined;
+      const [shown, own] = [passed.get(r.id), await get("shaken", r.id)];
+      return (own !== undefined || (shown !== undefined && same(withoutMade(r), withoutMade(shown)))) && within(r, ...stand.map(pass));
     }
     const record = answer(one);
     if (!record) return false;

@@ -2,7 +2,7 @@
  * What somebody who has an account's present keys can do about their change (store/turn.ts), and what a
  * device must not lose on the way. Run by copies.test.ts in a process of its own (account-fixture.ts).
  */
-import { answered, asked, book, by, comeIn, config, copies, db, device, given, hands, keys, me, nowOpen, page, person, raised, relaysUp, setRelays, show, sign, signed, stored, until } from "./account-fixture";
+import { answered, asked, book, by, comeIn, config, copies, db, device, given, hands, helped, keys, me, nowOpen, page, person, raised, relaysUp, setRelays, show, sign, signed, stored, until } from "./account-fixture";
 
 import { newBlobSigner, openCopy, publicKeyOf, readCopies, readWords, sealBlob, sealCopy, storeBlobs, type NostrEvent } from "@ahand/deliver";
 import { copySecretsOf, handCopyKeys, inboxSecretOf, keysText, masterOfText, movedKeysOf, movedSignerOf, movedText, replySecretOf, rootSeedOf } from "@ahand/sdk";
@@ -11,7 +11,9 @@ import { toHex, type Hex } from "viem";
 import { setSignEntropy } from "viem/accounts";
 
 import { secretsOf } from "../../src/screens/my/session";
+import { ownPasses } from "../../src/screens/shake/own";
 import { tendWord } from "../../src/store/turn";
+import { CHAIN, CORE } from "./relay-fixture";
 
 const { askMoved, changeAccountKeys, keysChanging, latestKeys, ringOf, setSync } = copies;
 const now = () => Math.floor(Date.now() / 1000);
@@ -374,6 +376,98 @@ test("relays that turn a word away for asking too often are asked again, and the
     expect(found.length).toBe(1);
     expect(found[0]!.relays.length).toBeGreaterThanOrEqual(4);
   }
+}, 60_000);
+
+test("a pass planted under its own name with other links neither hides those the honest one names nor has it deleted", async () => {
+  const hand = db.handKey(CHAIN, CORE, 7n);
+  const [first, second, here, theirs] = ["1", "2", "3", "4"].map((digit) => `0x${digit.repeat(40)}`) as [string, string, string, string];
+  const pass = (...made: string[]) => ({ id: `${hand}:1`, hand, chainId: CHAIN, core: CORE, handId: "7", position: 1, by: me.address.toLowerCase(), made: made.map((key) => ({ key })) });
+  const links = async () => new Set((await ownPasses({ chainId: CHAIN, core: CORE, handId: 7n })).map((one) => one.key));
+  for (const planted of [[second], [theirs, second]]) {
+    setRelays(relaysUp(2));
+    const name = `links-${planted.length}`;
+    device(name);
+    await comeIn(true);
+    const before = await theirsOf();
+    const [mine] = [...(await turns(before.given)).values()];
+    const id = `shaken:${hand}:1:${second}`;
+    const honest = sealCopy(mine!, [{ id, k: "shaken", r: pass(first, second) }]);
+    let other: NostrEvent;
+    // Read first from the device's store, which gives them by their ids.
+    do other = sealCopy(mine!, [{ id, k: "shaken", r: pass(...planted) }]);
+    while (other.id > honest.id);
+    expect((await storeBlobs(config.relays, [honest, other], { as: mine!.rcpt })).ok).toBe(true);
+    // This device passed the Hand on at the same place too.
+    await db.put("shaken", pass(here));
+    device(name);
+    await comeIn(true);
+    await until("both copies", async () => (await db.copiesOf(`given:${by}`)).some((copy) => copy.id === honest.id) && (await db.copiesOf(`given:${by}`)).some((copy) => copy.id === other.id));
+    expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+    await until("the passes to go over", () => stored(`given:${by}#2`, 2));
+    await until("this device's earlier one to go", async () => (await db.copiesOf(`given:${by}`)).every((copy) => copy.id === honest.id || copy.id === other.id));
+    await Bun.sleep(200);
+    if (planted.length === 1) expect(await links()).toEqual(new Set([first, second, here]));
+    // What stands in the new one's place does not name the first link: the honest one stays.
+    else expect((await db.copiesOf(`given:${by}`)).map((copy) => copy.id)).toContain(honest.id);
+  }
+}, 60_000);
+
+test("the earlier keys' copies go with the change also where more links were made at one place than a pass keeps", async () => {
+  setRelays(relaysUp(2));
+  device("many-links");
+  await comeIn(true);
+  const hand = db.handKey(CHAIN, CORE, 7n);
+  const made = Array.from({ length: db.MADE_KEPT * 2 + 5 }, (_, n) => ({ key: toHex(n + 1, { size: 20 }) }));
+  for (let n = 1; n <= made.length; n++) {
+    await db.put("shaken", { id: `${hand}:1`, hand, chainId: CHAIN, core: CORE, handId: "7", position: 1, by: me.address.toLowerCase(), made: made.slice(0, n).slice(-db.MADE_KEPT) });
+    await until(`link ${n} on the relays`, () => stored(`given:${by}`, n));
+  }
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  await until("the passes to go over", () => stored(`given:${by}#2`, made.length));
+  await until("the earlier ones to go", async () => (await db.copiesOf(`given:${by}`)).length === 0);
+}, 60_000);
+
+/** Another device changes the keys, having read `planted` alone; the one that holds `honest` read that under the new keys, was shut, and is opened again. */
+async function heldAlone(name: string, honest: { id: string }, planted: { id: string }): Promise<void> {
+  const put = async (record: { id: string }) => {
+    setRelays(relaysUp(2));
+    expect((await storeBlobs(config.relays, [sealCopy(mine!, [record])], { as: mine!.rcpt })).ok).toBe(true);
+  };
+  setRelays(relaysUp(2));
+  device(`${name}-holds`);
+  await comeIn(true);
+  const [mine] = [...(await turns((await theirsOf()).given)).values()];
+  await put(honest);
+  device(`${name}-holds`);
+  await comeIn(true);
+  await until("the honest one", async () => (await db.copiesOf(`given:${by}`)).length === 1);
+  // Whoever has the keys can have the relays delete it, and put their own there.
+  await put(planted);
+  device(`${name}-new`);
+  await comeIn(true);
+  await until("the planted one", async () => (await db.copiesOf(`given:${by}`)).length === 1);
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  await until("it to go over", () => stored(`given:${by}#2`, 1));
+  const under = await db.copiesOf(`given:${by}#2`);
+  device(`${name}-holds`);
+  for (const copy of under) await db.keepCopy(copy);
+  await comeIn(true);
+  await until("the change", () => page.state === "waiting");
+  expect(await askMoved()).toBe(true);
+  helped.giveAnswers();
+  await Bun.sleep(500);
+  device(`${name}-holds`);
+  await comeIn();
+  await until("this device to go on", () => page.state === "open" && given().length + helped.arrivedShaken().length === 1);
+  await Bun.sleep(200);
+}
+
+test("a pass one device alone holds stays there while a planted one with fewer links stands under the new keys", async () => {
+  const hand = db.handKey(CHAIN, CORE, 7n);
+  const [first, second] = ["1", "2"].map((digit) => `0x${digit.repeat(40)}`) as [string, string];
+  const pass = (...made: string[]) => ({ id: `shaken:${hand}:1:${second}`, k: "shaken", r: { id: `${hand}:1`, hand, chainId: CHAIN, core: CORE, handId: "7", position: 1, by: me.address.toLowerCase(), made: made.map((key) => ({ key })) } });
+  await heldAlone("pass", pass(first, second), pass(second));
+  expect((await ownPasses({ chainId: CHAIN, core: CORE, handId: 7n })).map((one) => one.key).sort()).toEqual([first, second]);
 }, 60_000);
 
 test("a change this device hears of from its own word, while the rest is still being told, is said to be made", async () => {

@@ -60,8 +60,8 @@ export interface Shelf {
   may?: (fresh: boolean) => Promise<boolean>;
   /** The id a record has by what it says. One that is no record of this shelf has none, and one named otherwise is passed over: it would stand in the place of another. */
   idOf(one: Copied): string | undefined;
-  /** Whether nothing is lost with a record under earlier keys: what stands here in its name says the same, or is borne out by what the keys alone can't make. */
-  keeps?(one: Copied): Promise<boolean>;
+  /** Whether nothing is lost with a record under earlier keys: what stands here in its name says the same, or is borne out by what the keys alone can't make. `stand`: every record relays hold in its name under the present keys. */
+  keeps?(one: Copied, stand: readonly Copied[]): Promise<boolean>;
   /** Of two records with one name, whether the first is to be taken before the second. */
   before?(one: Copied, other: Copied): Promise<boolean>;
   /** Writes what another device put there, or takes it for what is here already, unless it alone is borne out. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
@@ -190,20 +190,28 @@ export async function openOlder(shelf: Pick<Shelf, "older" | "idOf" | "before">)
 /** The copies under earlier keys whose every record relays hold under the present ones: the relays are asked to delete them, and this device lets go of them. */
 async function letGoOlder(shelf: Shelf): Promise<void> {
   if (!shelf.older?.length) return;
-  const held = new Set((await copiesOf(shelf.by)).filter((copy) => copy.stored).flatMap((copy) => copy.ids));
+  const present = (await copiesOf(shelf.by)).filter((copy) => copy.stored);
+  const held = new Set(present.flatMap((copy) => copy.ids));
   // One with a record this build passed over stays: a newer build may know it.
   for (const older of shelf.older) {
     const covered = (await copiesOf(older.by)).filter((copy) => !copy.passed && copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
     if (covered.length === 0) continue;
     const { openCopy, publicKeyOf, signDeletion, storeBlobs } = await import("@ahand/deliver");
-    const ring = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
+    const byPart = (ring: Ring) => new Map([...ring.values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
+    const ring = byPart(await older.ring());
     const byKey = new Map([...ring].map(([key, keys]) => [key, keys.rcpt]));
+    const latest = byPart(await shelf.ring());
+    const stand = new Map<string, Copied[]>();
+    for (const copy of present) {
+      const keys = latest.get(copy.event.pubkey);
+      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) if (copy.ids.includes(one?.id)) stand.set(one.id, [...(stand.get(one.id) ?? []), one]);
+    }
     // Whoever had the keys may have put another record under the same name: both stay then, for nobody here can say which is whose.
     const gone: CopyRecord[] = [];
     for (const copy of covered) {
       const keys = ring.get(copy.event.pubkey);
       const records = ((keys && openCopy(keys, copy.event)) ?? []) as Copied[];
-      const same = await Promise.all(records.map(async (one) => (await shelf.keeps?.(one)) ?? true));
+      const same = await Promise.all(records.map(async (one) => (await shelf.keeps?.(one, stand.get(one.id) ?? [])) ?? true));
       if (records.length > 0 && same.every(Boolean)) gone.push(copy);
     }
     if (gone.length === 0) continue;
