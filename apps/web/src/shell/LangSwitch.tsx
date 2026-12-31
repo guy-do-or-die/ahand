@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { TID } from "../testids";
+import { Chevron } from "../ui/Rows";
 
 /**
  * The language, in the footer of every screen, beside the proof and the theme: the three things
@@ -68,9 +69,7 @@ export function LangSwitch({ testId = TID.shell.lang, className }: { /** The bub
         <span className="sr-only">
           , {t("common.language")}: {t(`common.language.${lang}`)}
         </span>
-        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
-          <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron dir="down" />
       </button>
       {open ? (
         <div id={id} role="menu" aria-label={t("common.language")} className="ah-lang__menu">

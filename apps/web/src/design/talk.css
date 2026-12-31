@@ -253,14 +253,12 @@ dialog.ah-sheet .ah-sheet__panel {
   cursor: pointer;
   transition: background-color var(--dur-tone-out) var(--ease-tone);
 }
-/* The list opens upward, so the mark points up and turns down while it is open. */
-.ah-lang__btn svg {
+/* The app's one ⌄ (ui/Rows.tsx `Chevron`), at the word's size: it opens a list here and turns up
+   while the list stands, as every ⌄ does. */
+.ah-lang__btn .ah-chevron {
+  width: 10px;
+  height: 6px;
   color: var(--ink-a60);
-  transform: rotate(180deg);
-  transition: transform var(--dur-tone) var(--ease-tone);
-}
-.ah-lang__btn[aria-expanded="true"] svg {
-  transform: none;
 }
 @media (hover: hover) {
   .ah-lang__btn:hover {
@@ -313,11 +311,6 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-lang__menu button:focus-visible {
   outline: var(--bw-focus) solid var(--ink);
   outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ah-lang__btn svg {
-    transition: none;
-  }
 }
 /* With no account the header says the way in in a word: a quiet tone, never a second loud thing
    beside a screen's own action. It is 36px tall with 44px to press. */
@@ -932,9 +925,19 @@ button.ah-hand-row {
   color: var(--ink);
   text-decoration: none;
 }
-/* A row that opens something under itself turns its arrow down while that stands open. */
-.ah-row[aria-expanded="true"] svg {
-  transform: rotate(90deg);
+/* A row that opens something under itself (ui/Rows.tsx, ⌄) turns its mark up while that stands
+   open; the › of a row that leads away never turns. Under less motion it turns at once. */
+.ah-chevron--down {
+  transition: transform var(--dur-tone) var(--ease-tone);
+}
+[aria-expanded="true"] > .ah-chevron--down,
+[aria-expanded="true"] > * > .ah-chevron--down {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-chevron--down {
+    transition: none;
+  }
 }
 .ah-row:disabled {
   color: var(--ink-a55);

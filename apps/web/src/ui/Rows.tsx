@@ -1,13 +1,33 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 
 /**
- * A quiet row that leads somewhere or does one thing: what it is on the left, a figure and an
- * arrow on the right (design/talk.css, `.ah-row`). A screen's lesser ways on stand as a short list
+ * The one chevron. `right` (›) leads away from this view: to a screen, or to a layer with its own
+ * close; it never turns. `down` (⌄) opens something here, under its row, and turns up while that
+ * stands open (design/talk.css). The same stroke and ends in both, so the two read as one mark.
+ */
+export function Chevron({ dir }: { dir: "right" | "down" }) {
+  return dir === "right" ? (
+    <svg className="ah-chevron" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+      <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <svg className="ah-chevron ah-chevron--down" width="14" height="8" viewBox="0 0 14 8" aria-hidden="true" focusable="false">
+      <path d="M1 1 L7 7 L13 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * A quiet row that leads somewhere or opens something: what it is on the left, a figure and its
+ * mark on the right (design/talk.css, `.ah-row`). A screen's lesser ways on stand as a short list
  * of these under its one action, never as a row of equal buttons: the eye then finds the action
  * first and the rest reads as a list.
  *
- * With `href` it is a link (and `onPress` may take the press over, to hand something on before the
- * page changes); without, a button.
+ * Its mark says what a press does, and comes from what the row is given, never picked by hand:
+ * - `href` (a link; `onPress` may take the press over, to hand something on before the page
+ *   changes) or `layer` (a button that opens a layer with its own close): ›, it leads away.
+ * - `expanded` (a button that opens something under itself): ⌄, turning up while that stands open.
+ * A row with neither does a thing at once, and that is a quiet word (ui/QuietButton.tsx), not a row.
  */
 export function Row({
   label,
@@ -17,6 +37,8 @@ export function Row({
   disabled = false,
   expanded,
   controls,
+  layer,
+  ref,
   testId,
 }: {
   label: ReactNode;
@@ -28,16 +50,21 @@ export function Row({
   expanded?: boolean;
   /** The id of what it opens, while that stands open. */
   controls?: string;
+  /** For a row that opens a layer (a sheet with its own close) over the page. */
+  layer?: true;
+  /** The row's own control, for what brings its part into view (ui/open-one.ts). */
+  ref?: Ref<HTMLButtonElement>;
   testId?: string;
 }) {
+  const leads = href !== undefined || layer === true;
+  if (!leads && expanded === undefined && import.meta.env?.DEV === true) console.error("A Row leads (href, layer) or opens in place (expanded). One that acts at once is a QuietButton.");
+  const mark = leads ? <Chevron dir="right" /> : expanded !== undefined ? <Chevron dir="down" /> : null;
   const inside = (
     <>
       <span>{label}</span>
       <span className="ah-row__value">
         {value}
-        <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
-          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {mark}
       </span>
     </>
   );
@@ -46,7 +73,15 @@ export function Row({
       {inside}
     </a>
   ) : (
-    <button type="button" className="ah-row" data-testid={testId} disabled={disabled} aria-expanded={expanded} aria-controls={controls} onClick={onPress}>
+    <button
+      ref={ref}
+      type="button"
+      className="ah-row"
+      data-testid={testId}
+      disabled={disabled}
+      {...(layer ? { "aria-haspopup": "dialog" as const } : { "aria-expanded": expanded, "aria-controls": controls })}
+      onClick={onPress}
+    >
       {inside}
     </button>
   );
