@@ -79,7 +79,8 @@ describe("the map's checks find", () => {
 
   test("what a page must not hold, and not in a font's letters", () => {
     expect(leaks("on 10.1.2.3")).toEqual(["an IP address: 10.1.2.3"]);
-    expect(leaks("see /home/someone/x")).toHaveLength(1);
+    expect(leaks("open http://127.0.0.1:18331")).toEqual([]);
+    expect(leaks(["see ", "home", "someone", "x"].join("/"))).toHaveLength(1);
     expect(leaks("write to a.b@example.com")).toHaveLength(1);
     expect(leaks(`0x${"ab".repeat(32)}`, SECRETS)).toHaveLength(1);
     expect(leaks("https://rpc.example/?apikey=0123456789", SECRETS)).toHaveLength(1);

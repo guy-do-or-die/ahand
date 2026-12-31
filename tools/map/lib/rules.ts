@@ -300,7 +300,8 @@ export const SECRETS: [string, RegExp][] = [
 /** What the public page must not carry besides. */
 export const LEAKS: [string, RegExp][] = [
   ...SECRETS,
-  ["an IP address", /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/],
+  // The reader's own computer is nobody's address.
+  ["an IP address", /(?<![\d.])(?!127\.0\.0\.1(?![\d.]))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/],
   ["a home folder", /\/(?:home|Users)\/[a-z_][\w.-]*/i],
   ["an e-mail address", /[\w.+-]+@[a-z0-9-]+\.(?:com|org|net|io|dev|in|xyz)\b/i],
 ];
