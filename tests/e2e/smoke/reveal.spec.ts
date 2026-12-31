@@ -28,7 +28,7 @@ async function sheetAtItsEnd(page: Page) {
   await page.getByTestId("shell-person-open").click();
   const sheet = page.getByTestId("shell-person");
   await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", /^[0-9]+$/);
-  await sheet.evaluate((dialog) => (dialog.scrollTop = 1e6));
+  await sheet.evaluate((inside) => (inside.closest("dialog")!.scrollTop = 1e6));
   return sheet;
 }
 
@@ -48,7 +48,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion });
     const sheet = await sheetAtItsEnd(page);
     const settings = sheet.getByTestId("shell-person-settings");
-    const before = await sheet.evaluate((dialog) => dialog.scrollTop);
+    const before = await sheet.evaluate((inside) => inside.closest("dialog")!.scrollTop);
+    expect(before).toBeGreaterThan(0);
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     // The glide takes the tone's time at most: wait until the sheet stands still.
@@ -66,7 +67,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "false");
     await page.waitForTimeout(400);
-    expect(await sheet.evaluate((dialog) => dialog.scrollTop)).toBeLessThanOrEqual(at.scrollTop);
+    expect(await sheet.evaluate((inside) => inside.closest("dialog")!.scrollTop)).toBeLessThanOrEqual(at.scrollTop);
   });
 }
 
