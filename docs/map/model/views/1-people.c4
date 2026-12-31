@@ -109,11 +109,11 @@ views 'From raise to thanks' {
       The helper whose answer is thanked, and those who passed the hand to them: each pass keeps the share
       it chose and the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34.
       Thanks go to one answer, and the hand closes with them. Another answer that helped can get a tip,
-      from your own money.
+      from your own money: it is split the same way.
 
       Thanks are up to the raiser, and only before the hand's time is up. Nobody can make them: without
-      thanks the whole reward goes back. Someone earlier on the way can also make a shorter way. If the
-      helper answers through it, those who passed the hand on later get nothing.
+      thanks the whole reward goes back. Anyone earlier on the way, the raiser too, can make a shorter
+      way. If the helper answers through it, those who passed the hand on later get nothing.
     '''
     link ../../../how-it-works.md 'The same example with numbers'
 
