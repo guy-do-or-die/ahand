@@ -1635,11 +1635,9 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
     opacity: 1;
   }
 }
-/* tokens.css stops every animation under less motion; this one fade is kept, and wins by weight. */
+/* tokens.css stops every animation under less motion, the drawing too; this one fade is kept,
+   and wins by weight. */
 @media (prefers-reduced-motion: reduce) {
-  [data-unfolding] {
-    animation: none !important;
-  }
   [data-unfolding] > * {
     animation: ah-unfold-words var(--dur-tone) linear backwards !important;
   }
