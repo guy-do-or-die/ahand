@@ -7,12 +7,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { REPO_ROOT } from "../../../apps/web/deploy.ts";
+import { AGAIN_AFTER, AGAIN_UNTIL } from "../marks.ts";
 
 interface Workflow {
   on: { schedule: { cron: string }[] };
   permissions: Record<string, string>;
   concurrency: { group: string };
-  jobs: Record<string, { if: string; permissions: Record<string, string>; steps: { run?: string; with?: Record<string, string>; env?: Record<string, string> }[] }>;
+  jobs: Record<string, { if: string; "timeout-minutes": number; permissions: Record<string, string>; steps: { run?: string; with?: Record<string, string>; env?: Record<string, string> }[] }>;
 }
 const workflow = Bun.YAML.parse(readFileSync(join(REPO_ROOT, ".github/workflows/watch.yml"), "utf8")) as Workflow;
 const { look, "look-test": lookTest, day } = workflow.jobs as Record<"look" | "look-test" | "day", Workflow["jobs"][string]>;
@@ -47,6 +48,12 @@ test("each site is looked at as often as the other, the test site with a memory 
   expect(new Set(kept(lookTest))).toEqual(new Set(["watch-test-look-"]));
   expect(lookTest.steps.flatMap((step) => step.with?.["restore-keys"] ?? [])).toEqual(["watch-test-look-"]);
   expect(/--memory "([^"]+)"/.exec(runs(lookTest))![1]).not.toBe(/--memory "([^"]+)"/.exec(runs(look))![1]);
+});
+
+test("a run that takes a second look has the time for it", () => {
+  // The second look asks as much as the first at the most: every request to its end, some six minutes.
+  const least = (AGAIN_UNTIL + AGAIN_AFTER) / 60 + 7;
+  for (const job of [look, lookTest]) expect(job["timeout-minutes"]).toBeGreaterThanOrEqual(least);
 });
 
 test("the day carries on from the newest look's books, restored after its own so that no older copy stays", () => {

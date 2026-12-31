@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 
 import type { Found } from "./found.ts";
-import { looksOf } from "./marks.ts";
+import { NO_SPARE, RARE, lastsOf, looksOf } from "./marks.ts";
 import type { Books, Flow } from "./money.ts";
 import type { Kept } from "./services.ts";
 
@@ -29,6 +29,8 @@ export interface Memory {
   books?: Books;
   flows: Flow[];
   kept?: Kept;
+  /** When the last look was told. */
+  at?: string;
   troubles: Record<string, Trouble>;
 }
 
@@ -54,7 +56,7 @@ export function writeMemory(file: string, memory: Memory): void {
 
 export interface Told {
   troubles: Record<string, Trouble>;
-  /** What rings now: a check that failed its looks, or one that rang and has a new separate trouble or an old one gone further. */
+  /** What rings now: a check that failed its looks and for its time, or one that rang and has a new separate trouble or an old one gone further. */
   ring: Found[];
   /** What rang and holds again, or is no longer looked at. */
   over: string[];
@@ -62,6 +64,19 @@ export interface Told {
 
 /** A trouble is over after this many good looks, or after as many as it took to ring when that is fewer. */
 const GOOD_LOOKS = 2;
+
+/** Minutes from one moment to another; without end when either is not a moment, so that a broken memory delays no ring. */
+function minutesBetween(from: string, to: string): number {
+  const minutes = (Date.parse(to) - Date.parse(from)) / 60_000;
+  return Number.isNaN(minutes) ? Infinity : minutes;
+}
+
+/**
+ * What failed at this look, did not ring and need not wait for the next one: worth a second look in
+ * the same run. `before` is when the last look was, `troubles` what is remembered after this one.
+ */
+export const inDoubt = (found: readonly Found[], troubles: Record<string, Trouble>, before: string | undefined, now: string): string[] =>
+  before !== undefined && minutesBetween(before, now) <= RARE ? [] : found.filter(({ check, holds }) => holds === false && NO_SPARE.has(check) && !troubles[check]?.rung).map(({ check }) => check);
 
 /**
  * What to tell, from what was found, the troubles remembered and the checks whose issue is open.
@@ -84,7 +99,7 @@ export function decide(found: readonly Found[], before: Record<string, Trouble>,
       const trouble: Trouble = { ...(was ?? { since: now, bad: 0, rung: false, marks: {} }), good: 0 };
       const marks = Object.entries(each.marks ?? {});
       if (!trouble.rung) trouble.bad += 1;
-      if (trouble.rung ? marks.some(([mark, far]) => far > (trouble.marks[mark] ?? -1)) : trouble.bad >= looksOf(each.check)) {
+      if (trouble.rung ? marks.some(([mark, far]) => far > (trouble.marks[mark] ?? -1)) : trouble.bad >= (each.looks ?? looksOf(each.check)) && minutesBetween(trouble.since, now) >= lastsOf(each.check)) {
         ring.push(each);
         trouble.rung = true;
       }

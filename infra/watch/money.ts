@@ -24,7 +24,7 @@ import { aHandCoreAbi, aHandSignalsAbi } from "@ahand/abi";
 import { erc20Abi, formatUnits, keccak256, parseUnits, stringToBytes, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { PATIENCE, need, said, type Found, type Patience } from "./found.ts";
-import { BOOKS_AGE, LOGS_FOR, type Marks } from "./marks.ts";
+import { BOOKS_AGE, LOGS_FOR, READING_LOOKS, type Marks } from "./marks.ts";
 import { hostOf, sharedAnswer, type Node } from "./nodes.ts";
 import { readPayouts, type Due } from "./payouts.ts";
 import type { MoneySpec, SignalsFacts } from "./settings.ts";
@@ -379,7 +379,7 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
   add("core-balance", short, `${held.join("; ")}; ${Object.keys(books.open).length} open Hands${books.strange.length ? `, ${books.strange.length} more in tokens the app does not list` : ""}`);
 
   add("core-payees", hidden, books.unread.length ? "Core holds nothing beyond what it is known to owe" : "every thank was read");
-  if (books.unread.length) found.at(-1)!.detail = `${books.unread.length} thanked Hands not read yet: ${found.at(-1)!.detail}`;
+  if (books.unread.length) Object.assign(found.at(-1)!, { detail: `${books.unread.length} thanked Hands not read yet: ${found.at(-1)!.detail}`, looks: READING_LOOKS });
 
   add("core-waiting", late, books.waiting.map(told).join("; ") || "nothing waits");
   add("core-flow", gone, flown.join("; "));

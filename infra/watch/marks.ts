@@ -75,22 +75,49 @@ export const LOGS_FOR = 240;
 /**
  * How many looks in a row a check must fail before it rings, by its name before the colon. Not
  * named here: 2, so a service that stumbles once is not an alarm. Money rings at the first look:
- * two nodes agreed on it. One relay of several may be away for two hours before anyone need know, and
- * reading old thanks again may take as long.
+ * two nodes agreed on it.
  */
 export const LOOKS: Readonly<Record<string, number>> = {
   "chain-agree": 1,
   "core-balance": 1,
   "core-code": 1,
   "core-flow": 1,
-  "core-payees": 8,
   "core-waiting": 1,
   "tip-balance": 1,
   "signals-settings": 1,
   memory: 1,
   day: 1,
   robot: 1,
-  relay: 8,
-  "site-seen": 8,
 };
-export const looksOf = (check: string): number => LOOKS[check.split(":")[0]!] ?? 2;
+const kindOf = (check: string) => check.split(":")[0]!;
+export const looksOf = (check: string): number => LOOKS[kindOf(check)] ?? 2;
+
+/**
+ * Minutes a trouble must also have lasted before it rings, by the check's name before the colon: one
+ * relay of several may be away for a while before anyone need know. It is time and not a count of
+ * looks, for GitHub starts them hours apart. At a look every quarter of an hour this is the eighth.
+ */
+export const LASTS: Readonly<Record<string, number>> = { relay: 100, "core-payees": 100, "site-seen": 100 };
+export const lastsOf = (check: string): number => LASTS[kindOf(check)] ?? 0;
+
+/** Looks in a row before `core-payees` rings while thanks are still to be read: that is work, done a part at each look (`LOGS_FOR`), so time says nothing of it. */
+export const READING_LOOKS = 8;
+
+/**
+ * What the app has one of and no spare: when it fails, it is looked at once more in the same run,
+ * and rings if it fails again. An RPC or a relay has others beside it, a new commit takes a while to
+ * reach the site, and the paymaster is asked through one RPC: each waits for the next look.
+ */
+export const NO_SPARE: ReadonlySet<string> = new Set(["site-files", "site-card", "site-notify", "site-sponsor", "gas-bundler", "privy"]);
+
+/** How long after the first the second look of a run comes, in seconds. */
+export const AGAIN_AFTER = 180;
+
+/** A run older than this, in seconds, takes no second look: the job would be cut short and leave no memory. */
+export const AGAIN_UNTIL = 480;
+
+/**
+ * No second look either when the look before was this many minutes ago or less: the next is as near,
+ * and the site's host takes frequent asking for an attack.
+ */
+export const RARE = 30;

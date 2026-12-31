@@ -27,8 +27,8 @@ import { REPO_ROOT, siteAddress, SITES, type SiteName } from "../../apps/web/dep
 import { dateOf, dayText, readDay } from "./day.ts";
 import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
-import { DAY_WINDOW } from "./marks.ts";
-import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
+import { AGAIN_AFTER, AGAIN_UNTIL, DAY_WINDOW } from "./marks.ts";
+import { decide, emptyMemory, inDoubt, readMemory, writeMemory, type Memory } from "./memory.ts";
 import { flowsWith, freshness, isOf, judge, readTogether, type Books } from "./money.ts";
 import { hostOf, sharedAnswer } from "./nodes.ts";
 import { noRound, robotFound, robotKey } from "./robot.ts";
@@ -61,14 +61,24 @@ async function newestHand({ nodes, money }: Settings): Promise<number | undefine
   return undefined;
 }
 
-async function lookAtServices(settings: Settings, memory: Memory, expected: Expected): Promise<Found[]> {
+/** Every service, or with `checks` only the parts those belong to. */
+export async function lookAtServices(settings: Settings, memory: Memory, expected: Expected, checks?: readonly string[]): Promise<Found[]> {
   const { config, nodes } = settings;
-  const hand = memory.books?.hands ?? (await newestHand(settings));
-  const site = lookAtSite(config, expected, { now: now(), kept: memory.kept, hand });
-  const others = await Promise.all([lookAtRpcs(config, nodes, { now: now() }), lookAtRelays(config), lookAtGas(config, nodes[0]!.client), lookAtPrivy(config)]);
-  const { found, kept } = await site;
-  memory.kept = kept;
-  return [...found, ...others.flat()];
+  const part = async (name: string, look: () => Promise<Found[]>) => (!checks || checks.some((check) => check.startsWith(name)) ? look() : []);
+  const site = async () => {
+    const hand = memory.books?.hands ?? (await newestHand(settings));
+    const { found, kept } = await lookAtSite(config, expected, { now: now(), kept: memory.kept, hand });
+    memory.kept = kept;
+    return found;
+  };
+  const parts = [
+    part("site-", site),
+    part("rpc:", () => lookAtRpcs(config, nodes, { now: now() })),
+    part("relay:", () => lookAtRelays(config)),
+    part("gas-", () => lookAtGas(config, nodes[0]!.client)),
+    part("privy", () => lookAtPrivy(config)),
+  ];
+  return (await Promise.all(parts)).flat();
 }
 
 const git = (...args: string[]) => {
@@ -164,7 +174,50 @@ export async function tell(found: readonly Found[], memory: Memory, issues: Issu
   return ring;
 }
 
-async function main(argv: string[]): Promise<number> {
+/**
+ * Tells what a look found and, since the next may be hours away, looks once more after a pause at
+ * what is in doubt (`inDoubt`): a stumble is over by then, and what is down rings in this run.
+ */
+export async function tellLook(
+  found: readonly Found[],
+  memory: Memory,
+  issues: Issues | undefined,
+  options: { site: SiteName; run?: string; print: (text: string) => void; now: () => string; again: (checks: readonly string[]) => Promise<Found[]>; pauseMs?: number },
+): Promise<Found[]> {
+  const { print, now, again, pauseMs = AGAIN_AFTER * 1_000, ...rest } = options;
+  const before = memory.at;
+  memory.at = now();
+  const ring = await tell(found, memory, issues, { ...rest, print, at: memory.at });
+  const checks = inDoubt(found, memory.troubles, before, memory.at);
+  if (!checks.length) return ring;
+  print(`once more in ${Math.round(pauseMs / 1_000)} s: ${checks.join(", ")}`);
+  await Bun.sleep(pauseMs);
+  const second = await again(checks).catch((error): Found[] => (print(`the second look broke: ${said(error)}`), []));
+  // Of the rest nothing is said, so nothing about it changes.
+  const heard = found.map((each) => (checks.includes(each.check) && second.find(({ check }) => check === each.check)) || { ...each, holds: undefined });
+  for (const each of heard) if (each.holds !== undefined) print(line(each, true));
+  return [...ring, ...(await tell(heard, memory, issues, { ...rest, print, at: now() }))];
+}
+
+/** What a run stands on, apart from its words: a test plays a whole run with parts of its own and no network. */
+export interface Parts {
+  env: Readonly<Record<string, string | undefined>>;
+  /** The machine's clock, in milliseconds. */
+  clock: () => number;
+  money: (settings: Settings, memory: Memory) => Promise<Found[]>;
+  services: (settings: Settings, memory: Memory, site: SiteName, checks?: readonly string[]) => Promise<Found[]>;
+  /** The pause before a second look, when it is not `AGAIN_AFTER`. */
+  pauseMs?: number;
+}
+const PARTS: Parts = {
+  env: process.env,
+  clock: Date.now,
+  money: lookAtMoney,
+  services: async (settings, memory, site, checks) => lookAtServices(settings, memory, expectedOf(site), checks),
+};
+
+export async function main(argv: string[], { env, clock, money, services, pauseMs }: Parts = PARTS): Promise<number> {
+  const started = clock();
   const words = [...argv];
   /** The word after a flag, taken out of `words`; "" when none follows. */
   const fileAfter = (flag: string) => {
@@ -178,13 +231,12 @@ async function main(argv: string[]): Promise<number> {
     console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] [--look FILE] | robot] [--memory FILE] [--site test]");
     return 2;
   }
-  const { env } = process;
   const isPublic = env.GITHUB_ACTIONS === "true";
   const settings = siteSettings(site);
   const { config } = settings;
   const begun = file ? beginFrom(file) : undefined;
   const memory = begun?.memory ?? emptyMemory();
-  console.log(`aHand's watcher: ${config.chain.name}, ${config.site}, ${new Date().toISOString()}`);
+  console.log(`aHand's watcher: ${config.chain.name}, ${config.site}, ${new Date(started).toISOString()}`);
 
   // The day and the round ring at their first failure, with a memory or without.
   const found: Found[] = begun && command === "look" ? [begun.found] : [];
@@ -196,10 +248,8 @@ async function main(argv: string[]): Promise<number> {
       found.push({ check: `watcher:${name}`, what: "the watcher's own check runs to its end", holds: false, detail: said(error), quiet: name === "money" });
     }
   };
-  if (command === "look" || command === "money") await part("money", () => lookAtMoney(settings, memory));
-  if (command === "look" || command === "services") {
-    await part("services", async () => lookAtServices(settings, memory, expectedOf(site)));
-  }
+  if (command === "look" || command === "money") await part("money", () => money(settings, memory));
+  if (command === "look" || command === "services") await part("services", () => services(settings, memory, site));
   if (command === "day") {
     await part("day", () =>
       lookAtDay(settings, lookFile ? readMemory(lookFile)?.books : undefined, words[1], (text) => {
@@ -223,7 +273,12 @@ async function main(argv: string[]): Promise<number> {
 
   const run = env.GITHUB_RUN_ID ? `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
   const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER, api: env.GITHUB_API_URL, site }) : undefined;
-  const ring = await tell(found, memory, issues, { at: new Date().toISOString(), site, run, print: console.log });
+  const options = { site, run, print: console.log };
+  const at = () => new Date(clock()).toISOString();
+  const twice = command === "look" && clock() - started < AGAIN_UNTIL * 1_000;
+  const ring = await (twice
+    ? tellLook(found, memory, issues, { ...options, now: at, again: (checks) => services(settings, memory, site, checks), pauseMs })
+    : tell(found, memory, issues, { ...options, at: at() }));
   const going = Object.entries(memory.troubles).filter(([check, trouble]) => trouble.rung && !ring.some((each) => each.check === check));
   for (const [check, trouble] of going) console.log(`going on since ${trouble.since}: ${check}`);
   writeMemory(file, memory);

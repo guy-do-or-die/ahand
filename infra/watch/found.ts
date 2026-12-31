@@ -16,6 +16,8 @@ export interface Found {
    * rings though the check already rang, and so does one that went further.
    */
   marks?: Record<string, number>;
+  /** Looks in a row before this rings, in place of the check's own number. */
+  looks?: number;
 }
 
 export interface Patience {

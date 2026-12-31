@@ -3,26 +3,26 @@
  * again, its end is told, and what could not be looked at changes nothing. Then the issues, against
  * a stand-in for GitHub, and what a public log says of money.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Found } from "../found.ts";
 import { githubIssues } from "../issues.ts";
-import { looksOf } from "../marks.ts";
+import { AGAIN_UNTIL } from "../marks.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "../memory.ts";
 import type { SiteName } from "../../../apps/web/deploy.ts";
-import { beginFrom, issueText, line, tell } from "../watch.ts";
+import { beginFrom, issueText, line, main, tell, tellLook } from "../watch.ts";
 
 const found = (check: string, holds: boolean | undefined, more: Partial<Found> = {}): Found => ({ check, what: "it holds", holds, ...more });
 const NONE: ReadonlySet<string> = new Set();
 
-/** Looks one after another, each with what it found; what rang and what was over at each. */
+/** Looks a quarter of an hour apart, each with what it found; what rang and what was over at each. */
 function looks(rows: Found[][], open = NONE): { ring: string[]; over: string[] }[] {
   let troubles: Memory["troubles"] = {};
   return rows.map((row, i) => {
-    const told = decide(row, troubles, open, `look ${i + 1}`);
+    const told = decide(row, troubles, open, new Date(i * 15 * 60_000).toISOString());
     troubles = told.troubles;
     return { ring: told.ring.map((each) => each.check), over: told.over };
   });
@@ -40,9 +40,11 @@ describe("decide", () => {
     expect(looks([[bad], [good], [bad], [bad], [bad], [good], [bad], [good], [good]])).toEqual([quiet, quiet, quiet, { ring: ["privy"], over: [] }, quiet, quiet, quiet, quiet, { ring: [], over: ["privy"] }]);
   });
 
-  test("one relay rings only after its own number of looks", () => {
+  test("one relay rings only when it has been away for its time, at two looks at the least", () => {
     const told = looks(Array.from({ length: 10 }, () => [found("relay:a.example", false), found("relay:b.example", true)]));
-    expect(told.map((each) => each.ring.length)).toEqual(Array.from({ length: 10 }, (_, i) => (i + 1 === looksOf("relay:a.example") ? 1 : 0)));
+    expect(told.map((each) => each.ring.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
+    // Seen away once, however long ago the look before was: that look saw it well.
+    expect(decide([found("relay:a.example", false)], {}, NONE, new Date().toISOString()).ring).toEqual([]);
   });
 
   test("a second payout that waits rings though the first one did; the same one does not", () => {
@@ -166,6 +168,44 @@ describe("tell", () => {
     expect(rows.map((row) => row.state)).toEqual(["open", "closed"]);
   });
 
+  /** A look and, when one is taken, the second look of the same run. */
+  async function run(memory: Memory, issues: ReturnType<typeof githubIssues> | undefined, first: Found[], second: () => Promise<Found[]>) {
+    const asked: (readonly string[])[] = [];
+    const said: string[] = [];
+    const ring = await tellLook(first, memory, issues, { site: "main", now: () => new Date().toISOString(), print: (text) => void said.push(text), again: (checks) => (asked.push(checks), second()), pauseMs: 0 });
+    return { asked, said, ring: ring.map((each) => each.check) };
+  }
+
+  test("a service the app has one of, down at both looks of a run, rings in it with one issue; what it says is the second look's", async () => {
+    const { rows, issues } = github();
+    const memory = emptyMemory();
+    const first = [found("core-balance", false, { quiet: true }), found("site-files", false, { detail: "early" }), found("relay:a.example", false), found("site-card", true)];
+    const { asked, ring } = await run(memory, issues, first, async () => [found("site-files", false, { detail: "late" }), found("site-card", false)]);
+    expect(asked).toEqual([["site-files"]]);
+    expect(ring).toEqual(["core-balance", "site-files"]);
+    expect(rows.map((row) => [row.title, row.said.length])).toEqual([["watch: core-balance", 1], ["watch: site-files", 1]]);
+    expect(rows[1]!.said[0]).toContain("Seen: late");
+    // The relay was looked at once, and what the second look saw of a check that held is not told.
+    expect(memory.troubles["relay:a.example"]).toMatchObject({ bad: 1, rung: false });
+    expect(memory.troubles["site-card"]).toBeUndefined();
+    // Known now: no second look, and no second ring.
+    delete memory.at;
+    expect(await run(memory, issues, [found("site-files", false)], async () => [])).toMatchObject({ asked: [], ring: [] });
+  });
+
+  test("a stumble that is over at the second look is forgotten; a second look that breaks or is turned away leaves it for the next look", async () => {
+    const bad = [found("privy", false)];
+    const memory = emptyMemory();
+    expect((await run(memory, undefined, bad, async () => [found("privy", true)])).ring).toEqual([]);
+    expect(memory.troubles).toEqual({});
+    for (const second of [async () => [found("privy", undefined)], async () => [], () => Promise.reject(new Error("no answer"))]) {
+      const left = emptyMemory();
+      expect((await run(left, undefined, bad, second)).ring).toEqual([]);
+      expect(left.troubles.privy).toMatchObject({ bad: 1, rung: false });
+      expect((await run(left, undefined, bad, second)).ring).toEqual(["privy"]);
+    }
+  });
+
   test("rings without GitHub, and when GitHub refuses", async () => {
     expect(await look(emptyMemory(), undefined, found("core-balance", false))).toHaveLength(1);
     expect(await look(emptyMemory(), github({ refuses: true }).issues, found("core-balance", false))).toHaveLength(1);
@@ -188,6 +228,37 @@ describe("a look with no memory to carry on from", () => {
     expect(said).toEqual(["RINGS memory"]);
     writeMemory(file, memory);
     expect((await look()).said).toEqual(["RINGS chain-nodes", "OVER  memory"]);
+  });
+});
+
+describe("a whole run of `look`", () => {
+  /** One run as the workflow starts it, `tookSeconds` long before anything is told, with privy down. */
+  async function run(site: SiteName, tookSeconds: number) {
+    const dir = mkdtempSync(join(tmpdir(), "ahand-watch-"));
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    ends.push(() => rmSync(dir, { recursive: true }), () => log.mockRestore());
+    const file = join(dir, "look.json");
+    writeMemory(file, emptyMemory());
+    let clock = Date.parse("2026-12-24T00:57:00Z");
+    const asked: unknown[] = [];
+    const code = await main(["look", "--site", site, "--memory", file], {
+      env: {},
+      clock: () => clock,
+      money: async () => ((clock += tookSeconds * 1_000), [found("core-balance", true)]),
+      services: async (_settings, _memory, of, checks) => (asked.push([of, checks]), [found("privy", false), found("site-files", true)]),
+      pauseMs: 0,
+    });
+    return { code, asked, trouble: readMemory(file)!.troubles.privy };
+  }
+
+  test("looks once more at what is down, on the same site, rings, fails and remembers it", async () => {
+    for (const site of ["main", "test"] as const) {
+      expect(await run(site, AGAIN_UNTIL - 1)).toMatchObject({ code: 1, asked: [[site, undefined], [site, ["privy"]]], trouble: { bad: 2, rung: true } });
+    }
+  });
+
+  test("takes no second look when the first took too long: the trouble is kept for the next run", async () => {
+    expect(await run("main", AGAIN_UNTIL)).toMatchObject({ code: 0, asked: [["main", undefined]], trouble: { bad: 1, rung: false } });
   });
 });
 

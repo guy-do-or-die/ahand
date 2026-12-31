@@ -11,7 +11,7 @@ import { withdrawCall } from "@ahand/sdk";
 
 import { ROLE, type RaiseSpec } from "../../stand/seed.ts";
 import type { Found } from "../found.ts";
-import { BOOKS_AGE, TIP_CODE, type Marks } from "../marks.ts";
+import { BOOKS_AGE, READING_LOOKS, TIP_CODE, type Marks } from "../marks.ts";
 import { decide, emptyMemory, type Memory } from "../memory.ts";
 import { flowsWith, freshness, judge, readTogether, type Books, type Flow } from "../money.ts";
 import { lookAtMoney, tell } from "../watch.ts";
@@ -473,6 +473,7 @@ describe("the logs of thanks", () => {
     expect(failing(before.found)).toEqual(["core-payees"]);
     expect(of(before.found, "chain-nodes").detail).toContain("pruned history unavailable");
     expect(of(before.found, "core-payees").detail).toMatch(/^1 thanked Hands not read yet: Core holds 5 /);
+    expect(of(before.found, "core-payees").looks).toBe(READING_LOOKS);
     const again = await look(before, { urls: [without(all), without(["Pending"]), town.chain.rpc] });
     expect(failing(again.found)).toEqual([]);
     expect(again.books).toMatchObject({ unread: [], waiting: [{ amount: String(5n * UNITS) }] });
@@ -489,6 +490,7 @@ describe("the logs of thanks", () => {
     expect(books).toMatchObject({ unread: [], waiting: [] });
     expect(failing(found)).toEqual(["core-payees"]);
     expect(of(found, "core-payees").detail).toMatch(/^Core holds 5 \S+ beyond what it is known to owe$/);
+    expect(of(found, "core-payees").looks).toBeUndefined();
   });
 
   test("core-payees: money sent to Core by mistake, until it is named as known", async () => {

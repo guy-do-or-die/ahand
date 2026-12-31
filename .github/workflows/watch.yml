@@ -41,7 +41,8 @@ jobs:
   look:
     if: github.repository == 'guy-do-or-die/ahand' && github.event.schedule != '11 5 * * *' && inputs.what != 'day'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # What failed may be looked at twice in one run, three minutes apart.
+    timeout-minutes: 20
     permissions:
       contents: read
       issues: write
@@ -78,7 +79,7 @@ jobs:
   look-test:
     if: github.repository == 'guy-do-or-die/ahand' && github.event.schedule != '11 5 * * *' && inputs.what != 'day'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: read
       issues: write

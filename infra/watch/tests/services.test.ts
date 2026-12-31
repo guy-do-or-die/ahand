@@ -13,7 +13,9 @@ import type { AppConfig } from "../../../apps/web/src/config/schema.ts";
 import { startRelay } from "../../relay/relay.ts";
 import type { Found } from "../found.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite } from "../services.ts";
-import { clientOf } from "../settings.ts";
+import { emptyMemory, type Memory } from "../memory.ts";
+import { clientOf, siteSettings } from "../settings.ts";
+import { lookAtServices } from "../watch.ts";
 import { HASTY, nodeWith, startTown } from "./town.ts";
 
 const NOW = 1_800_000_000;
@@ -138,6 +140,8 @@ describe("the site", () => {
 
   test("the server that pays for free Hands: held to thanks alone, and only where the site has it", async () => {
     const says = (value: unknown) => look({ "/api/sponsor": json(value) }, { sponsor: true });
+    // The most the public site is asked: the numbers docs/watch.md gives.
+    expect((await says({ thank: true, raise: true })).asked).toHaveLength(8);
     expect(failing((await says({ raise: false, thank: true })).found)).toEqual([]);
     for (const value of [{ raise: true, thank: false }, { open: true }]) expect(failing((await says(value)).found)).toEqual(["site-sponsor"]);
     expect((await look()).found.map((each) => each.check)).not.toContain("site-sponsor");
@@ -146,6 +150,18 @@ describe("the site", () => {
   test("what the notify server says is wrong is passed on", async () => {
     const { found } = await look({ "/api/notify/ready": () => Response.json({ ok: false, why: "this server has no key" }, { status: 503 }) });
     expect(found.find((each) => each.check === "site-notify")!.detail).toBe("it answers 503: this server has no key");
+  });
+
+  test("a second look asks the parts named and no other", async () => {
+    const asked: string[] = [];
+    const only = { ...siteSettings("test"), config: { ...config, site: serve(table(), asked), sponsor: false } };
+    const memory: Memory = { ...emptyMemory(), books: { hands: 29 } as Memory["books"] };
+    const expected = { commit: COMMIT, vercelJson: () => policy };
+    const checks = (found: Found[]) => found.map((each) => each.check);
+    expect(checks(await lookAtServices(only, memory, expected, ["site-files"]))).toEqual(["site-seen", "site-commit", "site-files", "site-card", "site-notify"]);
+    expect(asked).toHaveLength(7);
+    expect(await lookAtServices({ ...only, config: { ...only.config, privy: undefined } }, memory, expected, ["privy"])).toEqual([]);
+    expect(asked).toHaveLength(7);
   });
 
   test("a stumble is asked about once more, and is no trouble", async () => {

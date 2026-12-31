@@ -23,7 +23,7 @@ import { DAY_ETH } from "../../apps/sponsor/src/config.ts";
 import { TOP_UP_LEAST_GWEI, TOP_UP_MOST_GWEI, needOf } from "../../apps/sponsor/src/sponsor.ts";
 import { PUBLIC_NETWORKS, SITES } from "../../apps/web/deploy.ts";
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
-import { MARKS, looksOf } from "../../infra/watch/marks.ts";
+import { AGAIN_AFTER, LASTS, MARKS, NO_SPARE, RARE, READING_LOOKS, looksOf } from "../../infra/watch/marks.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -414,14 +414,18 @@ describe("what is on", () => {
     expect(limit(21).includes("logging out does not turn them off")).toBe(!logOut.includes("stopPush"));
   });
 
-  test("the watcher's page promises no pace GitHub does not keep, and counts the looks before a ring as the watcher does", () => {
+  test("the watcher's page promises no pace GitHub does not keep, and says what each check waits for before a ring as the watcher does", () => {
     const page = read("docs/watch.md");
     const looks = /- cron: "([\d,]+) \* \* \* \*"/.exec(read(".github/workflows/watch.yml"))![1]!.split(",");
     expect(looks).toHaveLength(4);
     expect(page).toContain("asks GitHub for a look every quarter of an hour, and GitHub starts far fewer");
     for (const path of PAGES) expect(read(path), path).not.toMatch(/(?:looks|asks it) every quarter of an hour/);
-    expect([looksOf("rpc:any"), looksOf("relay:any"), looksOf("core-payees"), looksOf("site-seen")]).toEqual([2, 8, 8, 8]);
-    expect(page).toContain("a service at the second in a row, one relay, `core-payees` and `site-seen` at the eighth");
+    expect(page).toContain(`no spare (${[...NO_SPARE].map((check) => `\`${check}\``).join(", ")}) is looked at once more in the same run`);
+    expect([AGAIN_AFTER, RARE, READING_LOOKS]).toEqual([180, 30, 8]);
+    for (const said of ["three minutes later, and rings if it fails again", "when the look before was half an hour ago or less", "it waits for eight looks"]) expect(page).toContain(said);
+    expect(["rpc:any", "relay:any", "core-payees", "site-seen", "site-commit", "chain-nodes", "chain-fresh"].map(looksOf)).toEqual([2, 2, 2, 2, 2, 2, 2]);
+    expect(LASTS).toEqual({ relay: 100, "core-payees": 100, "site-seen": 100 });
+    expect(page).toContain("Every other service, `chain-nodes` and `chain-fresh` ring at the second look in a row. One relay, `core-payees` and `site-seen` must also have been failing for 100 minutes.");
   });
 
   test("the servers the site runs are counted on its page, and the one that pays is in the scope of SECURITY.md", () => {
