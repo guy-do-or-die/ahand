@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
-import { bannedWords, brokenLinks, budgets, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
+import { bannedWords, brokenLinks, brokenTurns, budgets, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 
 const BASE = "https://example.org/blob/main/";
 const FILES: Record<string, string> = {
@@ -47,6 +47,11 @@ describe("the map's checks find", () => {
 
   test("a link that leads nowhere, in a view and in a page", () => {
     expect(brokenLinks(map, [[BASE, root]])).toEqual(["model/m.c4: ../../c.md does not exist", `pages/p.md: ${BASE}docs/b.md does not exist`]);
+  });
+
+  test("a turn to a picture that is not there", () => {
+    const page = { id: "p", entry: "dev", title: "P?", after: "gone", body: "[Here](#v), [there](#w).", source: "p.md" };
+    expect(brokenTurns(model({ views: { v: {} as View } }), [page], ["dev"])).toEqual(["p: #w is no picture or page of the map", "p: it comes after gone, which does not exist"]);
   });
 
   test("a part of the repository on no box, and an exclusion that is gone or gives no reason", () => {

@@ -471,7 +471,7 @@ class Renderer {
   private questions(entry: Entry, answers: boolean): string {
     const first = (item: Item) => {
       const words = "view" in item ? text(item.view.description) : item.page.body;
-      return words.replace(/\s+/g, " ").replace(/`|\[([^\]]*)\]\([^)]*\)/g, "$1").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
+      return words.replace(/\s+/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/`/g, "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
     };
     return this.groups(entry.id)
       .map(([group, found]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ul class="questions">${found.map((item) => `<li>${this.link(item)}${answers ? `<span>${esc(first(item))}</span>` : ""}</li>`).join("")}</ul>`)

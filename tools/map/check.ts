@@ -16,9 +16,9 @@ import { join, resolve } from "node:path";
 
 import { build } from "./build.ts";
 import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
-import { load, MAP_DIR, ROOT } from "./lib/project.ts";
+import { load, MAP_DIR, pages, ROOT } from "./lib/project.ts";
 import { readConfig } from "./lib/render.ts";
-import { brokenLinks, budgets, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
+import { brokenLinks, brokenTurns, budgets, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--extra");
@@ -32,7 +32,8 @@ const say = (title: string, found: string[], into = errors) => into.push(...foun
 const open = load();
 const full = extra ? load(extra) : open;
 const config = readConfig(MAP_DIR, extra);
-const report = budgets(full, config.entries.map((entry) => entry.id));
+const entries = config.entries.map((entry) => entry.id);
+const report = budgets(full, entries);
 say("view", report.errors);
 say("view", report.warnings, warnings);
 say("path", missingPaths(ROOT, MAP_DIR));
@@ -43,6 +44,7 @@ say("command", unknownCommands(ROOT, MAP_DIR));
 say("arrow", unbacked(ROOT, open));
 say("package", packageDrift(ROOT, open));
 say("file", ownerless(ROOT, open), warnings);
+say("turn", brokenTurns(full, pages(extra), entries));
 say("people's words", peopleWords(open));
 say("people's page", peoplePages(extra));
 say("never shown", unshown(open), warnings);

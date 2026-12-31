@@ -849,6 +849,20 @@ th {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Three entries and the name do not fit in one line of a phone: the entries take a line of their own. */
+@media (max-width: 480px) {
+  header:has(.tabs a:nth-child(3)) {
+    flex-wrap: wrap;
+  }
+  header:has(.tabs a:nth-child(3)) .brand {
+    flex: 1;
+  }
+  .tabs:has(a:nth-child(3)) {
+    order: 3;
+    flex: 0 0 100%;
+    margin-inline: -9px;
+  }
+}
 /* A phone: a flow reads as its steps; a picture of boxes swipes, and its boxes follow as a list; a
    table's row stands as a card, its first cell the heading. */
 @media (max-width: 700px) {

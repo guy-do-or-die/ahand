@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { type Element, type Export, type View, heading, list, text } from "./export.ts";
-import { pages } from "./project.ts";
+import { type Page, pages } from "./project.ts";
 
 /** What one view may hold and still be read without zooming at 1400 × 900. */
 export const BUDGET = {
@@ -162,6 +162,16 @@ export function unknownAddresses(root: string, dir: string): string[] {
     }
   }
   return out;
+}
+
+/** A page's turns inside the map (`[words](#id)`), and the page it says it follows. */
+export function brokenTurns(model: Export, written: readonly Page[], entries: readonly string[]): string[] {
+  const ids = new Set([...entries, ...Object.keys(model.views), ...written.map((page) => page.id)]);
+  return written.flatMap((page) => [
+    ...[...page.body.matchAll(/\]\(#([^)]*)\)/g)].filter(([, id]) => !ids.has(id!)).map(([, id]) => `${page.id}: #${id} is no picture or page of the map`),
+    ...(page.after && !ids.has(page.after) ? [`${page.id}: it comes after ${page.after}, which does not exist`] : []),
+    ...(entries.includes(page.entry) ? [] : [`${page.id}: ${page.entry} is no entry`]),
+  ]);
 }
 
 /** The words of the people's pages, held to the same list as their pictures. */
