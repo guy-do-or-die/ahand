@@ -180,7 +180,7 @@ header {
 .toc li a {
   display: block;
   scroll-margin-block: 40px;
-  padding: 2.5px 9px;
+  padding: 2px 9px;
   border-left: 2px solid transparent;
   line-height: 1.4;
   text-decoration: none;
@@ -855,15 +855,15 @@ th {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Three entries and the name do not fit in one line of a phone: the entries take a line of their own. */
+/* The entries and the name do not fit in one line of a phone: the entries take a line of their own. */
 @media (max-width: 480px) {
-  header:has(.tabs a:nth-child(3)) {
+  header {
     flex-wrap: wrap;
   }
-  header:has(.tabs a:nth-child(3)) .brand {
+  .brand {
     flex: 1;
   }
-  .tabs:has(a:nth-child(3)) {
+  .tabs {
     order: 3;
     flex: 0 0 100%;
     margin-inline: -9px;

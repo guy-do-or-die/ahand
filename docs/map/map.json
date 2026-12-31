@@ -75,7 +75,7 @@
   },
   "tags": {
     "off": "off",
-    "local": "not deployed",
+    "local": "dev only",
     "money": "holds rewards"
   },
   "strings": {

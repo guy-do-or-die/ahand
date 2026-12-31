@@ -34,6 +34,11 @@
     }
   };
 
+  // The contents keep the section's own line in sight.
+  const show = () => {
+    if (!narrow.matches) document.querySelector(`[data-link="${current}"]`)?.scrollIntoView({ block: "nearest" });
+  };
+
   const route = () => {
     const name = decodeURIComponent(location.hash.slice(1));
     current = pages.has(name) ? name : "home";
@@ -48,10 +53,9 @@
     for (const a of document.querySelectorAll("[aria-current]")) a.removeAttribute("aria-current");
     document.querySelector(`[data-tab="${entry}"]`)?.setAttribute("aria-current", "page");
     for (const list of document.querySelectorAll("[data-toc]")) list.hidden = list.dataset.toc !== entry;
-    const here = document.querySelector(`[data-link="${current}"]`);
-    here?.setAttribute("aria-current", "page");
+    document.querySelector(`[data-link="${current}"]`)?.setAttribute("aria-current", "page");
     if (narrow.matches) contents.open = false;
-    else here?.scrollIntoView({ block: "nearest" });
+    show();
     if (pop.matches(":popover-open")) pop.hidePopover();
     for (const room of pages.get(current).querySelectorAll("[data-for]")) delete room.dataset.for;
     fit();
@@ -66,7 +70,10 @@
   }
   addEventListener("hashchange", route);
   addEventListener("resize", fit);
-  document.fonts?.ready.then(fit);
+  document.fonts?.ready.then(() => {
+    fit();
+    show();
+  });
   route();
 
   document.addEventListener("click", (event) => {

@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
+import { labelled } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 
 const BASE = "https://example.org/blob/main/";
@@ -71,6 +72,12 @@ describe("the map's checks find", () => {
   test("a command that is no script and names no file, and an address in no record", () => {
     expect(unknownCommands(root, map)).toEqual(["pages/p.md: `bun run nothing` is no script", "pages/p.md: `bun gone.ts` names no file"]);
     expect(unknownAddresses(root, map)).toEqual(["pages/p.md: 0x2222222222222222222222222222222222222222 is in no deployment record"]);
+  });
+
+  test("a cell of a written table says its column, but the first", () => {
+    expect(labelled("<table><thead><tr><th>Where</th><th>Who <b>can</b></th><th>For</th></tr></thead><tr><td>a</td><td>b</td><td></td></tr></table>")).toBe(
+      '<div class="scroll"><table><thead><tr><th>Where</th><th>Who <b>can</b></th><th>For</th></tr></thead><tr><td>a</td><td data-label="Who can">b</td><td data-label="For"></td></tr></table></div>',
+    );
   });
 
   test("a word people do not see on the screens, as a word", () => {

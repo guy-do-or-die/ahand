@@ -225,10 +225,7 @@ class Renderer {
 
   private markdown(markdown: string, source?: string): string {
     const html = Bun.markdown.html(markdown) as string;
-    return html
-      .replace(/href="([^"]*)"/g, (_, href: string) => (href.startsWith("#") ? `href="${href}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`))
-      .replace(/<table>/g, '<div class="scroll"><table>')
-      .replace(/<\/table>/g, "</table></div>");
+    return labelled(html.replace(/href="([^"]*)"/g, (_, href: string) => (href.startsWith("#") ? `href="${href}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`)));
   }
 
   private file(path: string, key = "code", label = path): string {
@@ -539,6 +536,18 @@ class Renderer {
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
     );
   }
+}
+
+/** A written page's tables: every cell after the first says its column, for a phone, where a row stands as a card. */
+export function labelled(html: string): string {
+  return html.replace(/<table>([\s\S]*?)<\/table>/g, (_, table: string) => {
+    const heads = [...table.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(([, head]) => head!.replace(/<[^>]*>/g, "").replaceAll('"', "&quot;"));
+    const rows = table.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
+      let at = 0;
+      return row.replace(/<td\b/g, (cell) => (at++ ? `${cell} data-label="${heads[at - 1] ?? ""}"` : cell));
+    });
+    return `<div class="scroll"><table${heads.length === 2 ? ' class="cols-2"' : ""}>${rows}</table></div>`;
+  });
 }
 
 /** The repository's folders, in the order the table of parts lists them. */
