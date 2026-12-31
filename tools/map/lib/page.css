@@ -185,6 +185,8 @@ header {
   border-color: var(--amber);
   background: var(--soft);
   font-weight: 600;
+  /* As wide as when it is not the current one, so the lines below it stay where they are. */
+  letter-spacing: -0.02em;
 }
 main {
   min-width: 0;
