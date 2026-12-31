@@ -692,14 +692,15 @@ export async function disconnectWallet(): Promise<void> {
  * "Log out" was pressed in another tab: the account leaves this one too, or whoever sits down here
  * next would find it logged in and its conversations open. The wallet is not asked again, that tab
  * did it; this page's own copy of the Privy session goes, and whoever is still coming back by
- * themselves here does not come in. A tab that slept may hear of it once someone is in again (the mark
- * is back): the session is theirs and is not to be ended, so the page starts anew.
+ * themselves here does not come in. A tab that slept may hear of it once someone is in again by Privy
+ * (the mark is back), whichever way the one who left was in: the session is theirs and neither it nor
+ * its mark is to be ended, so the page starts anew and lets go of any copy of an older one.
  */
 async function leftInAnotherTab(config: Config, out: string): Promise<void> {
   pressWay();
   const gone = getConnections(config).filter(({ accounts }) => accounts.some((account) => account.toLowerCase() === out));
   if (gone.length === 0) return;
-  if (gone.some(({ connector }) => connector.type === PRIVY_TYPE) && privyMarked()) {
+  if (privyMarked()) {
     setWho(undefined);
     location.reload();
     return;

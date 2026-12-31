@@ -121,6 +121,20 @@ test("a tab that slept and hears of it once someone else is in leaves their sess
   expect(reloads).toBe(1);
 });
 
+test("a tab that slept with a browser wallet's account and hears of it once someone else is in by email leaves their session and its mark alone and starts anew", async () => {
+  const [a, b] = [await tab(), await tab()];
+  await a.state.connectWallet(RDNS);
+  expect(await b.state.restoreWallet()).toBe(OTHER);
+  await a.state.disconnectWallet();
+  browser.privySession = KEPT;
+  localStorage.setItem("ahand-privy", "1");
+  await heard();
+  expect(b.who.whoNow()).toBeUndefined();
+  expect(browser.privySession).toBe(KEPT);
+  expect(localStorage.getItem("ahand-privy")).toBe("1");
+  expect(reloads).toBe(1);
+});
+
 test("a browser wallet's account leaves the other tab too, and one still coming back by itself there does not come in", async () => {
   const [a, b, c] = [await tab(), await tab(), await tab()];
   expect(await a.state.connectWallet(RDNS)).toEqual({ ok: true, address: OTHER });
