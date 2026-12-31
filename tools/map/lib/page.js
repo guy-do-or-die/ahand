@@ -24,20 +24,25 @@
   };
 
   const fit = () => {
-    for (const stage of pages.get(current).querySelectorAll(".stage")) {
-      const sizer = stage.parentElement;
-      const room = sizer.parentElement;
+    for (const room of pages.get(current).querySelectorAll(".room")) {
       if (!room.clientWidth) continue;
-      const { w, h } = stage.dataset;
-      const scale = Math.max(LEAST, Math.min(1, room.clientWidth / w));
-      stage.style.transform = scale === 1 ? "" : `scale(${scale})`;
-      sizer.style.width = `${Math.floor(w * scale)}px`;
-      sizer.style.height = `${Math.ceil(h * scale)}px`;
-      const wide = w * scale > room.clientWidth + 1;
+      const stage = room.querySelector(".stage");
+      let scale = 1;
+      if (stage) {
+        const { w, h } = stage.dataset;
+        scale = Math.max(LEAST, Math.min(1, room.clientWidth / w));
+        stage.style.transform = scale === 1 ? "" : `scale(${scale})`;
+        stage.parentElement.style.width = `${Math.floor(w * scale)}px`;
+        stage.parentElement.style.height = `${Math.ceil(h * scale)}px`;
+      }
+      const wide = room.scrollWidth > room.clientWidth + 1;
       room.closest("figure").classList.toggle("wide", wide);
+      // What scrolls is scrolled from the keyboard too.
+      if (wide) room.tabIndex = 0;
+      else room.removeAttribute("tabindex");
       // Once for each width: a phone's browser says "resize" when its own bar hides, and a picture
       // stays where it was swiped to.
-      if (!wide || Number(room.dataset.for) === room.clientWidth) continue;
+      if (!stage || !wide || Number(room.dataset.for) === room.clientWidth) continue;
       room.dataset.for = room.clientWidth;
       room.scrollLeft = opening(stage, scale, room.clientWidth);
     }
@@ -77,8 +82,24 @@
     if (pop.matches(":popover-open")) pop.hidePopover();
     for (const room of pages.get(current).querySelectorAll("[data-for]")) delete room.dataset.for;
     fit();
-    if (!found) scrollTo(0, 0);
-    found = false;
+  };
+
+  // Back returns to the line and the link a section was left at, and to contents left open: a press on
+  // a link writes them into its entry of the history, since Safari in a frame puts back a wrong line.
+  // An entry with nothing written is a link just followed: it opens at its top and takes the keyboard
+  // there. One left some other way, not by a link, holds no line, and the browser puts back its own.
+  const turn = () => {
+    const left = history.state;
+    route();
+    if (!left) history.replaceState({}, "");
+    if (found) {
+      found = false;
+      return;
+    }
+    if (left?.open) contents.open = true;
+    const line = left ? left.at : 0;
+    if (line !== undefined) scrollTo(0, line);
+    (left ? document.links[left.link] : pages.get(current).querySelector("h1"))?.focus({ preventScroll: true });
   };
   for (const [id, el] of pages) {
     el.addEventListener("beforematch", () => {
@@ -86,7 +107,7 @@
       location.hash = id;
     });
   }
-  addEventListener("hashchange", route);
+  addEventListener("popstate", turn);
   addEventListener("resize", fit);
   // A tablet turned, a window made wider.
   narrow.addEventListener("change", () => {
@@ -98,8 +119,16 @@
     show();
   });
   route();
+  if (!history.state) history.replaceState({}, "");
 
   document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link?.matches(".skip")) {
+      event.preventDefault();
+      pages.get(current).querySelector("h1").focus();
+    } else if (link) {
+      history.replaceState({ at: scrollY, link: [...document.links].indexOf(link), open: contents.open }, "");
+    }
     const box = event.target.closest(".open")?.closest(".box");
     if (!box) return;
     const row = box.closest(".page").querySelector(`[data-row="${CSS.escape(box.dataset.el)}"]`);

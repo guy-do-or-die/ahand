@@ -46,6 +46,8 @@ export interface Strings {
   legend: string;
   arrow: string;
   press: string;
+  /** Goes past the contents, for the keyboard. */
+  skip: string;
   /** The name of the language these words are in. */
   language: string;
 }
@@ -353,6 +355,11 @@ class Renderer {
 
   // ---- Pictures ----
 
+  /** Where a picture stands, and scrolls when it is wider than the page. */
+  private room(item: Item): string {
+    return `<div class="room" role="group" aria-label="${esc(item.title)}">`;
+  }
+
   private boxes(item: Item & { view: View }): string {
     const drawn = picture(item.view);
     const at = (box: { x: number; y: number; width: number; height: number }) => `left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.width.toFixed(1)}px;height:${box.height.toFixed(1)}px`;
@@ -361,7 +368,7 @@ class Renderer {
     const words = drawn.arrows.filter((arrow) => arrow.label).map((arrow) => `<span class="says" style="left:${arrow.label!.x.toFixed(1)}px;top:${arrow.label!.y.toFixed(1)}px">${esc(arrow.edge.label ?? "")}</span>`);
     const size = `width:${drawn.width}px;height:${drawn.height}px`;
     return (
-      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" style="${size}">` +
+      `${this.room(item)}<div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" style="${size}">` +
       `${groups.join("")}<svg width="${drawn.width}" height="${drawn.height}" aria-hidden="true">${lines.join("")}</svg>` +
       `${drawn.boxes.map(({ node, box }) => this.box(node, item, at(box))).join("")}${words.join("")}</div></div></div>`
     );
@@ -385,7 +392,7 @@ class Renderer {
         `<span class="sr">${esc(`${lanes[from]?.title} → ${lanes[to]?.title}: `)}</span>${esc(edge.label ?? "")}</span>${files ? `<span class="files">${files}</span>` : ""}<i class="line"></i></div>`
       );
     });
-    return `<div class="room"><div class="flow" style="grid-template-columns:repeat(${lanes.length * 2},minmax(0,1fr));min-width:${lanes.length * 118}px">${heads.join("")}${lives.join("")}${steps.join("")}</div></div>`;
+    return `${this.room(item)}<div class="flow" style="grid-template-columns:repeat(${lanes.length * 2},minmax(0,1fr));min-width:${lanes.length * 118}px">${heads.join("")}${lives.join("")}${steps.join("")}</div></div>`;
   }
 
   private lanes(view: View): ViewNode[] {
@@ -413,6 +420,11 @@ class Renderer {
   private section(item: { id: string; entry: string }, kind: string, content: string): string {
     const lang = this.config.entries.find((entry) => entry.id === item.entry)?.lang;
     return `<section class="page ${kind}" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${this.other(item.id)}${content}</section>`;
+  }
+
+  /** A section's heading: a link followed to it takes the keyboard here. */
+  private heading(title: string): string {
+    return `<h1 tabindex="-1">${esc(title)}</h1>`;
   }
 
   private crumb(item: Item): string {
@@ -456,8 +468,8 @@ class Renderer {
     return this.section(
       item,
       `view v-${view._type}`,
-      `${this.crumb(item)}<h1>${esc(item.title)}</h1><div class="answer">${this.markdown(text(view.description), item.entry)}</div>` +
-        `<figure aria-label="${esc(item.title)}">${drawing}<figcaption>${esc(s.swipe)}</figcaption></figure>` +
+      `${this.crumb(item)}${this.heading(item.title)}<div class="answer">${this.markdown(text(view.description), item.entry)}</div>` +
+        `<figure>${drawing}<figcaption>${esc(s.swipe)}</figcaption></figure>` +
         (view._type === "dynamic" ? `<div class="words"><h2>${esc(inTurn(view) ? s.steps : s.ways)}</h2>${inTurn(view) ? `<ol class="steps">${steps.join("")}</ol>` : `<ul class="steps ways">${steps.join("")}</ul>`}</div>` : "") +
         `<div class="words"><h2>${esc(s.boxes)}</h2><ul class="rows">${rows.join("")}</ul></div>` +
         (view._type === "element" && view.edges.length ? `<details class="arrows"><summary>${esc(s.arrows)}</summary><ul>${view.edges.map((edge) => `<li>${said(edge)}</li>`).join("")}</ul></details>` : "") +
@@ -469,7 +481,7 @@ class Renderer {
   private pageSection(item: Item & { page: Page }): string {
     const tables: Record<string, () => string> = { parts: () => this.partsTable(item), down: () => this.downTable(item), packages: () => this.packagesTable(item) };
     const table = item.page.table === undefined ? "" : tables[item.page.table]!();
-    return this.section(item, "doc", `${this.crumb(item)}<h1>${esc(item.title)}</h1>${this.markdown(item.page.body, item.entry, item.page.source)}${table}${this.neighbours(item)}`);
+    return this.section(item, "doc", `${this.crumb(item)}${this.heading(item.title)}${this.markdown(item.page.body, item.entry, item.page.source)}${table}${this.neighbours(item)}`);
   }
 
   // ---- Tables made from the model ----
@@ -570,18 +582,18 @@ class Renderer {
     const home = this.section(
       { id: "home", entry: "home" },
       "home",
-      `<h1>${esc(this.config.title)}</h1><p class="lead">${esc(this.config.lead)}</p><div class="entries">${entries
+      `${this.heading(this.config.title)}<p class="lead">${esc(this.config.lead)}</p><div class="entries">${entries
         .filter((entry) => !entry.of)
         .map((entry) => `<div class="entry"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${this.other(entry.id)}<h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry, false)}</div>`)
         .join("")}</div>${this.legend()}`,
     );
     const sections = entries.flatMap((entry) => [
-      this.section({ id: entry.id, entry: entry.id }, "digest", `<h1>${esc(entry.title)}</h1><p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}`),
+      this.section({ id: entry.id, entry: entry.id }, "digest", `${this.heading(entry.title)}<p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}`),
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (
-      `<header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
       `<button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
+      `<a class="skip" href="#home">${esc(s.skip)}</a><header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
       `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${entries.map((entry) => `<span data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(this.strings(entry.id).contents)}</span>`).join("")}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
     );

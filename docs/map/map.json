@@ -109,6 +109,7 @@
     "legend": "How to read the pictures",
     "arrow": "what the box at the tail does with the box at the head",
     "press": "in the part for developers: opens the picture of what is inside a box; a press on the box itself shows its code and docs",
+    "skip": "Skip to the text",
     "language": "English"
   },
   "levels": {

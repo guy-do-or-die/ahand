@@ -1,7 +1,8 @@
 /**
  * Pictures of every section of a built map, at a desktop and a phone width, and what the browser
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
- * each other or a box, a picture shrunk on a desktop, contents that a window made wider does not show.
+ * each other or a box, a picture shrunk on a desktop, contents that a window made wider does not show,
+ * a way Back that loses the reader's place, a link that leaves the keyboard behind.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -89,8 +90,7 @@ export async function shoot(
       );
       measures.push(...found.sort((a, b) => a.order - b.order).map(({ order: _, ...measure }) => measure));
     }));
-    const page = await browser.newPage();
-    errors.push(...(await turned(page, url)));
+    errors.push(...(await turned(await browser.newPage(), url)), ...(await returned(await browser.newPage(), url)));
   } finally {
     await browser.close();
   }
@@ -113,6 +113,54 @@ async function turned(page: Page, url: string): Promise<string[]> {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const there = await page.evaluate(() => [...document.querySelectorAll(".toc [data-link]")].some((link) => link.checkVisibility()));
     if (there !== (size === desk)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
+  }
+  return wrong;
+}
+
+/**
+ * The way a reader goes: a question low in a long list, or in a phone's contents, its answer, and Back.
+ * The answer opens at its top and takes the keyboard with it, and Back returns to the line and the link
+ * it was left at.
+ */
+async function returned(page: Page, url: string): Promise<string[]> {
+  const wrong: string[] = [];
+  const on = (id: string) => page.waitForFunction((name) => document.querySelector(`[data-page="${name}"]`)?.classList.contains("on"), id);
+  // The browser puts a line back a moment after the section has changed.
+  const at = () => page.evaluate(() => new Promise<number>((done) => setTimeout(() => requestAnimationFrame(() => done(Math.round(scrollY))), 60)));
+  const listed = page.locator(".page.on .questions a").last();
+  const contents = page.locator(".toc li a:visible").last();
+  for (const { name, width, height } of WIDTHS) {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    const entries = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-tab]")].map((tab) => tab.dataset.tab!));
+    for (const entry of entries) {
+      await page.evaluate((id) => {
+        location.hash = id;
+      }, entry);
+      await on(entry);
+      for (const way of name === "phone" ? [listed, page.locator(".brand"), contents] : [listed]) {
+        if (way === contents) await page.locator(".toc summary").click();
+        else await listed.scrollIntoViewIfNeeded();
+        await page.evaluate(() => scrollBy(0, 40));
+        const left = await at();
+        // The link itself: the contents it stands in may be shut after Back.
+        const link = (await way.elementHandle())!;
+        await link.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+        await page.keyboard.press("Enter");
+        await page.waitForFunction((id) => !document.querySelector(`[data-page="${id}"]`)!.classList.contains("on"), entry);
+        const top = await at();
+        const inside = await page.evaluate(() => document.querySelector(".page.on")!.contains(document.activeElement));
+        const said = `${name}, from ${entry} to ${await page.evaluate(() => location.hash || "the start")}`;
+        if (left === 0) wrong.push(`${said}: the list is too short to tell`);
+        if (top !== 0) wrong.push(`${said}: it opens ${top}px down`);
+        if (!inside) wrong.push(`${said}: the keyboard is not taken there`);
+        await page.goBack();
+        await on(entry);
+        const back = await at();
+        if (Math.abs(back - left) > 1) wrong.push(`${said} and Back: at ${back}px, left at ${left}px`);
+        if (!(await link.evaluate((el) => el === document.activeElement))) wrong.push(`${said} and Back: the keyboard is not on the link pressed`);
+      }
+    }
   }
   return wrong;
 }

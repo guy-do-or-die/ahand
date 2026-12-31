@@ -10,6 +10,8 @@
   --rim: rgb(var(--ink-rgb) / 0.34);
   --hair: rgb(var(--ink-rgb) / 0.14);
   --soft: rgb(var(--ink-rgb) / 0.045);
+  /* Where the keyboard is. */
+  --ring: var(--ink);
   --text: "Schibsted Grotesk", "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: light;
@@ -46,8 +48,26 @@ a {
   text-decoration-thickness: 1px;
 }
 :focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+/* A heading takes the keyboard from a link followed to it, and there is nothing to press on it. */
+h1:focus {
+  outline: none;
+}
+.skip {
+  position: absolute;
+  z-index: 30;
+  top: 8px;
+  left: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
 }
 code {
   font-family: var(--mono);
@@ -113,6 +133,9 @@ header {
   flex: 1;
   gap: 4px;
   min-width: 0;
+  /* Room for the ring round a tab, which a line that scrolls would cut. */
+  margin: -4px;
+  padding: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -180,6 +203,10 @@ header {
   border-left: 2px solid transparent;
   line-height: 1.4;
   text-decoration: none;
+}
+.toc li a:focus-visible,
+.toc summary:focus-visible {
+  outline-offset: -2px;
 }
 .toc li a[aria-current] {
   border-color: var(--amber);
@@ -447,6 +474,9 @@ svg polygon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.box .path:has(:focus-visible) {
+  overflow: visible;
+}
 .box .open {
   position: absolute;
   inset: 0;
@@ -457,6 +487,9 @@ svg polygon {
 }
 .box .open:focus-visible {
   outline-offset: -4px;
+}
+.box .in:focus-visible {
+  outline-offset: -2px;
 }
 .in {
   position: absolute;
@@ -505,6 +538,7 @@ svg polygon {
   background: var(--amber);
   color: #101014;
   --muted: rgb(16 16 20 / 0.76);
+  --ring: #101014;
 }
 .group.k-contract {
   border-width: 1.5px;
@@ -888,8 +922,8 @@ th {
   }
   .tabs {
     order: 3;
-    flex: 0 0 100%;
-    margin-inline: -9px;
+    flex: 0 0 calc(100% + 26px);
+    margin-inline: -13px;
   }
 }
 /* A phone: a flow reads as its steps; a picture of boxes swipes, and its boxes follow as a list; a
