@@ -321,8 +321,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
       if (!result.ok) return;
       const put = downIn(result.receipt.logs, signals!.address, at.handId, at.speaker);
-      // The words go once the receipt names the 👎's place, before anything else is read: the record proves itself by it.
-      if (put && words) await settleWords(words, { tx: put.transactionHash, log: put.logIndex });
+      // The words are sealed with the 👎's place as soon as the receipt names it, before anything else is read: the record proves itself by it. They reach the relays meanwhile.
+      const going = put && words ? settleWords(words, { tx: put.transactionHash, log: put.logIndex }) : undefined;
       // A 👎 put without words leaves none kept from an earlier press.
       if (put && !words) void forgetWhy(at.hand, at.role, at.speaker);
       if (!put) return setOutcome({ kind: "failed", what: t("down.failed.unconfirmed"), held: true });
@@ -332,9 +332,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
         clientOf(at.chainId).readContract({ ...on, functionName: "downed", args: [at.against] }),
       ]).catch(() => undefined);
       // The 👎 is put even when its counts could not be read now: the chain's own reads say so on the next block.
-      if (!counts) return;
-      const [down, downed] = counts;
-      setOutcome({ kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put.weight) });
+      if (counts) setOutcome({ kind: "done", down: counts[0], downed: counts[1], grew: rootOf(counts[1]) > rootOf(counts[1] - put.weight) });
+      await going;
     } finally {
       busy.current = false;
     }
