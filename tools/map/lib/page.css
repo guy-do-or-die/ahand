@@ -103,8 +103,9 @@ h3 {
   margin: 14px 0 4px;
   font-size: 13.5px;
 }
-/* With no script a link goes to its section's name, which the line on top would cover. */
-noscript a {
+/* The line on top would cover what the page scrolls to: a link the keyboard goes to and, with no
+   script, the name a link leads to. */
+.layout * {
   scroll-margin-top: 64px;
 }
 .sr {
@@ -185,6 +186,8 @@ header {
   top: 53px;
   max-height: calc(100vh - 53px);
   overflow: auto;
+  /* The next line or two stand in sight under the one the keyboard is on. */
+  scroll-padding-bottom: 40px;
   padding-block: 14px;
   font-size: 13.5px;
 }
@@ -206,7 +209,6 @@ header {
 }
 .toc li a {
   display: block;
-  scroll-margin-block: 40px;
   padding: 1.5px 9px;
   border-left: 2px solid transparent;
   line-height: 1.4;
@@ -940,7 +942,7 @@ th {
     flex: 0 0 calc(100% + 26px);
     margin-inline: -13px;
   }
-  noscript a {
+  .layout * {
     scroll-margin-top: 100px;
   }
 }
