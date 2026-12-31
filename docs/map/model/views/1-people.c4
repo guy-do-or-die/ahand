@@ -24,7 +24,7 @@ views 'From raise to thanks' {
     }
     include relays with {
       title 'Relays'
-      description 'Small servers that hold sealed answers until they are fetched'
+      description 'Small servers where sealed answers wait for the raiser'
       technology ''
     }
     include raiser -> ahand.web with { title 'raises a hand, says thanks' }
@@ -77,11 +77,11 @@ views 'From raise to thanks' {
     #people
     title 'How does an answer get back?'
     description '''
-      Over relays, small servers that hold a message until it is fetched, and sealed: only the raiser can
-      open it. The first line goes at once; the rest follows when the raiser replies and the helper has
-      aHand open. The helper's page says when the answer is delivered. If no relay can be reached, it
-      becomes a link to send back the way the hand came: it says who helped, not the words. Words sent
-      beside it are open to whoever carries them.
+      Over relays, small servers where a message waits for the raiser, and sealed: only the raiser can open
+      it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand
+      open. The helper's page shows when relays have the answer. If no relay can be reached, it becomes a
+      link to send back the way the hand came: it says who helped, not the words. Words sent beside it are
+      open to whoever carries them.
     '''
     link ../../../delivery.md 'How answers travel'
 
@@ -132,7 +132,7 @@ views 'What you can count on' {
     '''
     link ../../../limits.md 'What aHand can’t promise'
 
-    raiser -> ahand.contracts.core 'puts it in on Raise, and may add to it'
+    raiser -> ahand.contracts.core 'puts it in when raising a hand, and may add to it'
     ahand.contracts.core -> helper 'on thanks: the rest'
     ahand.contracts.core -> passer 'on thanks: each pass’s share'
     ahand.contracts.core -> raiser 'once time’s up and someone asks: all of it back'

@@ -11,14 +11,14 @@ to another account or take it away.
 | Signal | Who gets it | What for |
 |---|---|---|
 | ✋ | whoever raised a hand | for raising it, whatever became of it |
-| 🤝 | whoever passed it on and named their account | the hand they passed on was thanked |
+| 🤝 | whoever passed it on and named their account | the thanked answer came through them |
 | 🙌 | the helper | for an answer that was thanked |
 | 🙏 | the raiser | for thanking |
 | 👍 | the raiser and the helper | money sent to a fund after thanks: 1 % of the reward |
-| 👎 | the raiser or the helper | the other side was let down, and paid 1 % of the reward to say so |
+| 👎 | the raiser or the helper | the other side was let down, and paid up to 1 % of the reward to say so |
 
-The first four count hands, not how good they were. Each is recorded when you press for it, and that costs
-less than a cent.
+The first four count hands, not how good they were. Each is recorded by a press, for less than a cent; the
+raiser's press for 🙏 records the helper's 🙌 too.
 
 👍 and 👎 go by money and grow slowly: 4 dollars counted make 2, and 100 make 10. Half of what you send to a
 fund counts for you. When it is the raiser who sends, the other half counts for the helper.
