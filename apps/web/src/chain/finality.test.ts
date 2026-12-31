@@ -473,3 +473,25 @@ describe("a late look still tells every state in order", () => {
     expect(reached).toEqual(["sent", "in-block", "safe", "final"]);
   });
 });
+
+/** Safe and final are minutes behind on Base: once in a block, the wait says so, and a screen may ask at its idle pace. */
+describe("the pace after an action is in a block", () => {
+  test("the tick is told the action has landed, from the first look after its receipt until final", async () => {
+    const told: (boolean | undefined)[] = [];
+    let looks = 0;
+    const client = {
+      getTransactionReceipt: async () => {
+        if (++looks < 3) throw new TransactionReceiptNotFoundError({ hash: HASH });
+        return { transactionHash: HASH, blockNumber: 7n, blockHash: HASH, status: "success" };
+      },
+      getBlock: async ({ blockTag }: { blockTag?: string }) => ({ number: blockTag === undefined || told.length > 4 ? 7n : 1n, hash: HASH }),
+    };
+    const { reached } = await follow(client as never, HASH, {
+      tick: async (landed) => {
+        told.push(landed);
+      },
+    });
+    expect(reached).toBe("final");
+    expect(told).toEqual([undefined, undefined, true, true, true]);
+  });
+});

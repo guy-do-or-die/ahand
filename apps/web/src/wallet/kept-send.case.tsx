@@ -35,6 +35,8 @@ let wallet: ReturnType<typeof testWallet>;
 let client: PublicClient;
 /** Whether blocks come. */
 let blocks = true;
+/** How each block was waited for. */
+let looks: ("hurried" | "idle")[] = [];
 
 const { config } = await import("../config");
 const hooks = await import("../chain/hooks");
@@ -42,7 +44,7 @@ mock.module("../chain/hooks", () => ({
   ...hooks,
   clientOf: () => client,
   // One look, one block when they come, a moment apart.
-  watcherOf: () => ({ nextTip: () => Bun.sleep(3).then(() => (blocks ? chain.mine() : undefined)), refresh: async () => undefined }),
+  watcherOf: () => ({ nextTip: (_after?: bigint, idle = false) => (looks.push(idle ? "idle" : "hurried"), Bun.sleep(3)).then(() => (blocks ? chain.mine() : undefined)), refresh: async () => undefined }),
   useCost: () => ({ status: "idle" }),
 }));
 const state = await import("./state");
@@ -78,6 +80,7 @@ beforeEach(() => {
   slow = 0;
   db.configureDb({ name: `ahand-kept-send-${process.pid}-${named++}` });
   blocks = true;
+  looks = [];
   probe = undefined;
   told = [];
   // Twenty seconds a block: the fair wait (chain/finality.ts) is over after ten of them.
@@ -123,6 +126,18 @@ async function screen() {
     close: () => act(async () => root.unmount()),
   };
 }
+
+test("a send is looked for in a hurry until it is in a block, and at the page's own pace from there to final", async () => {
+  const page = await screen();
+  await page.until(() => !page.held());
+  await page.press();
+  await page.until(() => page.kept().tx.state.reached === "final");
+  expect(page.kept().tx.state.reached).toBe("final");
+  expect(looks).toContain("hurried");
+  expect(looks).toContain("idle");
+  expect(looks.indexOf("idle")).toBe(looks.lastIndexOf("hurried") + 1);
+  await page.close();
+});
 
 test("closed while its first checks run and opened again: the send goes once, and is followed", async () => {
   blocks = false;

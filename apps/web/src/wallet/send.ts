@@ -188,7 +188,7 @@ export interface SendEnv {
   client: PublicClient;
   chainId: number;
   /** Waits until the next look is worth it: the block watcher's next tip, or a poll interval. */
-  tick: () => Promise<void>;
+  tick: (landed?: boolean) => Promise<void>;
   signal?: AbortSignal;
   /** The person stopped waiting: the look that begins next is the last, no later step is asked for, and a send that look finds is followed as ever. */
   letGo?: () => boolean;

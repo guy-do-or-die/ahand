@@ -143,8 +143,8 @@ export class BlockWatcher {
     return this.poll();
   }
 
-  /** Resolves with the first tip at or after `number` (or with the next tip when none is given). */
-  nextTip(after?: bigint): Promise<Tip> {
+  /** Resolves with the first tip at or after `number` (or with the next tip when none is given). `idle`: whoever waits is in no hurry, and a hidden page asks nothing for them. */
+  nextTip(after?: bigint, idle = false): Promise<Tip> {
     return new Promise((resolve) => {
       const target = after ?? (this.current.tip ? this.current.tip.number + 1n : 0n);
       const check = () => {
@@ -156,12 +156,12 @@ export class BlockWatcher {
       };
       const unsubscribe = this.subscribe(check);
       const stop = () => {
-        this.awaited -= 1;
+        if (!idle) this.awaited -= 1;
         unsubscribe();
       };
-      this.awaited += 1;
+      if (!idle) this.awaited += 1;
       // The polls of a hidden page may stand still: they go on for whoever waits.
-      if (this.timer === undefined) void this.poll();
+      if (!idle && this.timer === undefined) void this.poll();
       check();
     });
   }

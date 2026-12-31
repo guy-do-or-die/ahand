@@ -180,6 +180,25 @@ describe("BlockWatcher with a scripted chain", () => {
     stop();
   });
 
+  test("a hidden page asks nothing for one in no hurry, who gets the block of its next look", async () => {
+    const { watcher, seen, turn } = hideable();
+    const stop = watcher.subscribe(() => undefined);
+    await settle();
+    // Both kinds of start: a wait begun while the page is shown, and one begun in the hidden page.
+    const early = watcher.nextTip(1_000n, true);
+    turn("hidden");
+    await wait(30);
+    const then = seen.asked;
+    const idle = watcher.nextTip(undefined, true);
+    await wait(40);
+    expect(seen.asked).toBe(then);
+    seen.asked = 1_000;
+    turn("visible");
+    expect((await idle).number).toBe(1_001n);
+    expect((await early).number).toBe(1_001n);
+    stop();
+  });
+
   test("a page opened in a hidden tab asks until it has a first block, and then no more", async () => {
     const { watcher, seen } = hideable("hidden");
     seen.down = true;

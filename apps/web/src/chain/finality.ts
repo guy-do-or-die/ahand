@@ -259,8 +259,8 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, si
 }
 
 export interface FollowOptions {
-  /** Waits until the next block is worth a look (a poll interval, or the block watcher's next tip). */
-  tick: () => Promise<void>;
+  /** Waits until the next block is worth a look (a poll interval, or the block watcher's next tip). `landed`: the action is in a block, and only safe and final are waited for. */
+  tick: (landed?: boolean) => Promise<void>;
   onProgress?: (progress: Progress) => void;
   /** Stops following; the returned promise then rejects with the signal's reason. */
   signal?: AbortSignal;
@@ -339,7 +339,7 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
     // In a block: look again on every tick, checking the block's hash until it is safe.
     reorged = false;
     while (!reorged) {
-      await tick();
+      await tick(true);
       stopIfAborted(signal);
       let standing: Awaited<ReturnType<typeof standingOf>>;
       try {

@@ -77,10 +77,12 @@ export interface UseSend {
 /**
  * One block of the build's chain: the pace of every look at a sent action. While an action is on
  * its way a person is waiting, so the chain is asked at its own pace (a second at the least) and
- * not at the idle poll's, which a build may set far slower to spare its RPC.
+ * not at the idle poll's, which a build may set far slower to spare its RPC. Once it is in a block
+ * the person has what they waited for: safe and final are minutes away, and come with the page's own polls.
  */
-function nextBlock(): Promise<void> {
+function nextBlock(landed = false): Promise<void> {
   const watcher = watcherOf(app.chain.id);
+  if (landed) return watcher.nextTip(undefined, true).then(() => undefined);
   const hurry = setInterval(() => void watcher.refresh(), Math.max(app.chain.blockTimeMs, 1_000));
   return watcher
     .nextTip()
@@ -129,7 +131,7 @@ export function useSend(): UseSend {
       };
     });
     // The pause under way ends when the person stops waiting; the ones after it, once the send is found, are whole again.
-    const tick = () => (gone ? nextBlock() : Promise.race([nextBlock(), left]));
+    const tick = (landed?: boolean) => (gone ? nextBlock(landed) : Promise.race([nextBlock(landed), left]));
     return { client: clientOf(app.chain.id), chainId: app.chain.id, tick, signal: controller.signal, letGo: () => gone };
   }, []);
 
