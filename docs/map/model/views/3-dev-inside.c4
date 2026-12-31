@@ -83,6 +83,6 @@ views 'Inside the parts' {
 
     include ahand.web -> ahand.contracts.core with { title 'raise, thank, refund' }
     include ahand.web -> ahand.contracts.signals with { title 'marks, funds, 👎' }
-    autoLayout LeftRight 70 20
+    autoLayout LeftRight 68 20
   }
 }

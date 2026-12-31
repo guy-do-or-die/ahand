@@ -241,13 +241,14 @@ views 'How things happen' {
     '''
     link ../../../without-the-site.md 'Without the site'
 
-    include raiser, ahand.copy, ahand.exitpage, ahand.exitsh, explorer, ahand.contracts.core
+    include raiser, ahand.copy, ahand.exitpage, ahand.exitsh, ahand.tools, explorer, ahand.contracts.core
     include raiser -> ahand.copy with { title 'opens' }
     include raiser -> ahand.exitpage with { title 'opens' }
-    include raiser -> explorer with { title 'fills a form in' }
+    include raiser -> explorer with { title 'opens' }
     include ahand.copy -> ahand.contracts.core with { title 'thank, back, take out' }
     include ahand.exitpage -> ahand.contracts.core with { title 'thank, back, take out' }
     include ahand.exitsh -> ahand.contracts.core with { title 'the same, with cast' }
-    autoLayout TopBottom 90 30
+    include ahand.tools -> ahand.contracts.core with { title 'checks, builds the call' }
+    autoLayout TopBottom 80 14
   }
 }
