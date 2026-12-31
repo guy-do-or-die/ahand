@@ -720,7 +720,7 @@ export function SignalsRow({ read, lens, facts, mine, account }: { read: Signals
 }
 
 /** What a reader of a 👎 says where there are no words to show (screens/down/why.ts `DownOn`). */
-const QUIET = { sealed: "common.person.down.sealed", lost: "common.person.down.lost" } as const;
+const QUIET = { sealed: "common.person.down.sealed", lost: "common.person.down.lost", unread: "common.person.down.unread", gone: "common.person.down.gone" } as const;
 
 /**
  * The 👎 put on an account, the newest first, under their 👎: what each took, the side it was put
@@ -752,17 +752,19 @@ function DownsLine({ account, lens }: { account: Address; lens: boolean }) {
   if (found === "failed")
     return (
       <p className="ah-label ah-label--dim m-0" role="status" data-testid={TID.shell.personDowns} data-state="failed">
-        {t("common.person.down.unread")}
+        {t("common.person.down.failed")}
       </p>
     );
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid={TID.shell.personDowns} data-state="read" data-value={found.length}>
       {found.map(({ down, at, words, quiet }) => (
         <li key={`${down.transactionHash}:${down.logIndex}`} className="flex min-w-0 flex-col gap-1" data-testid={TID.shell.personDown} data-quiet={quiet ?? ""}>
-          <p className="ah-label m-0">
-            {`👎 ${exactMoney(down.weight, 6, lang)} · ${t(down.role === "raiser" ? "common.person.down.as.raiser" : "common.person.down.as.giver")} · ${day(at, lang)}`}
-            {lens ? <Proof>{` · #${down.handId} · ${down.transactionHash}`}</Proof> : null}
-          </p>
+          <p className="ah-label m-0">{`👎 ${exactMoney(down.weight, 6, lang)} · ${t(down.role === "raiser" ? "common.person.down.as.raiser" : "common.person.down.as.giver")} · ${day(at, lang)}`}</p>
+          {lens ? (
+            <Proof>
+              <p className="ah-meta ah-meta--exact m-0">{`#${down.handId} · ${down.transactionHash}`}</p>
+            </Proof>
+          ) : null}
           {words ? <p className="m-0 whitespace-pre-line break-words">{words}</p> : quiet && quiet !== "none" ? <p className="ah-label ah-label--dim m-0">{t(QUIET[quiet])}</p> : null}
         </li>
       ))}

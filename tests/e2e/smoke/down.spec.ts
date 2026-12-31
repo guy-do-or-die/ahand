@@ -248,7 +248,7 @@ test("a 👎's words on an unlisted hand are read by whoever holds its link, on 
   await stranger.page.goto(`/p/${helping.address}`);
   const sealed = await downsIn(stranger.page);
   await expect(sealed.first()).toHaveAttribute("data-quiet", "sealed");
-  await expect(sealed.first()).toContainText("Only those with the hand's link can read why.");
+  await expect(sealed.first()).toContainText("The words can't be read here.");
   await expect(sealed.first()).not.toContainText(words);
   await stranger.context.close();
 });
