@@ -3,7 +3,7 @@ import { BLOB_LIFETIME, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver
 import { decodeWhy, encodeWhy, publicWhyKeys, textCommitOf, whyFits, whyHandOf, whyKeysOf, WHY_BUCKET, type DownLog } from "@ahand/sdk";
 import { getAddress, keccak256, pad, stringToBytes, type Hex } from "viem";
 
-import { recordOfComment, sealWhy, WHY_MARK } from "./why";
+import { recordOfComment, saysDown, sealWhy, WHY_MARK } from "./why";
 
 const HAND = { chainId: 31337, core: getAddress(pad("0xc0", { size: 20 })), handId: 7n };
 const TX: Hex = `0x${"ab".repeat(32)}`;
@@ -50,5 +50,13 @@ describe("a 👎's words said in a list", () => {
     // Without the place, or without the mark, it is a comment and nothing more.
     expect(recordOfComment(HAND, { text: `${WHY_MARK}ghosted` })).toBeUndefined();
     expect(recordOfComment(HAND, { text: "ghosted", down: { tx: TX, log: 2 } })).toBeUndefined();
+  });
+});
+
+describe("a comment that says a 👎", () => {
+  test("is told by its 👎 whatever marks of format or spaces stand before it", () => {
+    for (const lead of ["", " ", "\u200B", "\u200E", "\u2060", "\uFEFF", "\u00A0", "\u3000"]) expect(saysDown(`${lead}👎 ghosted`)).toBe(true);
+    expect(saysDown("ghosted 👎")).toBe(false);
+    expect(saysDown("👍 fine")).toBe(false);
   });
 });

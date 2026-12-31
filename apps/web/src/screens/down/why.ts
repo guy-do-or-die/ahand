@@ -123,6 +123,14 @@ export async function sayWhy(hand: WhyHand, text: string, tx: Hex, log: number):
   return said.some(Boolean);
 }
 
+/** Marks of format and spaces of every kind before the words. */
+const LEAD = /^[\p{Cf}\p{Zs}\s]+/u;
+
+/** Whether a comment's words begin with 👎, whatever marks of format or spaces stand before it: on this site 👎 is a 👎's words, and only proven ones are drawn. */
+export function saysDown(text: string): boolean {
+  return text.replace(LEAD, "").startsWith("👎");
+}
+
 /** A list's comment that names a 👎 as the record its words would be, for the reader to prove (`readWhys`). */
 export function recordOfComment(hand: WhyHand, comment: Pick<Comment, "text" | "down">): WhyRecord | undefined {
   if (!comment.down || !comment.text.startsWith(WHY_MARK)) return undefined;
