@@ -13,7 +13,7 @@ import { bsoResolver, handsOf, type Checked } from "./check.ts";
 import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
 import { teller } from "./tell.ts";
-import { boardOf, handAt, keepSaid, saidOf, threadOf, whyHolds, whyNotSaid, whySaid, type DownPlace, type Talk } from "./talk.ts";
+import { boardOf, handAt, keepSaid, placeKey, saidOf, threadOf, whyHolds, whyNotSaid, whySaid, type DownPlace, type Talk } from "./talk.ts";
 import { watcher, type Post } from "./watch.ts";
 
 const DATA = process.env.DATA ?? "/data";
@@ -72,6 +72,8 @@ const strangers = new Bucket(30, 20_000);
 const fromDoor = new Set<string>();
 /** The door's comments whose words were proven the why of a 👎: pkc-js asks the challenge again of each. */
 const provenAtDoor = new Set<string>();
+/** The places of the 👎 whose why is on its way into the community (`placeKey`): a copy sent meanwhile is the same why again. */
+const whysGoing = new Set<string>();
 const words = () => ({
   type: "ahand/comment",
   description: "A comment is words alone, under an open Hand. An answer for the reward goes privately through the Hand's link.",
@@ -211,8 +213,11 @@ async function say(publication: Record<string, unknown>, raiser?: string, down?:
   // A 👎's why is proven by its own receipt before anything else is asked of it.
   const hand = handAt(state, publication.postCid);
   const proven = down !== undefined && hand !== undefined && whyHolds(await hands.down(down.tx, down.log).catch(() => undefined), hand, publication.content);
-  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication, proven) ?? (proven && whySaid(state, publication.postCid, down) ? "why-said" : undefined) : "not-a-comment";
+  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication, proven) ?? (proven && whySaid(state, publication.postCid, down, whysGoing) ? "why-said" : undefined) : "not-a-comment";
   if (why) return { ok: false, reason: why };
+  // Nothing is awaited between the check and this: a copy that comes while this one goes is refused.
+  const going = proven ? placeKey(down) : undefined;
+  if (going) whysGoing.add(going);
   fromDoor.add(signature);
   if (proven) provenAtDoor.add(signature);
   try {
@@ -227,6 +232,7 @@ async function say(publication: Record<string, unknown>, raiser?: string, down?:
   } finally {
     fromDoor.delete(signature);
     provenAtDoor.delete(signature);
+    if (going) whysGoing.delete(going);
   }
 }
 

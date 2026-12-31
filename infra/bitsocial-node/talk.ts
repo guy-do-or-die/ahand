@@ -81,8 +81,16 @@ export function whyHolds(down: DownRead | undefined, hand: string, content: unkn
   return hand.split("/")[2] === down.handId.toString() && down.textHash !== `0x${"0".repeat(64)}` && textCommitOf(words).toLowerCase() === down.textHash.toLowerCase();
 }
 
-/** Whether a comment under the post already says the why of the 👎 at this place: one why a 👎, however often its words come again. */
-export function whySaid(talk: Talk, cid: unknown, place: DownPlace): boolean {
+/** A 👎's place as one word: its transaction, in small letters, and its log. */
+export const placeKey = (place: DownPlace): string => `${place.tx.toLowerCase()}:${place.log}`;
+
+/**
+ * Whether a comment under the post already says the why of the 👎 at this place, or one is on its
+ * way into the community (`going`, by `placeKey`): one why a 👎, however often its words come again,
+ * and copies sent at once among them.
+ */
+export function whySaid(talk: Talk, cid: unknown, place: DownPlace, going: ReadonlySet<string> = new Set()): boolean {
+  if (going.has(placeKey(place))) return true;
   return (talk.comments?.[String(cid)] ?? []).some((said) => said.down !== undefined && said.down.tx.toLowerCase() === place.tx.toLowerCase() && said.down.log === place.log);
 }
 
