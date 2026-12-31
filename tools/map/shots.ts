@@ -3,15 +3,16 @@
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
  * each other or a box, a picture shrunk on a desktop.
  *
- *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id]      # OUT holds index.html (docs/map/dist)
+ *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
- * Uses the Chromium of the repository's Playwright (`bunx playwright install chromium` once).
+ * Uses the Chromium of the repository's Playwright (`bunx playwright install chromium` once), or WebKit,
+ * Safari's engine, with --engine webkit.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 
 import { MAP_DIR } from "./lib/project.ts";
 
@@ -42,9 +43,13 @@ export function findings(m: Measure): string[] {
   ];
 }
 
-export async function shoot(out: string, into: string, only: readonly string[] = []): Promise<{ measures: Measure[]; errors: string[] }> {
-  // Real scrollbars, as a desktop shows them: they take width from the page.
-  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+export async function shoot(
+  out: string,
+  into: string,
+  { only = [], safari = false }: { only?: readonly string[]; safari?: boolean } = {},
+): Promise<{ measures: Measure[]; errors: string[] }> {
+  // In Chromium with real scrollbars, as a desktop shows them: they take width from the page.
+  const browser = await (safari ? webkit.launch() : chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] }));
   const measures: Measure[] = [];
   const errors: string[] = [];
   const url = pathToFileURL(join(out, "index.html")).href;
@@ -114,10 +119,14 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf("--into");
   const some = argv.indexOf("--only");
-  const values = new Set([at, some].filter((i) => i >= 0).map((i) => i + 1));
+  const engine = argv.indexOf("--engine");
+  const values = new Set([at, some, engine].filter((i) => i >= 0).map((i) => i + 1));
   const out = resolve(argv.find((a, i) => !a.startsWith("--") && !values.has(i)) ?? join(MAP_DIR, "dist"));
   const into = resolve(at >= 0 ? argv[at + 1]! : join(out, "shots"));
-  const { measures, errors } = await shoot(out, into, some >= 0 ? argv[some + 1]!.split(",") : []);
+  const { measures, errors } = await shoot(out, into, {
+    only: some >= 0 ? argv[some + 1]!.split(",") : [],
+    safari: engine >= 0 && argv[engine + 1] === "webkit",
+  });
   const bad = measures.filter((m) => findings(m).length);
   for (const m of bad) process.stdout.write(`${m.width} ${m.page}: ${findings(m).join("; ")}\n`);
   for (const error of errors) process.stdout.write(`error ${error}\n`);
