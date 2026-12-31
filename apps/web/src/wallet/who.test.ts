@@ -48,4 +48,25 @@ describe("the frame's copy of who is in", () => {
     expect(host.textContent).toBe("nobody");
     await act(async () => root.unmount());
   });
+
+  test("a screen lets go of what is typed on a log out and when another account comes in, not when the same one fell away and is back", async () => {
+    const who = (await import(`./who.ts?who-gone=${process.pid}`)) as typeof import("./who");
+    const ONE = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+    const TWO = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+    let gone = 0;
+    const stop = who.onPersonGone(() => void gone++);
+    const after = (does: () => void) => (does(), gone);
+    // Typed before anyone was in, then a wallet that locked and is back.
+    expect(after(() => who.setWho(ONE))).toBe(0);
+    expect(after(() => (who.setWho(undefined), who.setWho(ONE)))).toBe(0);
+    expect(after(() => (who.setWho(undefined), who.setWho(TWO)))).toBe(1);
+    expect(after(() => who.setWho(ONE))).toBe(2);
+    // Another tab's log out: of another account, then of this one.
+    expect(after(() => who.loggedOut(TWO))).toBe(2);
+    expect(after(() => (who.loggedOut(ONE.toLowerCase() as `0x${string}`), who.setWho(undefined)))).toBe(3);
+    // What is typed after a log out is the next person's.
+    expect(after(() => who.setWho(TWO))).toBe(3);
+    stop();
+    expect(after(() => (who.loggedOut(TWO), who.setWho(ONE)))).toBe(3);
+  });
 });

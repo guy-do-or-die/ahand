@@ -46,6 +46,7 @@ import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sect
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { measureSymbol, useMeasure } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
+import { onPersonGone } from "../../wallet/who";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { KeepAnswer } from "./OtherDevice";
 import { relayCount, retryNow, useEntry, useMyAnswers } from "./deliver";
@@ -253,6 +254,8 @@ function Answer({ arrived, before, sent, keep }: AnswerProps) {
   const [gist, setGist] = useState("");
   const [payeeChoice, setPayeeChoice] = useState<PayeeChoice>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
+  // An address typed for the thanks goes with its person: the next one's answer must not name it.
+  useEffect(() => onPersonGone(() => setPicker((before) => ({ key: before.key + 1, initial: "", hideAccount: false }))), []);
   const [connecting, setConnecting] = useState(false);
   const [own, setPhase] = useState<Phase>({ kind: "idle" });
   const phase: Phase = sent ?? own;

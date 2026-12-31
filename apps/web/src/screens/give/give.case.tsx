@@ -5,6 +5,8 @@ import { giveHash, openAddress } from "@ahand/sdk";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Address } from "viem";
 
+import { TID } from "../../testids";
+
 /** /give as a helper meets it. Run by give.test.ts in a process of its own (tests/screen-stand.ts says why). */
 
 const PAYEE: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -147,4 +149,29 @@ test("told of the thanks though the first read of whose answer it was failed", a
 
 test("told of the thanks though the node asked first was a block behind and had none yet", async () => {
   await thankedWhile(await raiseHand(6n, { mode: "unlisted", title: "Who mends shoes?", content: "One pair." }), "behind", () => true);
+}, 30_000);
+
+test("an address typed for the thanks goes with the account that leaves, and the next one's answer does not name it", async () => {
+  await open(await raiseHand(8n, { mode: "unlisted", title: "Who can lend me a tent?", content: "For two, near the lake." }));
+  const { loggedOut, setWho } = await import("../../wallet/who");
+  const ACCOUNT = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
+  const page = await answerHere();
+  const named = () => page.find(TID.give.payee)!.dataset.value;
+  await page.until(() => document.querySelector("#give-words"), "the answer's field");
+  setWho(ACCOUNT);
+  await page.type("#give-words", "Take mine.");
+  await page.press("Someone else");
+  await page.type("textarea.ah-address", PAYEE);
+  await page.until(() => named() === PAYEE, "the address named");
+  // A wallet that locked and is back.
+  setWho(undefined);
+  await Bun.sleep(100);
+  setWho(ACCOUNT);
+  await Bun.sleep(100);
+  expect(named()).toBe(PAYEE);
+  loggedOut(ACCOUNT);
+  setWho(undefined);
+  await page.until(() => named() === "", "an answer that names nobody yet");
+  expect(document.querySelector("textarea.ah-address")).toBeNull();
+  await page.leave();
 }, 30_000);

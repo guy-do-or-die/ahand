@@ -62,6 +62,29 @@ export function onLogOut(listener: (address: Address | undefined) => void): () =
   return () => void outs.delete(listener);
 }
 
+/**
+ * Tells `listener` when what is typed on a screen is not to be left for the next person: somebody
+ * logged out, or another account came in than the last one since the screen opened. One that only
+ * fell away and is back finds its words, and those typed before anyone was in are the next
+ * account's to come. Returns how to stop.
+ */
+export function onPersonGone(listener: () => void): () => void {
+  let last = who?.toLowerCase();
+  const outs = onLogOut((address) => {
+    // Another account's log out in another tab is not this one's.
+    if (last && address && last !== address.toLowerCase()) return;
+    last = undefined;
+    listener();
+  });
+  const changes = onWhoChange((_left, now) => {
+    if (!now) return;
+    const before = last;
+    last = now.toLowerCase();
+    if (before && before !== last) listener();
+  });
+  return () => (outs(), changes());
+}
+
 /** The account that is in now, for code outside a component. */
 export function whoNow(): Address | undefined {
   return who;

@@ -18,6 +18,7 @@ import { inClient } from "./in-client";
 import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy, useLens, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
+import { onPersonGone } from "../../wallet/who";
 import { shortOrLong, useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
 import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, NOT_SHOWN, type Failure, type Held, type Made } from "../hand/held";
@@ -168,6 +169,9 @@ function Shake({ opened, cameBy, made, setMade, onRetry }: ShakeProps) {
   // "Your call": the share is set on the slider, not by a ready chip.
   const [own, setOwn] = useState(false);
   const [picked, setPicked] = useState<Picked>();
+  // An address typed for the share goes with its person: the next one's pass must not name it.
+  const [picker, setPicker] = useState(0);
+  useEffect(() => onPersonGone(() => setPicker((n) => n + 1)), []);
   const people = useRouteHands(opened);
   const raiserName = raiserOf(people);
   // The viewer's own name, as the next reader will see it.
@@ -475,6 +479,7 @@ function Shake({ opened, cameBy, made, setMade, onRetry }: ShakeProps) {
         <Section id="shake-payee" label={<span id="shake-payee-title">{t("shake.payee.ask")}</span>}>
           <div data-testid={TID.shake.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
             <PayeePicker
+              key={picker}
               purpose="shake"
               allowNone={keep === 0}
               meFirst={meFirst}
