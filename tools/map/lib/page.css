@@ -199,6 +199,14 @@ main {
   font-size: 13px;
   color: var(--muted);
 }
+/* The way to the same words in another language: a quiet word in the corner. */
+.other {
+  float: right;
+  margin-left: 14px;
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--muted);
+}
 .answer {
   max-width: 78ch;
   font-size: 16px;
@@ -259,6 +267,9 @@ footer {
 .entry h2 {
   margin: 14px 0 4px;
   font-size: 20px;
+}
+.entry .other {
+  margin-top: 11px;
 }
 .entry > p {
   margin: 0;

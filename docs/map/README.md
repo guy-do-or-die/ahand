@@ -1,7 +1,7 @@
 # The map
 
-aHand in pictures, by question: one page for people, in the words of the screens, and one for
-developers, with C4's three levels (what aHand talks to, what runs, what is inside a part), how each
+aHand in pictures, by question: one part for people, in the words of the screens, in English and in Russian,
+and one for developers, with C4's three levels (what aHand talks to, what runs, what is inside a part), how each
 thing happens step by step, and where its code is. It points at the other pages and copies none.
 
 ## Read it
@@ -23,6 +23,7 @@ the picture of its inside. On a phone a flow is a list of steps, and a picture s
 | [`model/views/`](model/views) | the pictures, one file a chapter |
 | [`pages/`](pages) | written pages and tables |
 | [`map.json`](map.json) | the entries and every word of the page itself |
+| [`ru.ts`](ru.ts) | the people's part in Russian: each English sentence and the Russian one under it |
 | [`tools/map`](../../tools/map) | the build, the check and the screenshots |
 
 ## Change it
@@ -66,6 +67,9 @@ A page in `pages/` starts with `id`, `entry`, `title`, and `after`, the view or 
 ends it with a table made from the model: `parts`, `down` or `packages`. It links another page by its file,
 and a picture's text by `#id`.
 
+A sentence for people is changed in both languages. [`ru.ts`](ru.ts) finds the Russian one by the English, so a
+changed sentence has none until its line there changes too, and the check names it.
+
 ## Check it
 
 ```sh
@@ -75,7 +79,8 @@ bun tools/map/check.ts --shots    # also every section at 1400 and 400 px, and w
 
 `bun run test:docs` runs the part that needs no LikeC4: every path and command named here exists, each app,
 package, piece of infrastructure, contract and workflow is on a box or in `excluded.txt` with a reason, an
-address is one of the deployment records, and the people's pages keep to the words of the screens.
+address is one of the deployment records, the people's part keeps to the words of the screens in both
+languages, and `ru.ts` holds no sentence that is said nowhere.
 
 ## Why it is made so
 

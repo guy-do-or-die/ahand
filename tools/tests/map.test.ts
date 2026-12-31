@@ -10,8 +10,9 @@ import { dirname, join } from "node:path";
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
-import { labelled, pageAt } from "../map/lib/render.ts";
+import { type Config, type Item, labelled, pageAt } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
+import { translated } from "../map/lib/words.ts";
 
 const BASE = "https://example.org/blob/main/";
 const FILES: Record<string, string> = {
@@ -113,6 +114,29 @@ describe("the map's checks find", () => {
     expect([...importEdges(root, model({ elements }), files)]).toEqual(["a.screen -> a.chain"]);
     const relations = { r: { source: { model: "a.chain" }, target: { model: "a.screen" } } } as unknown as Export["relations"];
     expect(unbacked(root, model({ elements, relations }), files)).toEqual(["a.chain → a.screen: no file of the first imports a file of the second; the import goes the other way"]);
+  });
+});
+
+describe("an entry in another language", () => {
+  const config = { entries: [{ id: "people", title: "People", lead: "Who." }], kinds: { component: { name: "part" } }, tags: {}, strings: {} } as unknown as Config;
+  const strings = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "language"];
+  config.strings = Object.fromEntries(strings.map((name) => [name, "Word"])) as unknown as Config["strings"];
+  const view = { _type: "dynamic", id: "v", title: "G / What?", description: { md: "One\n  answer.\n\n- a [b](c.md)\n- d" }, nodes: [{ ...node("n"), title: "Box" }], edges: [{ source: "n", target: "n", label: "goes" }] } as unknown as View;
+  const elements = { n: { ...element("n", ""), summary: { txt: "Does it" } } };
+  const all: Item[] = [{ id: "v", entry: "people", group: "G", title: "What?", view }];
+  const book = { People: "Люди", "Who.": "Кто.", part: "часть", Word: "Слово", G: "Г", "What?": "Что?", "One answer.": "Один ответ.", "a [b](c.md)": "а [б](c.md)", d: "д", Box: "Ящик", "Does it": "Делает", goes: "идёт" };
+  const read = (words: Record<string, string>) => translated(config.entries[0]!, "ru", words, all, model({ elements }), config);
+
+  test("says every word again, block by block, and nothing is wrong", () => {
+    const { entry, items, problems } = read(book);
+    expect(problems).toEqual([]);
+    expect(entry).toMatchObject({ id: "people-ru", of: "people", lang: "ru", title: "Люди", kinds: { component: "часть" } });
+    expect(items[0]).toMatchObject({ id: "v-ru", of: "v", entry: "people-ru", title: "Что?", view: { title: "Г / Что?", description: { md: "Один ответ.\n\n- а [б](c.md)\n- д" }, edges: [{ label: "идёт" }] } });
+  });
+
+  test("names a sentence with no words, one that nothing says, and one that lost its link", () => {
+    const { goes: _, ...rest } = book;
+    expect(read({ ...rest, went: "шёл", "a [b](c.md)": "а б" }).problems).toEqual(['other links than in "a [b](c.md)"', 'no words for "goes"', 'nothing says "went"']);
   });
 });
 

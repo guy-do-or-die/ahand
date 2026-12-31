@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import russian from "../../docs/map/ru.ts";
 import type { Export } from "./lib/export.ts";
 import { packageUses } from "./lib/imports.ts";
 import { MAP_DIR, ROOT, load, pages } from "./lib/project.ts";
@@ -75,6 +76,7 @@ export function build({ extra, out, model = load(extra) }: BuildOptions): string
     source,
     viewFile,
     uses: packageUses(ROOT),
+    russian,
   });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "index.html"), html);

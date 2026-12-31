@@ -52,6 +52,11 @@
     document.querySelector(".layout").classList.toggle("bare", current === "home");
     for (const a of document.querySelectorAll("[aria-current]")) a.removeAttribute("aria-current");
     document.querySelector(`[data-tab="${entry}"]`)?.setAttribute("aria-current", "page");
+    // An entry in two languages has one place among the tabs.
+    for (const tab of document.querySelectorAll("[data-of]")) {
+      tab.hidden = entry !== tab.dataset.tab;
+      document.querySelector(`[data-tab="${tab.dataset.of}"]`).hidden = !tab.hidden;
+    }
     for (const list of document.querySelectorAll("[data-toc]")) list.hidden = list.dataset.toc !== entry;
     document.querySelector(`[data-link="${current}"]`)?.setAttribute("aria-current", "page");
     if (narrow.matches) contents.open = false;

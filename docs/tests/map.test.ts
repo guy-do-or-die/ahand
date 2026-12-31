@@ -4,10 +4,12 @@
  * against the imports, is `bun tools/map/check.ts`.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readConfig } from "../../tools/map/lib/render.ts";
-import { brokenLinks, missingPaths, peoplePages, unknownAddresses, unknownCommands, uncovered } from "../../tools/map/lib/rules.ts";
+import { brokenLinks, missingPaths, peoplePages, sourceFiles, unknownAddresses, unknownCommands, uncovered } from "../../tools/map/lib/rules.ts";
+import russian from "../map/ru.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const MAP = join(ROOT, "docs/map");
@@ -35,5 +37,15 @@ describe("the map", () => {
 
   test("the people's pages keep to the words of the screens", () => {
     expect(peoplePages()).toEqual([]);
+  });
+
+  test("its Russian words do too", () => {
+    const banned = /(?<!\p{L})(кошел[её]?к|кошельк|газ(?:а|у|ом|е)?(?!\p{L})|транзакци|подпи[сш]|эскроу|кастоди|донат|пожертвовани|баунти|комисси|безопасн|core(?!\p{L}))/iu;
+    expect(Object.values(russian).filter((words) => banned.test(words))).toEqual([]);
+  });
+
+  test("every Russian sentence stands for an English one that is still said", () => {
+    const said = [...sourceFiles(MAP), "map.json"].map((file) => readFileSync(join(MAP, file), "utf8").replace(/\s+/g, " ")).join("\n");
+    expect(Object.keys(russian).filter((words) => !said.includes(words))).toEqual([]);
   });
 });

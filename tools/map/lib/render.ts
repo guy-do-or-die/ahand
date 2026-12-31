@@ -13,6 +13,7 @@ import { type Element, type Export, type View, type ViewNode, heading, list, tex
 import type { Uses } from "./imports.ts";
 import { SCALE, picture, type Placed } from "./picture.ts";
 import type { Page } from "./project.ts";
+import { type Catalogue, translated } from "./words.ts";
 
 export interface Strings {
   boxes: string;
@@ -44,6 +45,8 @@ export interface Strings {
   legend: string;
   arrow: string;
   press: string;
+  /** The name of the language these words are in. */
+  language: string;
 }
 
 export interface Entry {
@@ -52,6 +55,8 @@ export interface Entry {
   lead: string;
   /** The language of its words, when it is not the page's. */
   lang?: string;
+  /** The entry it says again in that language. */
+  of?: string;
   /** What to read beside it, by name: addresses. */
   read?: Record<string, string>;
   /** Boxes that open their code, docs and what their loss stops. */
@@ -93,6 +98,8 @@ export interface Options {
   viewFile: (sourcePath: string) => string;
   /** Who asks for each shared package, for the page with that table. */
   uses: Uses[];
+  /** The people's part in Russian. */
+  russian: Catalogue;
 }
 
 export function esc(value: string): string {
@@ -115,8 +122,8 @@ export function readConfig(dir: string, extra?: string): Config {
   };
 }
 
-/** One thing in an entry's list: a view of the model or a Markdown page. */
-export type Item = { id: string; entry: string; group: string; title: string } & ({ view: View } | { page: Page });
+/** One thing in an entry's list: a view of the model or a Markdown page; `of` is the one it says in another language. */
+export type Item = { id: string; entry: string; group: string; title: string; of?: string } & ({ view: View } | { page: Page });
 
 /** The entry a view belongs to: the tag that names one (`#people`, `#dev`, …). */
 export function entryOf(view: View, config: Config): string | undefined {
@@ -228,16 +235,28 @@ class Renderer {
     return from.base + posix.normalize(posix.join(posix.relative(from.root, dirname(source)), link));
   }
 
-  private markdown(markdown: string, source?: string): string {
-    const html = Bun.markdown.html(markdown) as string;
-    const pages = this.all.flatMap((item) => ("page" in item ? [item.page] : []));
+  /** Markdown of an entry: a link to another section of the map leads to it in the entry's own language. */
+  private markdown(markdown: string, entry: string, source?: string): string {
+    // A number keeps its "%" on its line.
+    const html = Bun.markdown.html(markdown.replace(/(\d) %/g, "$1\u00a0%")) as string;
+    const pages = this.all.flatMap((item) => ("page" in item && !item.of ? [item.page] : []));
     return labelled(
       html.replace(/href="([^"]*)"/g, (_, href: string) => {
-        const page = source === undefined ? undefined : pageAt(href, source, pages);
-        const here = page ? `#${page.id}` : href;
-        return here.startsWith("#") ? `href="${here}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`;
+        const id = href.startsWith("#") ? href.slice(1) : source === undefined ? undefined : pageAt(href, source, pages)?.id;
+        if (id === undefined) return `href="${this.href(href, source)}" target="_blank" rel="noopener"`;
+        return `href="#${this.all.find((item) => item.of === id && item.entry === entry)?.id ?? id}"`;
       }),
     );
+  }
+
+  /** The same section in the map's other language. */
+  private other(id: string): string {
+    const sections = [...this.config.entries.map((entry) => ({ ...entry, entry: entry.id })), ...this.all];
+    const of = sections.find((one) => one.id === id)?.of;
+    const other = sections.find((one) => (of === undefined ? one.of === id : one.id === of));
+    if (!other) return "";
+    const lang = this.entry(other.entry).lang ?? "en";
+    return `<a class="other" href="#${esc(other.id)}" lang="${esc(lang)}" hreflang="${esc(lang)}">${esc(this.strings(other.entry).language)}</a>`;
   }
 
   private file(path: string, key = "code", label = path): string {
@@ -303,7 +322,7 @@ class Renderer {
       `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [], item.entry)}</h3>` +
       `<p>${esc(text(node.description) || text(element?.summary))}</p>` +
       // The longer text belongs to the model; a view that renames an element keeps its own words.
-      (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description)) : "") +
+      (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description), item.entry) : "") +
       facts.filter(([, value]) => value).map(([name, value, style]) => `<div class="fact${style ? ` ${style}` : ""}"><b>${esc(name)}</b><span>${value}</span></div>`).join("") +
       `</li>`
     );
@@ -375,7 +394,7 @@ class Renderer {
 
   private section(item: { id: string; entry: string }, kind: string, content: string): string {
     const lang = this.config.entries.find((entry) => entry.id === item.entry)?.lang;
-    return `<section class="page ${kind}" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${content}</section>`;
+    return `<section class="page ${kind}" id="p-${esc(item.id)}" data-page="${esc(item.id)}" data-entry="${esc(item.entry)}"${lang ? ` lang="${esc(lang)}"` : ""}>${this.other(item.id)}${content}</section>`;
   }
 
   private crumb(item: Item): string {
@@ -419,7 +438,7 @@ class Renderer {
     return this.section(
       item,
       `view v-${view._type}`,
-      `${this.crumb(item)}<h1>${esc(item.title)}</h1><div class="answer">${this.markdown(text(view.description))}</div>` +
+      `${this.crumb(item)}<h1>${esc(item.title)}</h1><div class="answer">${this.markdown(text(view.description), item.entry)}</div>` +
         `<figure aria-label="${esc(item.title)}">${drawing}<figcaption>${esc(s.swipe)}</figcaption></figure>` +
         (view._type === "dynamic" ? `<div class="words"><h2>${esc(inTurn(view) ? s.steps : s.ways)}</h2>${inTurn(view) ? `<ol class="steps">${steps.join("")}</ol>` : `<ul class="steps ways">${steps.join("")}</ul>`}</div>` : "") +
         `<div class="words"><h2>${esc(s.boxes)}</h2><ul class="rows">${rows.join("")}</ul></div>` +
@@ -432,7 +451,7 @@ class Renderer {
   private pageSection(item: Item & { page: Page }): string {
     const tables: Record<string, () => string> = { parts: () => this.partsTable(item), down: () => this.downTable(item), packages: () => this.packagesTable(item) };
     const table = item.page.table === undefined ? "" : tables[item.page.table]!();
-    return this.section(item, "doc", `${this.crumb(item)}<h1>${esc(item.title)}</h1>${this.markdown(item.page.body, item.page.source)}${table}${this.neighbours(item)}`);
+    return this.section(item, "doc", `${this.crumb(item)}<h1>${esc(item.title)}</h1>${this.markdown(item.page.body, item.entry, item.page.source)}${table}${this.neighbours(item)}`);
   }
 
   // ---- Tables made from the model ----
@@ -534,7 +553,8 @@ class Renderer {
       { id: "home", entry: "home" },
       "home",
       `<h1>${esc(this.config.title)}</h1><p class="lead">${esc(this.config.lead)}</p><div class="entries">${entries
-        .map((entry) => `<div class="entry"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}><h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry, false)}</div>`)
+        .filter((entry) => !entry.of)
+        .map((entry) => `<div class="entry"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${this.other(entry.id)}<h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry, false)}</div>`)
         .join("")}</div>${this.legend()}`,
     );
     const sections = entries.flatMap((entry) => [
@@ -542,7 +562,7 @@ class Renderer {
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (
-      `<header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}">${esc(entry.title)}</a>`).join("")}</nav>` +
+      `<header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
       `<button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
       `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${entries.map((entry) => `<span data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(this.strings(entry.id).contents)}</span>`).join("")}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
@@ -573,7 +593,10 @@ const ICON = "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 vie
 
 /** The whole document. */
 export function render(model: Export, pages: Page[], config: Config, options: Options): string {
-  const body = new Renderer(model, items(model, pages, config), config, options).body();
+  const own = items(model, pages, config);
+  const russian = translated(config.entries.find((entry) => entry.id === "people")!, "ru", options.russian, own, model, config);
+  const entries = config.entries.flatMap((entry) => (entry.id === russian.entry.of ? [entry, russian.entry] : [entry]));
+  const body = new Renderer(model, [...own, ...russian.items], { ...config, entries }, options).body();
   return (
     `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(config.title)}</title>\n` +
     `<meta name="description" content="${esc(config.lead)}">\n<meta name="claude:search" content="${esc(config.lead)}">\n` +

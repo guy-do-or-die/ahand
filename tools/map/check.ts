@@ -14,11 +14,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import russian from "../../docs/map/ru.ts";
 import { build } from "./build.ts";
 import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
 import { load, MAP_DIR, pages, ROOT } from "./lib/project.ts";
-import { readConfig } from "./lib/render.ts";
+import { items, readConfig } from "./lib/render.ts";
 import { brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
+import { translated } from "./lib/words.ts";
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--extra");
@@ -48,6 +50,9 @@ say("file", ownerless(ROOT, open), warnings);
 say("turn", brokenTurns(full, pages(extra), entries));
 say("people's words", peopleWords(open));
 say("people's page", peoplePages(extra));
+const said = translated(config.entries.find((entry) => entry.id === "people")!, "ru", russian, items(open, pages(), config), open, config);
+const inRussian = Object.fromEntries(said.items.flatMap((item) => ("view" in item ? [[item.id, item.view]] : [])));
+say("docs/map/ru.ts", [...said.problems, ...budgets({ ...open, views: inRussian }, entries).errors]);
 say("never shown", unshown(open), warnings);
 
 /** Words another folder's `map.json` keeps off the public page: `"neverPublic": ["…"]`. */
