@@ -278,8 +278,9 @@ class Renderer {
     if (details) {
       for (const key of Object.keys(this.config.linkBases)) facts.push([key === "code" ? s.code : key === "docs" ? s.docs : key, this.files(element, key)]);
       facts.push([s.down, esc(list(element, "down").join(" "))]);
-      facts.push([s.inside, this.insides(id, item).map((other) => this.link(other)).join("<br>")]);
-      facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>"), "also"]);
+      const insides = this.insides(id, item);
+      facts.push([s.inside, insides.map((other) => this.link(other)).join("<br>")]);
+      facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && !insides.includes(other) && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>"), "also"]);
     }
     return (
       `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [], item.entry)}</h3>` +
