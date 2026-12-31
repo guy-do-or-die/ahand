@@ -326,7 +326,8 @@ function Line({ check, record, facts, section, shown, lang, exact }: { check: Ch
  * the document while the part is shut, so a check ticks in whether or not anyone is looking.
  */
 function Part({ name, index, title, state, children }: { name: string; index: number; title: string; state: "pending" | Verdict; children: ReactNode }) {
-  const part = useOpenOne("part");
+  // Its lines tick in after it opens: the page keeps them in view as they come, until the reader moves it.
+  const part = useOpenOne("part", { grows: true });
   return (
     <li className="proof-section" data-section={name} data-state={state}>
       <div className="proof-section__node" aria-hidden="true">
