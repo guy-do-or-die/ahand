@@ -21,7 +21,7 @@ import { ConnectSheet, connectedWallet, freeAccount, freeAtPress, ownWindow, use
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
-import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
+import { dropKeptRaise, keepRaise, onKeptRaise, takeKeptRaise, type RaiseForm } from "./kept";
 import {
   droppedSeen,
   lastDropped,
@@ -169,9 +169,9 @@ export default function RaiseScreen() {
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
   const [problem, setProblem] = useState<Problem | undefined>();
-  // A new hand starts from nothing: no words, and every choice back at the one a first visit
-  // gets. What was chosen for the last hand was chosen for that hand.
-  const startAnew = () => {
+  /** No words, and every choice back at the one a first visit gets. */
+  const emptied = () => {
+    wordsGone.current = false;
     begun.current = false;
     setPoster("");
     setDetails("");
@@ -182,6 +182,10 @@ export default function RaiseScreen() {
     setMinClaimBps(config.defaults.minClaimBps);
     setPayoutGasK(config.defaults.payoutGasK || 250);
     setLook("chat");
+  };
+  // A new hand starts from nothing. What was chosen for the last hand was chosen for that hand.
+  const startAnew = () => {
+    emptied();
     setProblem(undefined);
     // …unless this tab kept a form typed for a new hand while another stood on the screen.
     restore();
@@ -198,6 +202,8 @@ export default function RaiseScreen() {
   // hand that is up shows that hand: the form is left kept for the next new one (`startAnew`).
   /** This hand's first word was counted (count.ts): typing it again after a reload is no second beginning. */
   const begun = useRef(false);
+  /** The account whose words these are has gone while its raise was under way (kept.ts): the raise says what it raises until it ends. */
+  const wordsGone = useRef(false);
   /** The form as it stood when the screen stopped waiting for its raise: that raise may still land, so it is not kept again until it is changed. */
   const unkept = useRef<string | undefined>(undefined);
   function restore() {
@@ -219,6 +225,21 @@ export default function RaiseScreen() {
     restore();
     // Taken once, as the screen opens.
   }, []);
+  // A log out, or another account in: the words go from the screen as they went from the tab. A raise
+  // that has left is not the form's: it goes on, and only what is typed is emptied, once it has ended.
+  const phaseNow = useRef(phase.kind);
+  phaseNow.current = phase.kind;
+  useEffect(
+    () =>
+      onKeptRaise((what) => {
+        const form = phaseNow.current === "looking" || phaseNow.current === "compose";
+        if (what === "back") return form && !busy.current ? restore() : undefined;
+        if (busy.current) return void (wordsGone.current = true);
+        emptied();
+        if (form) setProblem(undefined);
+      }),
+    [],
+  );
   // Written while the screen shows the form; emptied, removed. The swipe removes it as it leaves the form.
   const keptCustom = rewardKey === "custom" && custom.status === "ok" ? custom.amount.toString() : undefined;
   const formNow: RaiseForm = { poster, details, rewardKey, ...(keptCustom !== undefined ? { custom: keptCustom } : {}), days, mode, minClaimBps, payoutGasK };
@@ -418,7 +439,8 @@ export default function RaiseScreen() {
     void droppedSeen(ctx).catch(() => undefined);
     try {
       const raiser = await ensureWallet();
-      if (!raiser) {
+      // Another account than the one that typed it came in on the way: these words are not theirs to raise.
+      if (!raiser || wordsGone.current) {
         setPhase({ kind: "compose" });
         return;
       }
@@ -457,6 +479,7 @@ export default function RaiseScreen() {
       finish(outcome);
     } finally {
       busy.current = false;
+      if (wordsGone.current) emptied();
     }
   };
 

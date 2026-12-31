@@ -94,10 +94,15 @@ test("logged out in one tab, the person is logged out in the other: no account, 
   expect(await a.state.connectWallet("privy")).toEqual({ ok: true, address: KEPT });
   expect(await b.state.connectWallet("privy", { restore: true })).toEqual({ ok: true, address: KEPT });
 
+  // Each tab is told that it was a log out, and whose: what waits for an account that only fell away goes then (screens/raise/kept.ts).
+  const outs: string[] = [];
+  a.who.onLogOut((who) => outs.push(`a:${who?.toLowerCase()}`));
+  b.who.onLogOut((who) => outs.push(`b:${who?.toLowerCase()}`));
   await b.state.disconnectWallet();
   expect(b.who.whoNow()).toBeUndefined();
   await heard();
   expect(a.who.whoNow()).toBeUndefined();
+  expect(outs).toEqual([`b:${KEPT.toLowerCase()}`, `a:${KEPT.toLowerCase()}`]);
   expect((await a.state.connectWallet("privy", { restore: true })).ok).toBe(false);
   expect(reloads).toBe(0);
 });

@@ -11,6 +11,8 @@ import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
 import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
+// Here for a log out on any screen: words typed on /raise and kept in this tab go with it.
+import "./screens/raise/kept";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { initCardInk } from "./shell/card-ink";
 import { initNames } from "./names";

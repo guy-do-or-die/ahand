@@ -39,6 +39,29 @@ export function onWhoChange(listener: (left: Address | undefined, now: Address |
   return () => void leavers.delete(listener);
 }
 
+const outs = new Set<(who: Address | undefined) => void>();
+
+/** "Log out" was pressed, in this tab or in another one (state.ts), by the person whose account `address` is. */
+export function loggedOut(address: Address | undefined): void {
+  for (const listener of [...outs]) {
+    try {
+      listener(address);
+    } catch {
+      // nothing to do for it here: the others still let go
+    }
+  }
+}
+
+/**
+ * Tells `listener` when somebody logged out, and only then: an account also leaves by itself (a
+ * wallet that locked, a session that ran out) and may be back in a moment, so what is to be waited
+ * with for that account is let go of here and not in `onWhoChange`. Returns how to stop.
+ */
+export function onLogOut(listener: (address: Address | undefined) => void): () => void {
+  outs.add(listener);
+  return () => void outs.delete(listener);
+}
+
 /** The account that is in now, for code outside a component. */
 export function whoNow(): Address | undefined {
   return who;

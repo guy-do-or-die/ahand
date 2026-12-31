@@ -15,7 +15,7 @@ import { createWalletClient, erc20Abi, http, type Address, type Hex } from "viem
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
-import { account } from "../lib/accounts";
+import { account, pickDevAccount } from "../lib/accounts";
 import { chainNow, handsCount, hands, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
@@ -585,6 +585,93 @@ test("the form is kept as it is typed: a reload brings the words and the choices
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("raise-what")).toHaveValue("");
   await expect(page.getByTestId("raise-details")).toHaveValue("");
+  await context.close();
+});
+
+/** Logs out in the person sheet, as a person does. */
+async function logOut(page: Page): Promise<void> {
+  await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-log-out").click();
+  await expect(page.getByTestId("shell-log-in")).toBeVisible();
+}
+
+/** The form as a first visit finds it, with nothing of it kept in the tab. */
+async function expectNew(page: Page): Promise<void> {
+  await expect(page.getByTestId("raise-what")).toHaveValue("");
+  await expect(page.getByTestId("raise-details")).toHaveValue("");
+  await expect(page.locator('[data-testid="raise-reward-chip"][aria-checked="true"]')).toHaveAttribute("data-value", "20");
+  await expect(page.locator('[data-testid="raise-visibility"][data-value="unlisted"] input')).toBeChecked();
+  expect(await page.evaluate(() => sessionStorage.getItem("ahand-raise-draft"))).toBeNull();
+}
+
+test("words typed and not raised stay when their person logs in and go when they log out, here or in another tab: the next account finds a new form", async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  const title = `Someone to sit with my father ${Date.now() % 100000}`;
+  const details = "He was let out of hospital on Monday.";
+  const typed = async (on: Page) => {
+    await expect(on.getByTestId("raise-what")).toHaveValue(title);
+    await expect(on.getByTestId("raise-details")).toHaveValue(details);
+  };
+
+  // Typed with nobody in: they are the words of whoever logs in next.
+  await compose(page, { title, details, reward: "50", mode: "hidden" });
+  await pickDevAccount(page, 1);
+  await typed(page);
+  await logOut(page);
+  await expectNew(page);
+  await pickDevAccount(page, 2);
+  await expectNew(page);
+  await page.reload();
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await expectNew(page);
+
+  // Logged in and out on another screen of the site, which never drew this form.
+  await compose(page, { title, details, reward: "5" });
+  await page.goto("/my");
+  await pickDevAccount(page, 1);
+  await logOut(page);
+  await page.goto("/raise");
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await expectNew(page);
+
+  // Logged out in another tab.
+  await pickDevAccount(page, 1);
+  await compose(page, { title, details, reward: "5" });
+  const other = await context.newPage();
+  await other.goto("/raise");
+  await expect(other.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(other, 1);
+  await typed(page);
+  await logOut(other);
+  await expect(page.getByTestId("shell-log-in")).toBeVisible();
+  await expectNew(page);
+  await context.close();
+});
+
+test("a raise that has left goes up after its raiser logged out in another tab, with its link, and leaves a new form behind it", async ({ browser }) => {
+  const { context, page } = await fresh(browser);
+  const other = await context.newPage();
+  await other.goto("/raise");
+  await expect(other.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(other, 1);
+  await pickDevAccount(page, 1);
+  const title = `A lift to the clinic ${Date.now() % 100000}`;
+  await compose(page, { title, details: "At eight in the morning.", reward: "5" });
+  // The reward's permission is there already, so what waits for a block is the raise itself.
+  await preApprove(1, 5n * USD);
+  await pauseBlocks(chain);
+  await swipe(page, 1);
+  await expect(page.getByTestId("raise-tx-rail")).toBeVisible({ timeout: 30_000 });
+  await logOut(other);
+  await expect(page.getByTestId("shell-log-in")).toBeAttached();
+  // What is being raised is still what the steps say.
+  await expect(page.getByTestId("raise-steps")).toContainText("$5");
+  await resumeBlocks(chain);
+  const { handId } = await upOf(page);
+  expect((await hands(chain, stand.core, handId)).reward).toBe(5n * USD);
+  expect(await openedTitle(browser, await copied(page))).toContain(title);
+  await page.getByRole("button", { name: /Raise another hand/ }).click();
+  await expectNew(page);
   await context.close();
 });
 

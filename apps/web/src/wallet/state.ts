@@ -23,7 +23,7 @@ import type { DevRole, DevWho } from "./dev";
 import { unknownNetwork } from "./errors";
 import { safeIcon } from "./icons";
 import { walletOver, type SignedInWallet } from "./send";
-import { setByClient, setUsdcPayer, setWho } from "./who";
+import { loggedOut, setByClient, setUsdcPayer, setWho, whoNow } from "./who";
 
 /**
  * The wallet as screens see it: who is connected, on which chain, whether that account can send,
@@ -149,7 +149,11 @@ function start(): Promise<Config> {
     watchConnection(config, { onChange: refresh });
     watchConnectors(config, { onChange: refresh });
     refresh();
-    onTabs(({ out }) => out && void leftInAnotherTab(config, out).catch(() => undefined));
+    onTabs(({ out }) => {
+      if (!out) return;
+      loggedOut(out as Address);
+      void leftInAnotherTab(config, out).catch(() => undefined);
+    });
     return config;
   });
   return started;
@@ -667,7 +671,9 @@ async function endPrivySession(config: Config): Promise<void> {
   if (connector && !getConnections(config).some((c) => c.connector.uid === connector.uid)) await connector.disconnect().catch(() => undefined);
 }
 
+/** "Log out": the one way an account is ended by the person themselves. */
 export async function disconnectWallet(): Promise<void> {
+  loggedOut(whoNow());
   leaveWays();
   pressWay();
   markWallet(undefined);
