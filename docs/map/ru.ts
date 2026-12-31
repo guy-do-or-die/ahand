@@ -142,10 +142,12 @@ const ru: Record<string, string> = {
   "What does it cost?": "Сколько это стоит?",
   "Passing on and answering are free. Raising and thanking cost less than a cent each, and so does the rest that the contract records: adding to a reward, keeping a hand open longer, sending a reward back, taking money out, a tip. The page shows the cost before you confirm. It goes to the network, not to aHand: aHand takes no cut of a reward.":
     "Передать руку и ответить можно бесплатно. Поднять руку и поблагодарить стоит меньше цента за раз, как и всё остальное, что записывает контракт: добавить к награде, продлить руку, вернуть награду, забрать деньги, дать чаевые. Стоимость страница показывает до подтверждения. Эти деньги получает сеть, а не aHand: от награды aHand ничего не берёт.",
+  "An account in a crypto app, Farcaster's too, pays the cost in ETH, so keep a little ETH there. An account opened by email, a social account or a passkey pays it in USDC.":
+    "Аккаунт в криптоприложении, и в Farcaster тоже, платит за это в ETH: держите там немного ETH. Аккаунт, открытый по почте, через соцсеть или passkey, платит в USDC.",
   "A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, if you logged in by email, a social account or a passkey, or are in Farcaster's phone app.":
     "Рука без награды может быть бесплатной: раз в день aHand платит за то, чтобы поднять такую руку, и за спасибо по ней, если вы вошли по почте, через соцсеть или passkey или открыли aHand в приложении Farcaster на телефоне.",
-  "Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a fund after thanks, and [putting a 👎](people-4-signals.md). A 👎 can be paid from what counts for your 👍 instead.":
-    "Две вещи стоят до 1 % награды, из ваших собственных денег и только если вы сами нажмёте: отправить деньги в фонд после спасибо и [поставить 👎](people-4-signals.md). За 👎 можно вместо денег отдать часть засчитанного для ваших 👍.",
+  "Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a fund after thanks, and [putting a 👎](people-4-signals.md). A 👎 can be paid from what counts for your 👍 instead, and you may then have fewer of them.":
+    "Две вещи стоят до 1 % награды, из ваших собственных денег и только если вы сами нажмёте: отправить деньги в фонд после спасибо и [поставить 👎](people-4-signals.md). За 👎 можно вместо денег отдать часть засчитанного для ваших 👍, и тогда их может стать меньше.",
 
   // How do I add money, and take it out?
   "How do I add money, and take it out?": "Как добавить деньги и как их вывести?",
