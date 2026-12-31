@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { BLOB_LIFETIME, WRAP_BACKDATE, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver";
 import { decodeWhy, encodeWhy, publicWhyKeys, textCommitOf, whyFits, whyHandOf, whyKeysOf, WHY_BUCKET, type DownLog } from "@ahand/sdk";
-import { getAddress, keccak256, pad, stringToBytes, type Hex } from "viem";
+import { getAddress, keccak256, pad, stringToBytes, type Hex, type PublicClient } from "viem";
 
-import { drawnComments, recordOfComment, saysDown, sealWhy, WHY_MARK, wordsGone } from "./why";
+import { drawnComments, inTurn, provenAgainst, recordOfComment, saysDown, sealWhy, WHY_MARK, wordsGone } from "./why";
 
 const HAND = { chainId: 31337, core: getAddress(pad("0xc0", { size: 20 })), handId: 7n };
 const TX: Hex = `0x${"ab".repeat(32)}`;
@@ -73,5 +73,37 @@ describe("a list's comments drawn as comments", () => {
   test("leave out each that names a 👎 or says one, so the row counts what it draws", () => {
     const comments = [{ text: "on my way" }, { text: `${WHY_MARK}ghosted`, down: { tx: TX, log: 2 } }, { text: "\uFE0F👎 ghosted" }, { text: "fine 👎" }];
     expect(drawnComments(comments).map((one) => one.text)).toEqual(["on my way", "fine 👎"]);
+  });
+});
+
+describe("a Hand's whys proven against its Downs on the chain", () => {
+  test("a flood of records that name other places hides none of the real words", () => {
+    const keys = publicWhyKeys(`0x${"11".repeat(32)}`, HAND);
+    const record = (text: string, tx: Hex, log: number) => ({ record: { v: 1 as const, hand: whyHandOf(HAND), kind: "down" as const, text, tx, log } });
+    const junk = Array.from({ length: 64 }, (_, n) => record("spam", `0x${n.toString(16).padStart(64, "0")}` as Hex, 0));
+    const real = downOf(textCommitOf("ghosted"));
+    const { proven } = provenAgainst(HAND, keys, [...junk, record("other words", TX, 2), record("ghosted", TX.toUpperCase().replace("0X", "0x") as Hex, 2)], [real]);
+    expect([...proven.values()].map((why) => why.record.text)).toEqual(["ghosted"]);
+    // Another Hand's record at the same place is not this Hand's why.
+    expect(provenAgainst({ ...HAND, handId: 8n }, keys, [record("ghosted", TX, 2)], [real]).proven.size).toBe(0);
+  });
+});
+
+describe("a read of past state", () => {
+  test("goes to the next RPC where one has none, and begins with the one that answered last", async () => {
+    const asked: string[] = [];
+    const clients = ["a", "b", "c"].map((name) => name as unknown as PublicClient);
+    const read = (client: PublicClient) => {
+      asked.push(client as unknown as string);
+      return client === ("b" as unknown) ? Promise.resolve(7) : Promise.reject(new Error("no data"));
+    };
+    const last = { at: 0 };
+    expect(await inTurn(clients, read, last)).toBe(7);
+    expect(asked).toEqual(["a", "b"]);
+    expect(last.at).toBe(1);
+    asked.length = 0;
+    expect(await inTurn(clients, read, last)).toBe(7);
+    expect(asked).toEqual(["b"]);
+    await expect(inTurn(clients, () => Promise.reject(new Error("none")), last)).rejects.toThrow("none");
   });
 });
