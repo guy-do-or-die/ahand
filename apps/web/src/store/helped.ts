@@ -181,13 +181,16 @@ function shelfOfAccount(at: Opening): Shelf {
   // Whoever had the account's keys can write an answer under any name, and none that the account signed.
   const signed = async (record: HelpedRecord): Promise<boolean> => (await import("./by-link")).isGiven(record);
   const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+  // Nor is what stands beside the signed words the account's word: of two such the one by which less is lost is taken, one that names the raiser's reply key and does not say that the details went. They go once all the same (screens/give/release.ts).
+  const worth = ({ held }: HelpedRecord): number => (held?.reply ? 2 : 0) + (held?.sent === undefined ? 1 : 0);
+  const better = async (a: HelpedRecord, b: HelpedRecord): Promise<boolean> => !same(a, b) && (await signed(a)) && (worth(a) > worth(b) || !(await signed(b)));
   /** Whether every link `r` says was made is among these. */
   const within = (r: ShakenRecord, ...others: (ShakenRecord | undefined)[]): boolean => (r.made ?? []).every((one) => others.some((other) => other?.made?.some((had) => same(one, had))));
   const before = async (one: Copied, other: Copied): Promise<boolean> => {
     const [r, had] = [pass(one), pass(other)];
     if (r && had) return within(had, r) && !within(r, had);
     const [a, b] = [answer(one), answer(other)];
-    return a !== undefined && b !== undefined && !same(a, b) && !(await signed(b)) && (await signed(a));
+    return a !== undefined && b !== undefined && (await better(a, b));
   };
   const keeps = async (one: Copied, stand: readonly Copied[]): Promise<boolean> => {
     const r = pass(one);
@@ -199,8 +202,8 @@ function shelfOfAccount(at: Opening): Shelf {
     if (!record) return false;
     const own = await get("held", threadOf(record));
     if (own && own.byLink !== "brought") return true;
-    const shown = arrived.get(threadOf(record));
-    return shown !== undefined && (same(shown, record) || (await signed(shown)));
+    for (const other of stand.map(answer)) if (other && (same(other, record) || ((await signed(other)) && !(await better(record, other))))) return true;
+    return false;
   };
   const older = at.older.map(({ name, secrets }) => shelfOver(`given:${name}`, secrets.given, { mine: async () => [], write: async () => false, idOf }));
   const shelf = shelfOver(`given:${at.name}`, at.secrets.given, {
@@ -242,7 +245,7 @@ function shelfOfAccount(at: Opening): Shelf {
       if (account?.at !== at) throw new Error("the account left");
       onThreadOwner(thread, at.by);
       const shown = arrived.get(thread);
-      if (!shown || (shown !== record && !same(shown, record) && !(await signed(shown)) && (await signed(record)))) {
+      if (!shown || (shown !== record && (await better(record, shown)))) {
         if (account?.at !== at) throw new Error("the account left");
         arrived.set(thread, record);
       }

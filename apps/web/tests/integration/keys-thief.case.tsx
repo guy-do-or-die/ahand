@@ -412,6 +412,36 @@ test("a pass planted under its own name with other links neither hides those the
   }
 }, 60_000);
 
+test("an answer planted with the account's own words, but as one whose details went, does not take the honest one's place", async () => {
+  setRelays(relaysUp(2));
+  device("details-from");
+  await comeIn(true);
+  const first = await theirsOf();
+  const thread = await answered("signed words");
+  await until("the answer on the relays", () => stored(`given:${by}`, 1));
+  const honest = (await db.copiesOf(`given:${by}`))[0]!;
+  const [mine] = [...(await turns(first.given)).values()];
+  const [record] = openCopy(mine!, honest.event) as { r: { held: { sent?: number; reply?: Hex } } }[];
+  const altered = structuredClone(record!);
+  altered.r.held.sent = 1_800_000_100;
+  delete altered.r.held.reply;
+  let planted: NostrEvent;
+  do planted = sealCopy(mine!, [altered]);
+  while (planted.created_at <= honest.event.created_at || planted.id > honest.event.id);
+  expect((await storeBlobs(config.relays, [planted], { as: mine!.rcpt })).ok).toBe(true);
+
+  device("details-new");
+  await comeIn(true);
+  await until("both copies", async () => (await db.copiesOf(`given:${by}`)).length === 2);
+  await until("the honest one", () => helped.arrivedHeld(thread)?.reply !== undefined);
+  expect(helped.arrivedHeld(thread)?.sent).toBeUndefined();
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  await until("the answer to go over", () => stored(`given:${by}#2`, 1));
+  await until("the earlier ones to go", async () => (await db.copiesOf(`given:${by}`)).length === 0);
+  const held = helped.arrivedHeld(thread);
+  expect([held?.sent, held?.reply]).toEqual([undefined, record!.r.held.reply]);
+}, 60_000);
+
 test("the earlier keys' copies go with the change also where more links were made at one place than a pass keeps", async () => {
   setRelays(relaysUp(2));
   device("many-links");
@@ -468,6 +498,21 @@ test("a pass one device alone holds stays there while a planted one with fewer l
   const pass = (...made: string[]) => ({ id: `shaken:${hand}:1:${second}`, k: "shaken", r: { id: `${hand}:1`, hand, chainId: CHAIN, core: CORE, handId: "7", position: 1, by: me.address.toLowerCase(), made: made.map((key) => ({ key })) } });
   await heldAlone("pass", pass(first, second), pass(second));
   expect((await ownPasses({ chainId: CHAIN, core: CORE, handId: 7n })).map((one) => one.key).sort()).toEqual([first, second]);
+}, 60_000);
+
+test("an answer one device alone holds stays there while a planted one whose details went stands under the new keys", async () => {
+  setRelays(relaysUp(2));
+  device("answer-from");
+  await comeIn(true);
+  const thread = await answered("kept words");
+  await until("the answer on the relays", () => stored(`given:${by}`, 1));
+  const [mine] = [...(await turns((await theirsOf()).given)).values()];
+  const [honest] = openCopy(mine!, (await db.copiesOf(`given:${by}`))[0]!.event) as { id: string; r: { held: { sent?: number; reply?: Hex } } }[];
+  const planted = structuredClone(honest!);
+  planted.r.held.sent = 1_800_000_100;
+  delete planted.r.held.reply;
+  await heldAlone("answer", honest!, planted);
+  expect([helped.arrivedHeld(thread)?.sent, helped.arrivedHeld(thread)?.reply]).toEqual([undefined, honest!.r.held.reply]);
 }, 60_000);
 
 test("a change this device hears of from its own word, while the rest is still being told, is said to be made", async () => {
