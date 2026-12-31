@@ -461,6 +461,8 @@ test("a refunded hand looks for a newer one by the same raiser by hand numbers, 
   expect(announced).toBe(Math.ceil(after / 200));
   await expect(count).toHaveText(new RegExp(`^Reads (the one hand|the ${after} hands) raised after this one \\(${announced} requests?\\)\\. Any of them by the same address counts, even one raised while this one was still open\\.$`));
 
+  // The receipt is the page's own read of the Hand's closing logs, block by block, and may come after the count: it is drawn before the look begins.
+  await expect(page.getByTestId("hand-closed").locator("table")).toContainText("$", { timeout: 20_000 });
   const seen = logRequests(page);
   await page.getByTestId("hand-newer-look").click();
   const found = page.getByTestId("hand-newer-found");
