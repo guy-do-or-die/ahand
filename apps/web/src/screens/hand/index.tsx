@@ -588,7 +588,7 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
   return (
     <Proof>
       <Rows label={t("hand.proofs")}>
-        <Row label={t("hand.evidence")} expanded={one.open} testId={TID.hand.evidence} onPress={one.toggle} />
+        <Row ref={one.headRef} label={t("hand.evidence")} expanded={one.open} {...(one.open ? { controls: one.id } : {})} testId={TID.hand.evidence} onPress={one.toggle} />
         {one.open ? (
           <Source id={one.id} from="here" name="link">
             {rows.map((row, index) => (

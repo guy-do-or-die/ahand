@@ -12,7 +12,7 @@ import { useNames } from "../../names";
 import { showPerson } from "../../shell/person";
 import { deviceClock, get, handKey, put, type VoiceRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { Chat, ChatBox, ChipRow, ErrorBand, Proof, Row, shortAddress, useWords, type ChatLine } from "../../ui";
+import { Chat, ChatBox, ChipRow, ErrorBand, Proof, Row, shortAddress, useOpenOne, useWords, type ChatLine } from "../../ui";
 import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
@@ -102,8 +102,10 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
     };
   }, [read]);
   const [count, newest] = [found?.thread.count, found?.thread.last];
-  // A row is shut until it is pressed, and comments under a shut row were not seen.
-  const [opened, setOpened] = useState(false);
+  // A row is shut until it is pressed, and comments under a shut row were not seen. Opened, the
+  // thread is brought into view, and kept there while it loads, until the reader moves the page.
+  const fold = useOpenOne("comments", { local: true, grows: true });
+  const opened = fold.open;
   const shown = !row || opened;
   useEffect(() => {
     if (count !== undefined && shown) onSeen?.(count, newest);
@@ -117,8 +119,12 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   const many = (listed ? drawnComments(listed.thread.comments).length : 0) + said.length;
   return (
     <div className={opened ? "flex flex-col gap-3 pb-3" : "contents"}>
-      <Row label={t(listed ? "hand.comments.title" : "hand.whys.title")} {...(many > 0 ? { value: String(many) } : {})} expanded={opened} onPress={() => setOpened((now) => !now)} testId={TID.hand.commentsRow} />
-      {opened ? talk : null}
+      <Row ref={fold.headRef} label={t(listed ? "hand.comments.title" : "hand.whys.title")} {...(many > 0 ? { value: String(many) } : {})} expanded={opened} {...(opened ? { controls: fold.id } : {})} onPress={fold.toggle} testId={TID.hand.commentsRow} />
+      {opened ? (
+        <div {...fold.body} className="flex flex-col gap-3">
+          {talk}
+        </div>
+      ) : null}
     </div>
   );
 }
