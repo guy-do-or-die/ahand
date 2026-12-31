@@ -602,10 +602,11 @@ const KNOWN = new Map<Address, Required<Pick<WaitingWays, "never" | "failed" | "
  * /thank, the raised list and a raised Hand's page) and those of neither side. A list, not the
  * screens left out, so a screen added later reads nothing until it is put here. Left out is the
  * helper's side and where it leads: a Hand opened from its link, /give, /shake, /waiting, the given
- * and shaken lists, an answer's page, a Down, a tip; over those a read of the raiser's shelf would
- * tell a relay whose answer or pass was just sent.
+ * and shaken lists, an answer's page, a Down, a tip, the open Hands a helper looks through (/hands)
+ * and a person's page, which the sheet over a Hand just answered opens; over those a read of the
+ * raiser's shelf would tell a relay whose answer or pass was just sent.
  */
-const RAISERS = new Set(["landing", "raise", "thank", "person", "hands", "paper", "core", "check"]);
+const RAISERS = new Set(["landing", "raise", "thank", "paper", "core", "check"]);
 function raisersSide({ name, params }: Resolved): boolean {
   // /my/raised and a raised Hand's page under it; not /my/shaken, /my/given or an answer's page.
   if (name === "my") return params.list === "raised" || (params.list === undefined && params.given === undefined);
