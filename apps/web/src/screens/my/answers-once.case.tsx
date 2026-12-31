@@ -41,7 +41,7 @@ afterAll(() => GlobalRegistrator.unregister());
 
 test("each answer is judged once while the hand's state stands; one the network did not answer about is asked again, alone", async () => {
   const { config } = await import("../../config");
-  const { configureDb, handKey, put } = await import("../../store/db");
+  const { addSpareKey, configureDb, dropStoreKeysOf, handKey, importStoreKey, ownerKey, put, setStoreKey } = await import("../../store/db");
   const { useAnswers } = await import("./hooks");
   const { createRoot } = await import("react-dom/client");
   const { act } = await import("react");
@@ -55,8 +55,10 @@ test("each answer is judged once while the hand's state stands; one the network 
   says.set("a9", { verdict: "offline" });
 
   let seen: ReturnType<typeof useAnswers> | undefined;
+  const settled: boolean[] = [];
   function Page({ state, version }: { state: string; version: string }) {
     seen = useAnswers(version ? hand : undefined, place, state);
+    settled.push(seen.settled);
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -84,6 +86,20 @@ test("each answer is judged once while the hand's state stands; one the network 
   expect(asked).toEqual(["b1"]);
   expect(seen!.reads.map((read) => read.record.giveLink)).toHaveLength(10);
   expect(seen!.settled).toBe(true);
+
+  // One more key of the account that is in: the words are read again, and the answers stay checked meanwhile. As the account comes in or leaves they do not.
+  const raiser = "0x00000000000000000000000000000000000000a1";
+  const by = ownerKey(config.chain.id, core, raiser);
+  const [first, second] = await Promise.all([1, 2].map((n) => importStoreKey(`0x${n.toString(16).padStart(64, "0")}`)));
+  for (const [change, falls] of [[() => setStoreKey(by, first!), true], [() => addSpareKey(by, second!), false], [() => dropStoreKeysOf(raiser), true]] as const) {
+    settled.length = 0;
+    await act(async () => change());
+    await wait(200);
+    expect(settled.length).toBeGreaterThan(0);
+    expect(settled.includes(false)).toBe(falls);
+    expect(seen!.settled).toBe(true);
+  }
+  expect(asked).toEqual(["b1"]);
 
   // The hand was closed: every verdict is asked for again.
   asked.length = 0;

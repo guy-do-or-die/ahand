@@ -382,6 +382,8 @@ test("thank an account not set up yet in two presses: setup through the forwarde
 
 test("/without-us is one action in the calm view, the app to keep, and under the lens its link to /exit.html answers 200", async ({ page, request }) => {
   await page.goto("/without-us");
+  // The footer comes up into the window with the screen: a press made before that misses it.
+  await expect(page.locator('[data-screen="without-us"]')).toBeVisible();
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-en").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Do it without us");

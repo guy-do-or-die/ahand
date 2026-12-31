@@ -29,8 +29,13 @@ export function listChanged(): void {
   for (const listener of listListeners) listener();
 }
 
+/** Counts the accounts that came in or left. One more key of an account that stays opens more of its words, and changes nothing of which answers there are. */
+let accountsTurn = 0;
 // What was read without an account's store key opens when the key arrives, and closes when it leaves.
-onStoreKeys(listChanged);
+onStoreKeys((change) => {
+  if (change !== "more") accountsTurn++;
+  listChanged();
+});
 // Another device's records were written here.
 onCopies(listChanged);
 
@@ -325,7 +330,7 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
   }, [offline]);
   const [reads, setReads] = useState<AnswerRead[]>([]);
   // What the last finished pass was asked: it is the current one only if nothing changed since.
-  const asked = key && place ? `${key}|${state}|${inbox}|${backOnline}|${keys}` : "";
+  const asked = key && place ? `${key}|${state}|${inbox}|${backOnline}|${accountsTurn}` : "";
   const [done, setDone] = useState("");
   const verdicts = useRef<{ of: string; by: Map<string, Judged> }>({ of: "", by: new Map() });
   useEffect(() => {
