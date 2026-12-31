@@ -793,7 +793,10 @@ function DownsLine({ account, lens }: { account: Address; lens: boolean }) {
           <p className="ah-label m-0">{`👎 ${exactMoney(down.weight, 6, lang)} · ${t(down.role === "raiser" ? "common.person.down.as.raiser" : "common.person.down.as.giver")} · ${day(at, lang)}`}</p>
           {lens ? (
             <Proof>
-              <p className="ah-meta ah-meta--exact m-0">{`#${down.handId} · ${down.transactionHash}`}</p>
+              <p className="ah-meta ah-meta--exact m-0">
+                <span className="block">{`#${down.handId}`}</span>
+                <span className="block">{down.transactionHash}</span>
+              </p>
             </Proof>
           ) : null}
           {words ? <p className="m-0 whitespace-pre-line break-words">{words}</p> : quiet && quiet !== "none" ? <p className="ah-label ah-label--dim m-0">{t(QUIET[quiet])}</p> : null}
