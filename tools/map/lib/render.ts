@@ -85,6 +85,8 @@ export interface Options {
   js: string;
   /** Page path → the repository it belongs to (for relative links in its Markdown). */
   source: (path: string) => Source;
+  /** The file a view stands in, from its `sourcePath`. */
+  viewFile: (sourcePath: string) => string;
   /** Who asks for each shared package, for the page with that table. */
   uses: Uses[];
 }
@@ -210,15 +212,17 @@ class Renderer {
 
   // ---- Words and links ----
 
+  /** A link written in `source` as the page has it: a relative one leads to that file in its repository. */
+  private href(link: string, source?: string): string {
+    if (/^(https?:|mailto:)/.test(link) || source === undefined) return link;
+    const from = this.options.source(source);
+    return from.base + posix.normalize(posix.join(posix.relative(from.root, dirname(source)), link));
+  }
+
   private markdown(markdown: string, source?: string): string {
     const html = Bun.markdown.html(markdown) as string;
-    const from = source === undefined ? undefined : this.options.source(source);
     return html
-      .replace(/href="([^"]*)"/g, (_, href: string) => {
-        if (href.startsWith("#")) return `href="${href}"`;
-        const url = /^(https?:|mailto:)/.test(href) || !from ? href : from.base + posix.normalize(posix.join(posix.relative(from.root, dirname(source!)), href));
-        return `href="${url}" target="_blank" rel="noopener"`;
-      })
+      .replace(/href="([^"]*)"/g, (_, href: string) => (href.startsWith("#") ? `href="${href}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`))
       .replace(/<table>/g, '<div class="scroll"><table>')
       .replace(/<\/table>/g, "</table></div>");
   }
@@ -390,10 +394,8 @@ class Renderer {
       return `<li>${said(edge)}${files ? `<span class="files">${files}</span>` : ""}</li>`;
     });
     const rows = view.nodes.filter((node) => node.children.length === 0).map((node) => this.row(node, item));
-    const sources = (view.links ?? []).map((link) => {
-      const url = /^https?:/.test(link.url) ? link.url : (this.config.linkBases.docs ?? "") + (link.relative ?? link.url).replace(/^(\.\.\/)+/, "").replace(/^\.\//, "");
-      return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(link.title ?? link.relative ?? link.url)}</a>`;
-    });
+    const written = view.sourcePath === undefined ? undefined : this.options.viewFile(view.sourcePath);
+    const sources = (view.links ?? []).map((link) => `<a href="${esc(this.href(link.url, written))}" target="_blank" rel="noopener">${esc(link.title ?? link.url)}</a>`);
     return this.section(
       item,
       `view v-${view._type}`,

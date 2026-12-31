@@ -88,6 +88,18 @@ export function brokenLinks(dir: string, bases: readonly (readonly [base: string
   return out;
 }
 
+/** The links of a built page: each leads to one of its sections, to a file of a repository, or out by https. */
+export function deadLinks(page: string, bases: readonly (readonly [base: string, root: string])[]): string[] {
+  const sections = new Set([...page.matchAll(/ data-page="([^"]+)"/g)].map(([, id]) => `#${id}`));
+  const good = (link: string) => {
+    if (link.startsWith("#")) return link === "#" || sections.has(link);
+    const at = bases.find(([base]) => link.startsWith(base));
+    return at ? existsSync(join(at[1], decodeURI(link.slice(at[0].length)).replace(/#.*$/, ""))) : link.startsWith("https://");
+  };
+  const links = new Set([...page.matchAll(/<a [^>]*?href="([^"]*)"/g)].map(([, link]) => link!.replace(/&amp;/g, "&")));
+  return [...links].filter((link) => !good(link)).map((link) => `${link} leads nowhere`);
+}
+
 /** The parts of the repository the map must show (or `excluded.txt` must name, with a reason). */
 export function units(root: string): string[] {
   const dirs = (parent: string) =>

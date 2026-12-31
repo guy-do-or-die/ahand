@@ -49,8 +49,10 @@ export interface View {
   title: string | null;
   description?: Text | null;
   tags?: string[] | null;
-  links?: { url: string; relative?: string; title?: string }[] | null;
+  /** `url` as the source has it; LikeC4's own `relative` is of the temporary copy it read. */
+  links?: { url: string; title?: string }[] | null;
   viewOf?: string;
+  /** `public/…` or `extra/…` (project.ts `assemble`). */
   sourcePath?: string;
   bounds: Box;
   nodes: ViewNode[];

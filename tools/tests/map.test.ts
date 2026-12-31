@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
-import { bannedWords, brokenLinks, brokenTurns, budgets, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
+import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 
 const BASE = "https://example.org/blob/main/";
 const FILES: Record<string, string> = {
@@ -47,6 +47,11 @@ describe("the map's checks find", () => {
 
   test("a link that leads nowhere, in a view and in a page", () => {
     expect(brokenLinks(map, [[BASE, root]])).toEqual(["model/m.c4: ../../c.md does not exist", `pages/p.md: ${BASE}docs/b.md does not exist`]);
+  });
+
+  test("a link of the built page that leads nowhere", () => {
+    const page = `<section data-page="v"></section><a class="x" href="#v"></a><a href="#w"></a><a href="#"></a><a href="${BASE}docs/a.md#there"></a><a href="${BASE}file:///tmp/a.md"></a><a href="file:///a.md"></a><a href="https://example.com"></a>`;
+    expect(deadLinks(page, [[BASE, root]])).toEqual(["#w leads nowhere", `${BASE}file:///tmp/a.md leads nowhere`, "file:///a.md leads nowhere"]);
   });
 
   test("a turn to a picture that is not there", () => {

@@ -62,6 +62,7 @@ export function build({ extra, out, model = load(extra) }: BuildOptions): string
     extra && resolve(path).startsWith(resolve(extra) + "/")
       ? { root: extraRoot, base: config.linkBases.knowledge ?? "" }
       : { root: ROOT, base: config.linkBases.docs ?? "" };
+  const viewFile = (path: string) => (extra && path.startsWith("extra/") ? join(resolve(extra), "model", path.slice("extra/".length)) : join(MAP_DIR, "model", path.slice("public/".length)));
   const commit = git(ROOT, "rev-parse", "--short", "HEAD");
   const dirty = git(ROOT, "status", "--porcelain", "--", "docs/map", "tools/map") ? "+" : "";
   const day = new Date().toISOString().slice(0, 10);
@@ -72,6 +73,7 @@ export function build({ extra, out, model = load(extra) }: BuildOptions): string
     css: readFileSync(join(HERE, "lib/page.css"), "utf8"),
     js: readFileSync(join(HERE, "lib/page.js"), "utf8"),
     source,
+    viewFile,
     uses: packageUses(ROOT),
   });
   mkdirSync(out, { recursive: true });
