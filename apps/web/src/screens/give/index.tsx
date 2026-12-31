@@ -800,7 +800,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
         <p className="ah-label ah-label--dim m-0">{t("give.answer.copyHint")}</p>
       </Proof>
       <div className="flex flex-wrap gap-3">
-        <QuietButton ref={qr.headRef} compact discloses data-testid={TID.give.qr} aria-expanded={qr.open} aria-controls={qr.open ? qr.id : undefined} onClick={qr.toggle}>
+        <QuietButton ref={qr.headRef} compact variant="text" discloses data-testid={TID.give.qr} aria-expanded={qr.open} aria-controls={qr.open ? qr.id : undefined} onClick={qr.toggle}>
           {t("common.word.showQr")}
         </QuietButton>
       </div>
