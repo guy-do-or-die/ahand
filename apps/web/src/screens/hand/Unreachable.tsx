@@ -5,12 +5,14 @@ import { OtherNetwork } from "../../shell/OtherNetwork";
 import { TID } from "../../testids";
 import { ErrorBand, QuietButton, Title } from "../../ui";
 import { retryWhileVisible } from "./held";
+import { useFromList } from "./useFromList";
 
 /**
  * The network can't be reached: the place of the Hand card stays as its outline, and a band says
  * what happened. Nothing here is a verdict on the link. With a link held in this tab, the band
  * adds that nothing was sent, and the one line under it says what to keep: the address bar no
- * longer carries the link, so a reload would not open it. The label is NETWORK in the reader's
+ * longer carries the link, so a reload would not open it (one from an open list is taken from there
+ * again, and the line is not said). The label is NETWORK in the reader's
  * language; viem's class name is never shown.
  *
  * `retry` reads again without asking for the link: on the button, and (as `auto`, the same
@@ -20,6 +22,7 @@ import { retryWhileVisible } from "./held";
  * another network address is typed (shell/OtherNetwork.tsx).
  */
 export function Unreachable({ retry, auto = retry, held, heading }: { retry: () => void; auto?: () => void; held: boolean; heading?: string }) {
+  const fromList = useFromList();
   useEffect(() => retryWhileVisible(auto, document), [auto]);
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4" data-testid={TID.hand.unreachable} data-held={held} data-code="NETWORK">
@@ -40,7 +43,7 @@ export function Unreachable({ retry, auto = retry, held, heading }: { retry: () 
         }
       />
       <OtherNetwork />
-      {held ? <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p> : null}
+      {held && !fromList ? <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p> : null}
     </div>
   );
 }

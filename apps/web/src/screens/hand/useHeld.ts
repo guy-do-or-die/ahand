@@ -26,6 +26,7 @@ import { useNames, useQuietIndex, type AccountName } from "../../names";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
+import { noteUnread } from "../../store/by-list";
 import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
 import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
@@ -115,7 +116,10 @@ export function useOpening(held: Held | undefined): Opening | undefined {
       // A short link carries no number, so the relays are asked for its record by its own key
       // before a Hand the site does not show can be known; that Hand's `d` is then kept out of the
       // address bar, and the long address is refused as above, before it is opened.
-      const long = await openShort(short, held.before, config.site, config.relays, config.firstRelays ? { first: config.firstRelays } : {});
+      const long = await openShort(short, held.before, config.site, config.relays, config.firstRelays ? { first: config.firstRelays } : {}).catch((error: unknown) => {
+        noteUnread();
+        throw error;
+      });
       if (!live) return undefined;
       remember({ ...long, via: openedLink()?.via ?? "address" });
       const url = new URL(long.before);

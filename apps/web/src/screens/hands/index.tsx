@@ -166,7 +166,7 @@ function HandRow({ row }: { row: Row }) {
   const decimals = knownToken(token)?.decimals;
   return (
     <li data-testid={TID.hands.item} data-value={refKey(row.hand)}>
-      <a href={row.link} className="ah-hand-row">
+      <a href={row.link} data-listed="" className="ah-hand-row">
         <Proof>
           <span className="ah-meta ah-exact">#{row.hand.handId}</span>
         </Proof>

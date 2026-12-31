@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "b
  * never a throw where storage refuses. Run in a happy-dom window, whose session storage stands in
  * for the tab's; the last test hides it behind a getter that throws, as a private window or blocked
  * site data does. The answer typed on /give goes with the link under a second key, for its own Hand
- * only.
+ * only. Of which Hands every link of the tab came from an open list is kept beside them.
  */
 
 const SITE = "http://127.0.0.1:18312";
@@ -23,6 +23,7 @@ const DRAFT = "A long answer, typed before logging in.\nSecond line.";
 
 let carry: typeof import("../../src/link-carry");
 let memory: typeof import("../../src/store/memory");
+let byList: typeof import("../../src/store/by-list");
 const logs: unknown[][] = [];
 
 beforeAll(async () => {
@@ -32,6 +33,7 @@ beforeAll(async () => {
   }
   memory = await import("../../src/store/memory");
   carry = await import("../../src/link-carry");
+  byList = await import("../../src/store/by-list");
 });
 
 afterAll(async () => {
@@ -54,6 +56,107 @@ function onScreen(path: string, fragment = LINK): () => void {
 
 const leave = (target: EventTarget) => target.dispatchEvent(new Event("pagehide"));
 const stored = () => sessionStorage.getItem(KEY);
+
+describe("of which Hands every link came from an open list (store/by-list.ts)", () => {
+  const seventh = { chainId: 31337, core: "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251", handId: "7" } as const;
+  const eighth = { ...seventh, handId: "8" };
+  const kept = () => JSON.parse(sessionStorage.getItem("ahand-by-list") ?? "null");
+  const name = (hand: { handId: string }) => `31337:${seventh.core.toLowerCase()}:${hand.handId}`;
+
+  /** A link of its own to a Hand, with a new secret each time; `listed` as the list's row opens it. */
+  async function linkTo(hand: { handId: string }, listed?: true) {
+    const { domain, encodeLive, keyOfSeed, newSeed, toText } = await import("@ahand/sdk");
+    const { privateKeyToAddress } = await import("viem/accounts");
+    const { LINK_OPTIONS } = await import("../../src/chain/paths");
+    const seed = newSeed();
+    const terms = { handId: BigInt(hand.handId), raiser: seventh.core, token: seventh.core, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 7_000, dataHash: `0x${"00".repeat(32)}` } as const;
+    const fragment = toText(await encodeLive({ domain: domain(31337, seventh.core), hand: terms, signedShakes: [], seed }, LINK_OPTIONS));
+    return { before: `${SITE}/${hand.handId}`, fragment, via: "address", ...(listed ? { listed } : {}) } as const;
+  }
+
+  test("a Hand's list is asked only while none of its links came from anywhere else, in any order, and nothing of a link is written", async () => {
+    const list = await linkTo(seventh, true);
+    const friend = await linkTo(seventh);
+    expect(byList.onlyByList(seventh)).toBe(false); // no link opened yet
+    memory.remember(list);
+    memory.remember(list);
+    expect(byList.onlyByList(seventh)).toBe(true);
+    expect(byList.onlyByList({ ...seventh, core: seventh.core.toLowerCase() as typeof seventh.core })).toBe(true);
+    expect(sessionStorage.length).toBe(1);
+    expect(kept()).toEqual({ [name(seventh)]: "list" });
+    memory.remember(friend);
+    expect(kept()).toEqual({ [name(seventh)]: "sent" });
+    memory.remember(list); // the same Hand from the list again
+    expect(kept()).toEqual({ [name(seventh)]: "sent" });
+    expect(byList.onlyByList(seventh)).toBe(false);
+  });
+
+  test("another Hand's link, before or after, says nothing of this one", async () => {
+    memory.remember(await linkTo(eighth));
+    memory.remember(await linkTo(seventh, true));
+    memory.remember(await linkTo({ handId: "9" }));
+    expect(byList.onlyByList(seventh)).toBe(true);
+    expect(byList.onlyByList(eighth)).toBe(false);
+    expect(byList.onlyByList({ ...seventh, chainId: 84532 })).toBe(false);
+  });
+
+  test("a pasted or a handed-over link of the Hand, and one in the address bar, are from somewhere else", async () => {
+    const { intake } = await import("../../src/link-intake");
+    const { fragment } = await linkTo(seventh);
+    for (const come of [() => memory.rememberText(`${SITE}/7#${fragment}`), () => memory.rememberText(fragment, "handover"), () => memory.rememberText(fragment.slice(0, -4)), () => (window.history.replaceState({ listed: true }, "", `/7?d=AAEC#${fragment}`), intake())]) {
+      sessionStorage.clear();
+      memory.remember(await linkTo(seventh, true));
+      come();
+      expect(byList.onlyByList(seventh)).toBe(false);
+    }
+  });
+
+  test("after a link that names no Hand no list is asked of any; a short one is waited for, and is one of those when no relay gives it", async () => {
+    memory.remember(await linkTo(seventh, true));
+    const { makeShortRecords, shortAddressOf } = await import("@ahand/sdk");
+    memory.rememberText(shortAddressOf(SITE, makeShortRecords(`/h/#${(await linkTo(seventh)).fragment}`, "bare")).link);
+    expect(byList.onlyByList(seventh)).toBe(true);
+    byList.noteUnread();
+    expect(byList.onlyByList(seventh)).toBe(false);
+    for (const before of [`${SITE}/8?d=AAEC`, ""]) {
+      sessionStorage.clear();
+      memory.remember(await linkTo(seventh, true));
+      memory.remember({ before, fragment: LINK, via: "address" });
+      memory.remember(await linkTo(seventh, true));
+      expect(byList.onlyByList(seventh)).toBe(false);
+    }
+  });
+
+  test("one carried across a social login says where it came from as before", async () => {
+    const list = await linkTo(seventh, true);
+    onScreen("/7")();
+    sessionStorage.clear();
+    memory.remember(list);
+    const release = carry.holdLink();
+    expect(carry.writeCarry(T0)).toBe(true);
+    release();
+    memory.forget();
+    expect(carry.restoreCarriedLink(true, T0)).toBe(true);
+    expect(memory.openedLink()).toEqual(list);
+    expect(byList.onlyByList(seventh)).toBe(true);
+  });
+
+  test("a storage that is full, or holds something else, asks no list", async () => {
+    memory.remember(await linkTo(seventh, true));
+    const friend = await linkTo(seventh);
+    const full = spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    try {
+      memory.remember(friend);
+    } finally {
+      full.mockRestore();
+    }
+    expect(byList.onlyByList(seventh)).toBe(false);
+    sessionStorage.setItem("ahand-by-list", "yes");
+    expect(byList.onlyByList(seventh)).toBe(false);
+  });
+});
 
 describe("writing: only as the page leaves, only with a link on screen", () => {
   test("the login window open on a screen with a link: leaving writes the link, where it stood and when", () => {

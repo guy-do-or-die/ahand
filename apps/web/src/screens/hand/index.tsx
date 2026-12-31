@@ -14,6 +14,7 @@ import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { openOpenShort } from "../../short";
 import { arrived } from "../../store/arrived";
+import { handIn, noteUnread, onlyByList } from "../../store/by-list";
 import { all, handKey } from "../../store/db";
 import { addressOf, remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
@@ -32,6 +33,8 @@ import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
 import { Refused } from "./Refused";
 import { Unreachable } from "./Unreachable";
+import { useListLink, type Found } from "./from-list";
+import { useFromList } from "./useFromList";
 import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, raiserOf, useDecimals, useGiveCheck, useNameOf, useOpening, useReread, useRouteHands, type GiveCheck } from "./useHeld";
 
 /**
@@ -59,15 +62,24 @@ export default function HandViewScreen({ params }: ScreenProps) {
   const opened = useOpened();
   useLang();
   const held: Held | undefined = opened ? { before: opened.before, fragment: opened.fragment } : undefined;
-  const arrival = arrivalOf({ path: place.path, search: place.search, params }, held, peekHeld);
+  const at = { path: place.path, search: place.search, params };
+  const came = arrivalOf(at, held, peekHeld);
   // A link on screen is carried across a social login's reload (link-carry.ts).
-  useHoldsLink(arrival.kind === "link");
+  useHoldsLink(came.kind === "link");
+  // What the public view below took from the open list (from-list.ts) is held like any link, unless somebody's came meanwhile.
+  const [found, setFound] = useState<Found>();
+  useEffect(() => {
+    if (found && onlyByList(handIn(found.link))) remember(found.link);
+  }, [found]);
+  // That view goes on with it: opening the link anew would put the outline over a Hand already on screen.
+  const again = found && came.kind === "link" && came.held.before === found.link.before && came.held.fragment === found.link.fragment ? found.opened : undefined;
+  const arrival = again ? arrivalOf(at, undefined) : came;
 
   return (
-    <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={arrival.kind}>
+    <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={came.kind}>
       {arrival.kind === "link" ? <LinkView held={arrival.held} /> : null}
-      {arrival.kind === "short" ? <OpenShortView openKey={arrival.openKey} path={place.path} /> : null}
-      {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} /> : null}
+      {arrival.kind === "short" ? <OpenShortView openKey={arrival.openKey} path={place.path} listed={place.state?.listed === true} /> : null}
+      {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} listed={place.state?.listed === true} opened={again} onFound={setFound} /> : null}
       {arrival.kind === "nothing" ? (
         <div className="mx-auto flex max-w-[620px] flex-col gap-4">
           <Title>{t("hand.nothing.title")}</Title>
@@ -84,9 +96,10 @@ export default function HandViewScreen({ params }: ScreenProps) {
 /**
  * An open short link (`/<open key>`): its long address is read from the relays, held in this tab
  * as any link that arrived, and the page moves to that address, which opens as always. A relay
- * that has nothing is said as for any short link that was not found, with "Try again".
+ * that has nothing is said as for any short link that was not found, with "Try again". `listed`: it
+ * was pressed on the page of open Hands, which the entry keeps saying (from-list.ts).
  */
-function OpenShortView({ openKey, path }: { openKey: Uint8Array; path: string }) {
+function OpenShortView({ openKey, path, listed }: { openKey: Uint8Array; path: string; listed: boolean }) {
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -95,13 +108,16 @@ function OpenShortView({ openKey, path }: { openKey: Uint8Array; path: string })
     openOpenShort(openKey, originHere(), config.relays, config.firstRelays ? { first: config.firstRelays } : {}).then(
       (long) => {
         if (!live) return;
-        remember({ ...long, via: "address", short: path });
+        remember({ ...long, via: "address", short: path, ...(listed ? { listed } : {}) });
         const url = new URL(long.before);
         // The `d` of a Hand the site does not show is kept out of the address bar, as for any short link (useHeld.ts).
         const head = peekHeld(long.fragment);
-        navigate(url.pathname + (head && notShown(head) ? "" : url.search), { replace: true });
+        navigate(url.pathname + (head && notShown(head) ? "" : url.search), { replace: true, ...(listed ? { state: { listed } } : {}) });
       },
-      (error: unknown) => live && setFailure(failureOf(error)),
+      (error: unknown) => {
+        if (!listed) noteUnread();
+        if (live) setFailure(failureOf(error));
+      },
     );
     return () => {
       live = false;
@@ -145,8 +161,10 @@ type Talked = { inbox: Hex | undefined };
  * A numbered or described address with no link. The Core in the path, or the main contract when none
  * is named, must be one this build trusts. With `d`, the words shown are the ones that matched
  * the dataHash Core keeps; an unlisted Hand's details are not in `d` and are not looked for.
+ * `listed`: this tab opened the Hand from the open list and a reload forgot its link, which is
+ * asked of the list again while the Hand stands here; `opened` is that link once it came.
  */
-function PublicView({ chainId, core, handId, path, search }: { chainId: number; core?: Address; handId: bigint; path: string; search: string }) {
+function PublicView({ chainId, core, handId, path, search, listed, opened, onFound }: { chainId: number; core?: Address; handId: bigint; path: string; search: string; listed: boolean; opened: OpenedAddress | undefined; onFound: (found: Found) => void }) {
   const [shown, setShown] = useState<{ key: string; value: PublicRead }>();
   const [attempt, setAttempt] = useState(0);
   const [again, reread] = useReread();
@@ -185,10 +203,13 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
     };
   }, [key, attempt]); // `key` carries the address
   const value = shown?.key === key ? shown.value : { status: "checking" as const };
+  const at = core ?? config.cores.canonical;
+  // A list has public Hands alone, and is asked of no other.
+  const asking = useListLink(listed && !opened && at && value.status === "ok" && value.talk ? { chainId, core: at, handId: handId.toString() } : undefined, path + search, onFound);
   if (value.status === "checking") return <Checking />;
   if (value.status === "unreachable") return <Unreachable retry={retry} held={false} />;
   if (value.status === "failed") return <Refused failure={value.failure} onRetry={retry} />;
-  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} own={value.own} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
+  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} own={value.own} asking={asking} {...(opened ? { opened } : {})} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
 }
 
 const AnswersTo = lazy(() => import("../give/Mine").then((module) => ({ default: module.AnswersTo })));
@@ -224,8 +245,9 @@ function Answered({ hand }: { hand: { chainId: number; core: string; handId: str
  * The Hand itself: the Hand card, the route, and what can be done from here at the network's
  * time. `opened` is the proven link; without it this is the public view.
  */
-function HandBody({ core, hand, opened, description, own = false, talk, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; /** Without a link: the address carried this Hand's own public words. */ own?: boolean; talk?: Talked; onRetry: () => void }) {
+function HandBody({ core, hand, opened, description, own = false, asking = false, talk, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; /** Without a link: the address carried this Hand's own public words. */ own?: boolean; /** Without a link: the open list is being asked for it (from-list.ts). */ asking?: boolean; talk?: Talked; onRetry: () => void }) {
   const inMiniApp = useInMiniApp();
+  const fromList = useFromList();
   const read = useHand(core, hand.handId);
   const now = useNow();
   const chain = useChainStatus();
@@ -341,7 +363,8 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
         {chain.offline && !closed ? <OtherNetwork /> : null}
         <Answered hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} />
         {actions ? <Actions left={left ?? 0} until={until} funded={funded} inBar={bar} off={cut} /> : null}
-        {state === "open" && !opened ? (
+        {state === "open" && asking ? <Loading>{t("common.state.checking")}</Loading> : null}
+        {state === "open" && !opened && !asking ? (
           // True of both ways here: the address bar's copy was sent on, or the reader reloaded. A public
           // Hand hides nothing and may stand in the open lists, where its row opens it with its key.
           <div className="flex flex-col gap-2" data-testid={TID.hand.noLink}>
@@ -367,8 +390,8 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
         {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} raiser={view.raiser} /> : null}
         {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} {...(opened ? { route: { shakes: opened.signedShakes, hands: people } } : {})} /> : null}
         {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more.
-            Not inside a Farcaster client, where the cast keeps the link and a reload takes it from there (link-intake.ts). */}
-        {opened && state === "open" && !inMiniApp ? (
+            Not inside a Farcaster client, where the cast keeps the link and a reload takes it from there (link-intake.ts), nor for one a reload takes from the open list (from-list.ts). */}
+        {opened && state === "open" && !inMiniApp && !fromList ? (
           <p className="ah-label ah-label--dim m-0" data-testid={TID.hand.tabOnly}>
             {t("common.tabOnly")}
           </p>

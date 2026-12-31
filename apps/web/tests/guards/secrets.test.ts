@@ -23,7 +23,8 @@ import { code, filesUnder, hits } from "./files";
  *   the answer typed on /give on 2026-11-22, the opened link and that
  *   draft carried across a social login's reload in this tab and erased on the next load; in
  *   store/key-carry.ts under "ahand-key-carry"; and in screens/raise/kept.ts under
- *   "ahand-raise-draft", the raise form as it is typed, with no link in it;
+ *   "ahand-raise-draft", the raise form as it is typed, with no link in it; and in store/by-list.ts
+ *   under "ahand-by-list", of which Hands every link of the tab came from an open list, with no link in it;
  * - no request but RPC and relays (made by viem and packages/deliver, not here): `fetch` only of a
  *   same-site path written as a literal, and no XMLHttpRequest, sendBeacon, WebSocket or
  *   EventSource in the app's own code;
@@ -70,7 +71,7 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(scan(/document\s*\.\s*cookie|\bcookieStore\b/)).toEqual([]);
   });
 
-  test("session storage only in link-carry.ts, under its two keys, in store/key-carry.ts and screens/raise/kept.ts, under one each", () => {
+  test("session storage only in link-carry.ts, under its two keys, in store/key-carry.ts, screens/raise/kept.ts and store/by-list.ts, under one each", () => {
     // Their unit tests (tests/guards/carry.test.ts, key-carry.test.ts) run in happy-dom's window, outside src;
     // kept.test.ts runs in one too and sees the storage only through kept.ts.
     const uses = scan(/\bsessionStorage\b/);
@@ -80,6 +81,8 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
       "store/key-carry.ts": /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-key-carry"/,
       // The raise form as it is typed, in this tab only (kept.test.ts): the raiser's own words, no link.
       "screens/raise/kept.ts": /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-raise-draft"/,
+      // The names of Hands, each with "list" or "sent": nothing of a link (carry.test.ts).
+      "store/by-list.ts": /sessionStorage\.(setItem|getItem|removeItem)\(\s*"ahand-by-list"/,
     };
     const other = uses.filter((line) => {
       const [file] = line.split(":");
@@ -88,7 +91,7 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(other).toEqual([]);
     expect(uses.length).toBeGreaterThan(0);
     // Each key is named in code in its own file and nowhere else.
-    for (const [key, file] of [["ahand-link-carry", "link-carry.ts"], ["ahand-give-draft", "link-carry.ts"], ["ahand-key-carry", "store/key-carry.ts"], ["ahand-raise-draft", "screens/raise/kept.ts"]] as const) {
+    for (const [key, file] of [["ahand-link-carry", "link-carry.ts"], ["ahand-give-draft", "link-carry.ts"], ["ahand-key-carry", "store/key-carry.ts"], ["ahand-raise-draft", "screens/raise/kept.ts"], ["ahand-by-list", "store/by-list.ts"]] as const) {
       expect(scan(new RegExp(`"${key}"`), (f) => f === file)).toEqual([]);
       expect(code(file)).toContain(`"${key}"`);
     }

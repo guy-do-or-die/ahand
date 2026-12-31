@@ -46,9 +46,10 @@ export interface Place {
   /**
    * `kept`: the id of what this entry's
    * screen made, in the tab's memory (tab-kept.ts); `to`: where that result is found once the
-   * tab's memory is gone.
+   * tab's memory is gone; `listed`: this Hand was opened from the page of open Hands
+   * (screens/hand/from-list.ts).
    */
-  state: { kept?: string; to?: string } | null;
+  state: { kept?: string; to?: string; listed?: true } | null;
 }
 export type Params = Record<string, string>;
 
@@ -136,7 +137,7 @@ export function pressHere(event: Pick<MouseEvent, "button" | "metaKey" | "ctrlKe
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
-/** Lets plain same-site `<a href="/…">` links move without a page load (no modifier, no target, no `#`). */
+/** Lets plain same-site `<a href="/…">` links move without a page load (no modifier, no target, no `#`). One with `data-listed` says so on the entry it opens. */
 export function interceptLinks(root: HTMLElement): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || !pressHere(event)) return;
@@ -145,7 +146,7 @@ export function interceptLinks(root: HTMLElement): () => void {
     if (!anchor || !href || !href.startsWith("/") || href.startsWith("//") || href.includes("#")) return;
     if (anchor.target || anchor.hasAttribute("download") || anchor.dataset.reload !== undefined) return;
     event.preventDefault();
-    navigate(href);
+    navigate(href, anchor.dataset.listed !== undefined ? { state: { listed: true } } : {});
   };
   root.addEventListener("click", onClick);
   return () => root.removeEventListener("click", onClick);

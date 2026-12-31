@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { noteLink } from "./by-list";
+
 /**
  * The opened link, held in this tab's memory and nowhere else.
  *
@@ -11,7 +13,8 @@ import { useSyncExternalStore } from "react";
  * screen says so: nothing here is ever written to the console, a query string or a request, nor
  * to storage, with one exception (since 2026-11-21):
  * across a social login's own reload, link-carry.ts keeps it in this tab's session storage and
- * erases it on the next load.
+ * erases it on the next load. Of which Hands every link came from an open list is noted there too
+ * (by-list.ts), with nothing of the link.
  */
 
 export interface OpenedLink {
@@ -23,6 +26,8 @@ export interface OpenedLink {
   via: "address" | "paste" | "handover";
   /** The path of the open short link it was read from (`/<open key>`), which carries no secret: a pass keeps it on the device (screens/shake/own.ts). */
   short?: string;
+  /** It was opened from the page of open Hands (screens/hands), which has it again after a reload. */
+  listed?: true;
 }
 
 let opened: OpenedLink | undefined;
@@ -34,6 +39,7 @@ function changed(): void {
 
 /** Keeps a link in memory, replacing the one held before. */
 export function remember(link: OpenedLink): void {
+  noteLink(link);
   opened = { ...link };
   changed();
 }
