@@ -1294,7 +1294,7 @@ Runs on: stand · covers: uc:signals, flow:person · tags: signals, margins
 | Persona | Role | Wallet |
 |---|---|---|
 | Maya | raiser | dev account 1 |
-| Alex | shaker | dev account 2 |
+| Alex | shaker | injected key 6 |
 | Aiko | giver | dev account 4 |
 
 1. Maya raises a hand: “Who can teach me to sail this summer?”, 20 test dollars, unlisted
@@ -1327,7 +1327,7 @@ Runs on: stand · covers: uc:signals, flow:person · tags: signals
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Maya | raiser | dev account 1 |
+| Maya | raiser | dev account 5 |
 | Aiko | giver | dev account 4 |
 
 1. Maya raises a hand: “Who can tune an old piano?”, 20 test dollars, unlisted

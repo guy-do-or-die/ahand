@@ -10,6 +10,15 @@ const nina = { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 }
 const alex = { name: "Alex", role: "shaker", wallet: { kind: "dev", account: 2 } } as const;
 const gina = { name: "Aiko", role: "giver", wallet: { kind: "dev", account: 4 } } as const;
 
+/**
+ * A person's sheet offers what waits on every thanked Hand of the account, from any device, and one
+ * press records it all. Accounts 1 and 2 raise and pass on in most scenarios of a stand, so whoever
+ * is to have exactly one 🤝 or 🙏 waiting comes with an account no other scenario thanks for: 6
+ * passes nothing else on, and 5 raises elsewhere only a Hand that is never thanked.
+ */
+const alexAnew = { ...alex, wallet: { kind: "injected", account: 6 } } as const;
+const ninaAnew = { ...nina, wallet: { kind: "dev", account: 5 } } as const;
+
 export const fundAfterThank = defineScenario({
   id: "fund-after-thank",
   title: "Thanked, then 1 % of the reward goes to a fund, from each side",
@@ -72,7 +81,7 @@ export const shakerRecords = defineScenario({
   covers: ["uc:signals", "flow:person"],
   targets: ["stand"],
   tags: ["signals", "margins"],
-  personas: { nina, alex, gina },
+  personas: { nina, alex: alexAnew, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can teach me to sail this summer?", titleRu: "Кто научит меня ходить под парусом этим летом?", reward: "20", as: "sail" },
     { who: "alex", do: "open", link: "sail", from: "nina", caption: "Maya sends Alex the link", captionRu: "Майя отправляет Алексу ссылку" },
@@ -102,7 +111,7 @@ export const raiserRecordsThank = defineScenario({
   covers: ["uc:signals", "flow:person"],
   targets: ["stand"],
   tags: ["signals"],
-  personas: { nina, gina },
+  personas: { nina: ninaAnew, gina },
   steps: [
     { who: "nina", do: "raise", title: "Who can tune an old piano?", titleRu: "Кто настроит старое пианино?", reward: "20", as: "piano" },
     { who: "gina", do: "open", link: "piano", from: "nina", caption: "Maya sends Aiko the link", captionRu: "Майя отправляет Айко ссылку" },
