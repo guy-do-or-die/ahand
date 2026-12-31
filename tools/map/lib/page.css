@@ -992,3 +992,42 @@ th {
     flex-basis: 100%;
   }
 }
+/* On paper: the section on screen, its picture whole, ink on white. */
+@media print {
+  :root,
+  :root:not([data-theme="light"]),
+  :root[data-theme="dark"] {
+    --ink-rgb: 16 16 20;
+    --paper: #fff;
+    --card: #fff;
+    color-scheme: light;
+  }
+  * {
+    print-color-adjust: exact;
+  }
+  header,
+  .toc,
+  .other,
+  .neighbours,
+  .filter,
+  figure.wide figcaption {
+    display: none;
+  }
+  .layout {
+    display: block;
+  }
+  body,
+  main {
+    padding: 0;
+  }
+  .room {
+    overflow: visible;
+    border: 0;
+  }
+  figure,
+  .place,
+  tr,
+  .rows li {
+    break-inside: avoid;
+  }
+}
