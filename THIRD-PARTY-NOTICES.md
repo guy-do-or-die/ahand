@@ -14,6 +14,7 @@ What it covers, scanned at the versions `bun.lock` pins:
 - The view server's function: `apps/view`, bundled as `apps/web/deploy.ts` bundles it, with resvg
   copied beside it.
 - The fonts in `apps/view/src/fonts` and the whitepaper's PDFs in `apps/web/public/paper`.
+- The page of the map (`bun tools/map/build.ts`), which carries the site's fonts inside itself.
 
 Packages only the build's tools use (Vite, Tailwind, TypeScript, the test runners) do not end up in
 the output and are not listed. The full text of each licence named here ships in the package
