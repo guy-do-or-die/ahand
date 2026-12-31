@@ -359,13 +359,14 @@ export async function downsOn(account: Address): Promise<DownOn[]> {
   tend(held);
   const blocks = new Map<bigint, number>();
   await Promise.all([...new Set(downs.map((down) => down.blockNumber))].map(async (block) => blocks.set(block, Number((await client.getBlock({ blockNumber: block })).timestamp))));
-  const now = Math.floor(Date.now() / 1000);
+  // Past the relays' 180 days by the chain's own time, the one "now" of the app.
+  const now = await client.getBlock().then((block) => Number(block.timestamp), () => undefined);
   return downs.map((down) => {
     const said = words.get(`${down.transactionHash}:${down.logIndex}`);
     const at = blocks.get(down.blockNumber) ?? 0;
     if (said) return { down, at, words: said };
     if (ZERO.test(down.textHash)) return { down, at, quiet: "none" };
-    if (at > 0 && now > at + BLOB_LIFETIME) return { down, at, quiet: "gone" };
+    if (at > 0 && now !== undefined && now > at + BLOB_LIFETIME) return { down, at, quiet: "gone" };
     if (!answered.has(down.handId)) return { down, at, quiet: "unread" };
     return { down, at, quiet: sealed.has(down.handId) ? "sealed" : "lost" };
   });
