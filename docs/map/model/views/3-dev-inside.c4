@@ -35,7 +35,7 @@ views 'Inside the parts' {
 
   view dev-web-talk of ahand.web {
     #dev #components
-    title 'What does the app talk to besides the chain?'
+    title 'What else does the app talk to?'
     description '''
       Relays carry the answers, the site's functions are told what to ring and count, and the open list
       and names are extras. Login stands [beside the way to Core](#dev-web), the network fee

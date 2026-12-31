@@ -14,7 +14,7 @@ What you do leaves a trace in several places, most of them not aHand's:
 | Relays, six small servers, one of them aHand's | answers and messages, sealed; short links; copies for your other devices; your wish to be notified | only those they are for. A relay sees which inbox a message is for, when it came and from which network address | at aHand's a message a year, a short link 180 days; the others promise nothing |
 | The open list | public hands, and the comments under them | everyone | until they are taken out |
 | Privy, if you log in by email or a social account | that login, and the account made for it | Privy, and aHand through it | by Privy's rules |
-| aHand's servers | counts of the day, with no names; marks that hold free hands to one a day; a crash report, if you send one | aHand; a count or a mark names nobody | 400 days, 200 days, 30 days |
+| aHand's servers | counts of the day, with no names; marks that hold free hands to one a day; a crash report, if you send one | aHand; a count or a mark names nobody | counts 400 days, marks up to 200, a report 30 |
 | Handy, the guide, if you ask it | your question | aHand reads it, and does not know who asked | not promised |
 | Vercel, the host of the site | the network address and the time of a visit, as any host sees | Vercel | by its own rules |
 
