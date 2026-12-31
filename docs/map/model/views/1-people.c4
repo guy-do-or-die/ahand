@@ -42,8 +42,9 @@ views 'From raise to thanks' {
     #people
     title 'How do I raise a hand?'
     description '''
-      Log in, write what you need, choose a reward and how long the hand stays open, and get a link to
-      send. If you set a reward, it has to be in your account.
+      Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand
+      stays open, and get a link to send. If you set a reward, it has to be
+      [in your account](#add-money) first.
     '''
 
     raiser -> ahand.web 'logs in, writes what is needed, sets reward and time'

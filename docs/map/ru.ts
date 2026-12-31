@@ -62,8 +62,8 @@ const ru: Record<string, string> = {
 
   // How do I raise a hand?
   "How do I raise a hand?": "Как поднять руку?",
-  "Log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be in your account.":
-    "Войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть на вашем счёте.",
+  "Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be [in your account](#add-money) first.":
+    "Откройте [ahand.in](https://ahand.in), войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть [на вашем счёте](#add-money).",
   "logs in, writes what is needed, sets reward and time": "входит, пишет, что нужно, выбирает награду и срок",
   "asks the account to confirm: only it opens the answers": "просит аккаунт подтвердить: только он откроет ответы",
   "puts the reward in the contract": "кладёт награду в контракт",
@@ -139,6 +139,17 @@ const ru: Record<string, string> = {
     "Рука без награды может быть бесплатной: раз в день aHand платит за то, чтобы поднять такую руку, и за спасибо по ней, если вы вошли по почте, через соцсеть или passkey или открыли aHand в приложении Farcaster на телефоне.",
   "Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a fund after thanks, and [putting a 👎](people-4-signals.md). A 👎 can be paid from what counts for your 👍 instead.":
     "Две вещи стоят до 1 % награды, из ваших собственных денег и только если вы сами нажмёте: отправить деньги в фонд после спасибо и [поставить 👎](people-4-signals.md). За 👎 можно вместо денег отдать часть засчитанного для ваших 👍.",
+
+  // How do I add money, and take it out?
+  "How do I add money, and take it out?": "Как добавить деньги и как их вывести?",
+  "A reward is in USDC, a digital dollar, on the network called Base. aHand doesn't sell it or change it for other money: an exchange or another app does that. Your account on [ahand.in](https://ahand.in) has a button for each way.":
+    "Награда в USDC, это цифровой доллар, в сети Base. aHand его не продаёт и не меняет на другие деньги: это делает биржа или другое приложение. В вашем аккаунте на [ahand.in](https://ahand.in) есть по кнопке на каждый путь.",
+  "**Add money** says where to send it: USDC on Base, from an exchange or another app, to your account's address.":
+    "**Добавить** показывает, куда отправить: USDC в сети Base, с биржи или из другого приложения, на адрес вашего аккаунта.",
+  "**Take out** sends it on, to an exchange or a card that accepts Base. On another network the money can be lost.":
+    "**Вывести** отправляет их дальше, на биржу или карту, которая принимает сеть Base. В другой сети деньги могут пропасть.",
+  "What you get for helping goes where you said when you answered. If a payment did not go through, it waits in the contract and is delivered from [ahand.in/waiting](https://ahand.in/waiting).":
+    "То, что вы получите за помощь, придёт туда, куда вы указали, когда отвечали. Если выплата не прошла, она ждёт в контракте, а доставить её можно со страницы [ahand.in/waiting](https://ahand.in/waiting).",
 
   // What do ✋ 🤝 🙌 🙏 👍 👎 mean?
   "What do ✋ 🤝 🙌 🙏 👍 👎 mean?": "Что значат ✋ 🤝 🙌 🙏 👍 👎?",
