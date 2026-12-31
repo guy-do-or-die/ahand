@@ -6,7 +6,8 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { missingPaths, peoplePages, unknownAddresses, unknownCommands, uncovered } from "../../tools/map/lib/rules.ts";
+import { readConfig } from "../../tools/map/lib/render.ts";
+import { brokenLinks, missingPaths, peoplePages, unknownAddresses, unknownCommands, uncovered } from "../../tools/map/lib/rules.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const MAP = join(ROOT, "docs/map");
@@ -14,6 +15,10 @@ const MAP = join(ROOT, "docs/map");
 describe("the map", () => {
   test("every path its boxes, steps and pages name exists", () => {
     expect(missingPaths(ROOT, MAP)).toEqual([]);
+  });
+
+  test("every page its pictures link exists", () => {
+    expect(brokenLinks(MAP, Object.values(readConfig(MAP).linkBases).map((base) => [base, ROOT]))).toEqual([]);
   });
 
   test("each app, package, piece of infrastructure, contract and workflow is on a box, or in excluded.txt with a reason", () => {

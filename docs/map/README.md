@@ -81,4 +81,5 @@ address is one of the deployment records, and the people's pages keep to the wor
 - LikeC4 is pinned here, with its own lockfile, so nothing else in the repository installs it.
 - A picture that needs zooming is a wrong picture, so its size is a limit the check holds, not advice.
 - Another folder can add its own model and pages, `bun tools/map/build.ts --extra DIR`. The public page
-  never reads it, and the check with `--extra` fails when a word of it is on the public page.
+  never reads it, and the check with `--extra` fails when the public page holds a name from it, or a word
+  its `map.json` keeps back (`"neverPublic": ["…"]`).
