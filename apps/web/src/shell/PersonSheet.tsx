@@ -607,7 +607,7 @@ const KNOWN = new Map<Address, Required<Pick<WaitingWays, "never" | "failed" | "
  * raiser's shelf would tell a relay whose answer or pass was just sent.
  */
 const RAISERS = new Set(["landing", "raise", "thank", "paper", "core", "check"]);
-function raisersSide({ name, params }: Resolved): boolean {
+export function raisersSide({ name, params }: Resolved): boolean {
   // /my/raised and a raised Hand's page under it; not /my/shaken, /my/given or an answer's page.
   if (name === "my") return params.list === "raised" || (params.list === undefined && params.given === undefined);
   return RAISERS.has(name);
