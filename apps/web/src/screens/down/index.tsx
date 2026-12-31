@@ -321,7 +321,10 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       const failure = sendFailure(result, { refused, reverted: refused, "failed-check": refused });
       // The common sentence speaks of two steps, and on a Hand with data there may be three.
       if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
-      if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
+      const held = !result.ok && result.reason === "unknown";
+      // Words of a press that surely put no 👎, cancelled or refused, are let go of: only one whose end is not known keeps them.
+      if (failure && words && !words.event && !held) await forgetWhy(at.hand, at.role, at.speaker);
+      if (failure) return setOutcome({ kind: "failed", ...failure, held });
       if (!result.ok) return;
       const put = downIn(result.receipt.logs, signals!.address, at.handId, at.speaker);
       // The words are sealed with the 👎's place as soon as the receipt names it, before anything else is read: the record proves itself by it. They reach the relays meanwhile.
