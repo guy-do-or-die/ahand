@@ -4,7 +4,8 @@
   const root = document.documentElement;
   root.classList.add("js");
   const pages = new Map([...document.querySelectorAll("[data-page]")].map((el) => [el.dataset.page, el]));
-  const contents = document.querySelector(".toc details");
+  const toc = document.querySelector(".toc");
+  const contents = toc.querySelector("details");
   const pop = document.querySelector(".pop");
   const narrow = matchMedia("(max-width: 900px)");
   const phone = matchMedia("(max-width: 700px)");
@@ -61,9 +62,16 @@
   const unfold = () => {
     for (const arrows of document.querySelectorAll(".arrows")) arrows.open = phone.matches;
   };
-  // The contents keep the section's own line in sight.
+  // The contents keep the section's own line in sight, with a line or two round it. Only they are
+  // scrolled: scrollIntoView takes the page along, and its heading goes under the line on top.
   const show = () => {
-    if (!narrow.matches) document.querySelector(`[data-link="${current}"]`)?.scrollIntoView({ block: "nearest" });
+    const line = toc.querySelector(`[data-link="${current}"]`);
+    if (narrow.matches || !line) return;
+    const [box, at] = [toc, line].map((el) => el.getBoundingClientRect());
+    const above = at.top - 40 - box.top;
+    const below = at.bottom + 40 - box.bottom;
+    if (above < 0) toc.scrollTop += above;
+    else if (below > 0) toc.scrollTop += below;
   };
 
   const route = () => {

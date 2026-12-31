@@ -3,7 +3,8 @@
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
  * each other, a box, an arrowhead or a drawing, a picture shrunk on a desktop, contents that a window
  * made wider does not show, a way Back that loses the reader's place, a link that leaves the keyboard
- * behind, a heading hidden under the line on top where no script runs.
+ * behind, a section whose address opens it below its top, a heading hidden under the line on top where
+ * no script runs.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -22,6 +23,9 @@ export const WIDTHS = [
   { name: "desk", width: 1400, height: 900 },
   { name: "phone", width: 400, height: 800 },
 ] as const;
+
+/** A window lower than a small laptop's: the contents do not fit in it. */
+const LOW = { name: "low", width: 1280, height: 560 };
 
 /** Pages open at once: each takes its own sections, so the pictures come sooner. */
 const SIDE_BY_SIDE = 3;
@@ -55,7 +59,7 @@ export async function shoot(
   const measures: Measure[] = [];
   const errors: string[] = [];
   const url = pathToFileURL(join(out, "index.html")).href;
-  const open = async (size: (typeof WIDTHS)[number]) => {
+  const open = async (size: { name: string; width: number; height: number }) => {
     const phone = size.name === "phone";
     const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: phone, isMobile: phone });
     const page = await context.newPage();
@@ -66,37 +70,66 @@ export async function shoot(
     return page;
   };
   try {
+    const first = await open(WIDTHS[0]);
+    const all = await first.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-page]")].map((el) => el.dataset.page!));
+    await first.context().close();
+    const ids = only.length ? all.filter((id) => only.includes(id)) : all;
     // Both widths at once: each in windows of its own.
     await Promise.all(WIDTHS.map(async (size) => {
       mkdirSync(join(into, size.name), { recursive: true });
-      const first = await open(size);
-      const all = await first.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-page]")].map((el) => el.dataset.page!));
-      const ids = only.length ? all.filter((id) => only.includes(id)) : all;
-      const jobs = ids.map((id, order) => ({ id, order }));
-      const found: (Measure & { order: number })[] = [];
-      await Promise.all(
-        Array.from({ length: SIDE_BY_SIDE }, async (_, at) => {
-          const page = at === 0 ? first : await open(size);
-          for (let job = jobs.shift(); job; job = jobs.shift()) {
-            const { id } = job;
-            await page.evaluate((name) => {
-              location.hash = name === "home" ? "" : name;
-            }, id);
-            await page.waitForFunction((name) => document.querySelector(`[data-page="${name}"]`)?.classList.contains("on"), id);
-            found.push({ order: job.order, page: id, width: size.name, ...(await page.evaluate(look, id)) });
-            await page.screenshot({ path: join(into, size.name, `${id}.png`), fullPage: true });
-          }
-          await page.context().close();
-        }),
-      );
-      measures.push(...found.sort((a, b) => a.order - b.order).map(({ order: _, ...measure }) => measure));
+      const found: Measure[] = [];
+      await together(ids, () => open(size), async (page, id) => {
+        await page.evaluate((name) => {
+          location.hash = name === "home" ? "" : name;
+        }, id);
+        await page.waitForFunction((name) => document.querySelector(`[data-page="${name}"]`)?.classList.contains("on"), id);
+        found.push({ page: id, width: size.name, ...(await page.evaluate(look, id)) });
+        await page.screenshot({ path: join(into, size.name, `${id}.png`), fullPage: true });
+      });
+      measures.push(...found.sort((a, b) => ids.indexOf(a.page) - ids.indexOf(b.page)));
     }));
-    errors.push(...(await turned(await browser.newPage(), url)), ...(await returned(await browser.newPage(), url)), ...(await unscripted(browser, url)));
+    errors.push(
+      ...(await addressed(ids, () => open(LOW), url)),
+      ...(await turned(await browser.newPage(), url)),
+      ...(await returned(await browser.newPage(), url)),
+      ...(await unscripted(browser, url)),
+    );
   } finally {
     await browser.close();
   }
   writeFileSync(join(into, "measures.json"), JSON.stringify({ measures, errors }, null, 1));
   return { measures, errors };
+}
+
+/** Does `work` for each of `ids`: SIDE_BY_SIDE at once, every worker in a window of its own. */
+async function together(ids: readonly string[], open: () => Promise<Page>, work: (page: Page, id: string) => Promise<void>): Promise<void> {
+  const left = [...ids];
+  await Promise.all(
+    Array.from({ length: SIDE_BY_SIDE }, async () => {
+      const page = await open();
+      for (let id = left.shift(); id !== undefined; id = left.shift()) await work(page, id);
+      await page.context().close();
+    }),
+  );
+}
+
+/** A section opened by its address, as from a link someone sent: it stands at its top, and its line in the contents is in sight. */
+async function addressed(ids: readonly string[], open: () => Promise<Page>, url: string): Promise<string[]> {
+  const wrong: string[] = [];
+  await together(ids, open, async (page, id) => {
+    // From an empty page: from the map itself only the #name would change, and nothing would load.
+    await page.goto("about:blank");
+    await page.goto(`${url}#${id}`);
+    await page.evaluate(() => document.fonts.ready);
+    const { down, seen } = await page.evaluate((name) => {
+      const toc = document.querySelector(".toc")!.getBoundingClientRect();
+      const line = document.querySelector(`[data-link="${name}"]`)?.getBoundingClientRect();
+      return { down: Math.round(scrollY), seen: !line || (line.top >= toc.top && line.bottom <= Math.min(toc.bottom, innerHeight)) };
+    }, id);
+    if (down !== 0) wrong.push(`${id}, by its address: it opens ${down}px down`);
+    if (!seen) wrong.push(`${id}, by its address: its line in the contents is out of sight`);
+  });
+  return wrong;
 }
 
 /** A page opened at a phone's width and then made wider, as a tablet is when it is turned, and back: its contents are shut when narrow, there when wide. */

@@ -74,7 +74,7 @@ changed sentence has none until its line there changes too, and the check names 
 
 ```sh
 bun tools/map/check.ts            # the model, the budget, the code behind it, and what the public page must not hold
-bun tools/map/check.ts --shots    # also every section at 1400 and 400 px, what does not fit there, and where Back returns to
+bun tools/map/check.ts --shots    # also every section at 1400 and 400 px: what does not fit, and where its address and Back open it
 ```
 
 `bun run test:docs` runs the part that needs no LikeC4: every path and command named here exists, each app,
