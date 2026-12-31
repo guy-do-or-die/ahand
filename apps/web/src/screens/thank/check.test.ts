@@ -1,6 +1,7 @@
 import { A, B, CHAIN, CORE, SITE, client, deliver, getHand, hashOf, newInbox, until } from "../../../tests/integration/relay-fixture";
 
 import { afterEach, describe, expect, test } from "bun:test";
+import type { PublicClient } from "viem";
 
 /**
  * /thank's re-signed warning and its first-seen order for answers that came
@@ -11,6 +12,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 const db = await import("../../store/db");
 const { checkThank } = await import("./check");
+const { STORE_WAIT_MS } = await import("../../store/answered");
 const key = db.handKey(CHAIN, CORE, 7n);
 const realNow = Date.now;
 const NOV_1 = Date.UTC(2026, 10, 1, 12, 0);
@@ -112,4 +114,29 @@ describe("thank: a Give that came through the relay", () => {
     expect(again.checked.firstSeen).toBe(NOV_1);
     expect((await db.forHand("inbox", key)).map((r) => r.firstSeen)).toEqual([NOV_1]);
   });
+});
+
+describe("thank: the device's store takes what it is asked and never answers", () => {
+  /** Whether the check ends in the time both of its waits take. */
+  const ends = (work: Promise<unknown>) => Promise.race([work.then(() => true), Bun.sleep(2 * STORE_WAIT_MS + 1_000).then(() => false)]);
+  const thanked = {
+    ...client,
+    readContract: (call: { functionName: string }) => (call.functionName === "thanks" ? Promise.resolve([`0x${"2".repeat(64)}`, `0x${"0".repeat(64)}`]) : (client.readContract as (of: typeof call) => Promise<unknown>)(call)),
+  } as unknown as PublicClient;
+
+  test("a Hand already thanked opens all the same; an open one waits, for only the store knows of an answer signed again, and so does a tip", async () => {
+    db.configureDb({ name: `thank-silent-${process.pid}` });
+    await db.forHand("inbox", key); // opened while it still answers
+    const { transaction } = IDBDatabase.prototype;
+    const nothing = new Proxy({}, { get: () => () => nothing }) as never;
+    IDBDatabase.prototype.transaction = () => nothing;
+    try {
+      const again = checkThank(A, SITE, thanked, getHand);
+      const [came, open, tip] = await Promise.all([ends(again), ends(checkThank(A, SITE, client, getHand)), ends(checkThank(A, SITE, thanked, getHand, true))]);
+      expect({ came, open, tip }).toEqual({ came: true, open: false, tip: false });
+      expect(await again).toMatchObject({ ok: true, checked: { verdict: "first", dropped: [] } });
+    } finally {
+      IDBDatabase.prototype.transaction = transaction;
+    }
+  }, 15_000);
 });

@@ -8,6 +8,7 @@ import {
   openAddress,
   peekLink,
   fromText,
+  readThank,
   routeKeys,
   seenGiveOf,
   worstThankGas,
@@ -22,7 +23,7 @@ import {
   type SignedShake,
   type ThankGas,
 } from "@ahand/sdk";
-import type { Address, PublicClient } from "viem";
+import { zeroHash, type Address, type PublicClient } from "viem";
 
 import { config, DATA_SUFFIX } from "../../config";
 import { otherNetwork } from "../hand/useHeld";
@@ -162,10 +163,21 @@ async function earlierGives(records: ThankRecord[], incoming: `0x${string}`, get
 }
 
 /**
- * Steps 1, 2, 3 and 5. `client` is the build chain's public client; `getHand` reads a Hand's
- * terms (the build's trusted Cores by default; tests pass their own).
+ * What the device's store says, or `none` when it fails. One that stays silent (store/answered.ts)
+ * is waited for while the answer could still be thanked: it alone knows of an earlier answer this
+ * one replaced. Once the Hand is `over` nothing is left to judge, and its receipt is on the chain.
  */
-export async function checkThank(text: string, origin: string, client: PublicClient, getHand: (head: LinkHead) => Promise<Hand> = cachedGetHand()): Promise<CheckResult> {
+async function keptHere<T>(work: Promise<T>, none: T, over: () => Promise<boolean>): Promise<T> {
+  const said = work.catch(() => none);
+  return (await answered(said)) ?? ((await over()) ? none : said);
+}
+
+/**
+ * Steps 1, 2, 3 and 5. `client` is the build chain's public client; `getHand` reads a Hand's
+ * terms (the build's trusted Cores by default; tests pass their own). `tip`: a tip may go to an
+ * answer already thanked, and only the store knows of one on its way, so it is waited for.
+ */
+export async function checkThank(text: string, origin: string, client: PublicClient, getHand: (head: LinkHead) => Promise<Hand> = cachedGetHand(), tip = false): Promise<CheckResult> {
   const address = addressOfText(text, origin);
 
   // 1. Open.
@@ -194,21 +206,14 @@ export async function checkThank(text: string, origin: string, client: PublicCli
   // 3. The inbox, then the verdict.
   const id = giveHash(hand, signedGive.give);
   const key = handKey(opened.head.chainId, core, hand.handId);
-  let records: ThankRecord[] = [];
-  try {
-    records = (await forHand("inbox", key)) as ThankRecord[];
-  } catch {
-    records = []; // storage closed (a private window): every Gives is judged as the first one
-  }
+  const over = async () => !tip && readThank(client, core, hand.handId).then(({ giveHash: thanked }) => thanked !== zeroHash, () => false);
+  // Storage closed (a private window): every Give is judged as the first one.
+  const records = await keptHere(forHand("inbox", key) as Promise<ThankRecord[]>, [], over);
   // Written once: a record already kept for this copy (from the relay, or an earlier paste) keeps
   // its time. A copy of the same Give with other signatures, kept first, never stands in its place.
   const fresh = { hand: key, giveLink: address, firstSeen: deviceClock(), routeKeys: routeKeys(hand, signedShakes) };
-  let record: ThankRecord = { id, ...fresh };
-  try {
-    record = (await keepCopy(fresh, opened, getHand)) as ThankRecord;
-  } catch {
-    // the list lives on this device only; without storage the thank still works
-  }
+  // The list lives on this device only; without storage the thank still works.
+  const record = await keptHere<ThankRecord>(keepCopy(fresh, opened, getHand), { id, ...fresh }, over);
   const { earlier, self } = await earlierGives(records, id, getHand);
   const incoming = seenGiveOf(opened.domain, hand, signedShakes, signedGive);
   const judged = judgeGive(

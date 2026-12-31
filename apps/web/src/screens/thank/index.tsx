@@ -44,11 +44,11 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
     const mine = ++run.current;
     setResult(undefined);
     setChecking(trimmed);
-    const answer = await checkThank(trimmed, originHere(), clientOf());
+    const answer = await checkThank(trimmed, originHere(), clientOf(), undefined, tip);
     if (run.current !== mine) return;
     setChecking(undefined);
     setResult(answer);
-  }, []);
+  }, [tip]);
 
   // A give address handed over by /my or pasted on the landing; one that arrived in this tab's
   // own address is taken only when it is a give link (a hand's link opens on the hand view).
