@@ -123,17 +123,57 @@ export function drawIn(body: HTMLElement): void {
   body.addEventListener("animationend", done);
 }
 
-/** Moves the page so that `body`, opened by a press on `head`, is in view (see `plan`). */
+/** How far `plan` would move `scroller` now, with what stands on the screen at this moment. */
+function planned(head: Element, body: Element, scroller: Element): number {
+  return plan(head.getBoundingClientRect().top, body.getBoundingClientRect().bottom, band(scroller), scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight);
+}
+
+function move(scroller: Element, by: number, smooth: boolean): void {
+  if (isRoot(scroller)) gliding(document.documentElement);
+  scroller.scrollBy({ top: by, behavior: smooth ? "smooth" : "auto" });
+}
+
+/**
+ * Calls `then` once the move just started has ended (its `scrollend`, or the glide's time at the
+ * most; a move at once, after the two frames a page takes to answer it), unless the reader moved
+ * the page in the meantime.
+ */
+function afterMove(scroller: Element, smooth: boolean, then: () => void): void {
+  const target: EventTarget = isRoot(scroller) ? window : scroller;
+  let left = false;
+  const leave = () => void (left = true);
+  for (const input of READER_INPUTS) window.addEventListener(input, leave, { capture: true, once: true, passive: true });
+  const end = () => {
+    clearTimeout(timer);
+    target.removeEventListener("scrollend", end);
+    for (const input of READER_INPUTS) window.removeEventListener(input, leave, { capture: true });
+    if (!left) requestAnimationFrame(() => requestAnimationFrame(then));
+  };
+  const timer = setTimeout(end, smooth ? GLIDE_MS : 0);
+  if (smooth) target.addEventListener("scrollend", end, { once: true });
+}
+
+/**
+ * Moves the page so that `body`, opened by a press on `head`, is in view (see `plan`). What the
+ * move itself brings is known only once it has been made: a strip that pins over a page once its
+ * head is passed (ui/SectionStrip.tsx `usePinned`) covers more of the band than before. So once the
+ * move has ended the two are looked at once more, and the page moved again by what is left (the
+ * head brought down from under the strip), with no third look.
+ */
 export function reveal(head: Element, body: Element, { smooth }: { smooth: boolean }): void {
   const scroller = scrollerOf(body);
   // A page in sections takes a press inside one to that piece itself (ui/Sectioned.tsx `move`,
   // `ah-moving`): while it goes there, that is the one move, or the two glides would fight and the
   // page stop between them, to jump to the piece at the next press.
   if (isRoot(scroller) && !ownGlide && document.documentElement.classList.contains("ah-moving")) return;
-  const by = plan(head.getBoundingClientRect().top, body.getBoundingClientRect().bottom, band(scroller), scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight);
+  const by = planned(head, body, scroller);
   if (by === 0) return;
-  if (isRoot(scroller)) gliding(document.documentElement);
-  scroller.scrollBy({ top: by, behavior: smooth ? "smooth" : "auto" });
+  move(scroller, by, smooth);
+  afterMove(scroller, smooth, () => {
+    if (!head.isConnected || !body.isConnected) return;
+    const left = planned(head, body, scroller);
+    if (left !== 0) move(scroller, left, smooth);
+  });
 }
 
 function typingOutside(body: Element): boolean {
