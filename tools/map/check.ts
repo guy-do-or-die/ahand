@@ -17,7 +17,7 @@ import { build } from "./build.ts";
 import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
 import { load, MAP_DIR, ROOT } from "./lib/project.ts";
 import { readConfig } from "./lib/render.ts";
-import { budgets, leaks, missingPaths, peopleWords, privateStrings, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
+import { budgets, leaks, missingPaths, peoplePages, peopleWords, privateStrings, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--extra");
@@ -42,6 +42,7 @@ say("arrow", unbacked(ROOT, open));
 say("package", packageDrift(ROOT, open));
 say("file", ownerless(ROOT, open), warnings);
 say("people's words", peopleWords(open));
+say("people's page", peoplePages(extra));
 say("never shown", unshown(open), warnings);
 
 const out = mkdtempSync(join(tmpdir(), "ahand-map-check-"));

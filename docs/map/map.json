@@ -94,6 +94,7 @@
     "package": "Package",
     "usedBy": "Used by",
     "outside": "Outside the repository",
+    "picture": "Picture",
     "filter": "Filter by name or path",
     "built": "Built from docs/map,",
     "swipe": "The picture is wider than the screen: swipe it sideways.",

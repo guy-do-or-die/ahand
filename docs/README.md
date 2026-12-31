@@ -24,7 +24,7 @@ What aHand is made of, how to use it and how to change it. The code is the sourc
 
 1. [README](../README.md): what to install, the gate, the local stand, the test ports.
 2. [CONTRIBUTING](../CONTRIBUTING.md): text, commits, and what is frozen.
-3. The page of the part you touch, below.
+3. The page of the part you touch, below, or [the map](map/README.md): aHand in pictures, by question, with the code behind each.
 4. [Evidence](evidence.md): which check shows which property, and what it does not show.
 
 ## Every page
@@ -55,6 +55,7 @@ What aHand is made of, how to use it and how to change it. The code is the sourc
 | [Evidence](evidence.md) | which check shows what | |
 | [Reviews](reviews.md) | what outside reviews read and found | |
 | [Whitepaper](whitepaper/whitepaper.en.md) | the idea and its reasons | `docs/whitepaper` |
+| [The map](map/README.md) | what runs, what calls what and where its code is, in C4 pictures | `docs/map`, `tools/map` |
 
 Beside the code: [deployments](../contracts/deployments/README.md) and [the replaced ones](../contracts/deployments/history.md), [the exit kit](../contracts/exit/README.md), [the infrastructure](../infra/README.md), and [the demo engine](../tests/demo/README.md) with [its catalogue of use cases](../tests/demo/CATALOGUE.md).
 

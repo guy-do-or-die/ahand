@@ -109,6 +109,7 @@ header {
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .tabs a {
   padding: 4px 11px;
@@ -794,6 +795,18 @@ th {
   font-weight: 600;
   color: var(--muted);
 }
+.cols-4 {
+  table-layout: fixed;
+}
+.cols-4 th:nth-child(1) {
+  width: 21%;
+}
+.cols-4 th:nth-child(2) {
+  width: 27%;
+}
+.cols-4 th:nth-child(4) {
+  width: 20%;
+}
 .filter {
   width: min(100%, 340px);
   padding: 7px 12px;
@@ -836,8 +849,42 @@ th {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* A phone: a flow reads as its steps; a picture of boxes swipes, and its boxes follow as a list. */
+/* A phone: a flow reads as its steps; a picture of boxes swipes, and its boxes follow as a list; a
+   table's row stands as a card, its first cell the heading. */
 @media (max-width: 700px) {
+  table {
+    display: block;
+    min-width: 0;
+  }
+  table thead {
+    display: none;
+  }
+  table tbody,
+  table tr,
+  table td {
+    display: block;
+  }
+  table tr {
+    padding-block: 9px;
+    border-bottom: 1px solid var(--hair);
+  }
+  table td {
+    padding: 2px 0;
+    border: 0;
+  }
+  table td:first-child {
+    font-weight: 600;
+  }
+  table td:empty {
+    display: none;
+  }
+  table td[data-label]:not(:empty)::before {
+    content: attr(data-label) " ";
+    margin-right: 6px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
   .js .words {
     display: block;
   }

@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { type Element, type Export, type View, heading, list, text } from "./export.ts";
+import { pages } from "./project.ts";
 
 /** What one view may hold and still be read without zooming at 1400 × 900. */
 export const BUDGET = {
@@ -143,6 +144,17 @@ export function unknownAddresses(root: string, dir: string): string[] {
   return out;
 }
 
+/** The words of the people's pages, held to the same list as their pictures. */
+export function peoplePages(extra?: string): string[] {
+  return pages(extra)
+    .filter((page) => page.entry === "people")
+    .flatMap((page) => {
+      const words = `${page.title}\n${page.body}`.replace(/`[^`]*`|\]\([^)]*\)/g, " ");
+      const found = bannedWords(words);
+      return found.length ? [`${page.source}: "${found.join(", ")}"`] : [];
+    });
+}
+
 export function bannedWords(value: string): string[] {
   return PEOPLE_BANNED.filter((word) => new RegExp(`\\b${word}(s|es|ed|ing)?\\b`, "i").test(value));
 }
@@ -226,10 +238,12 @@ export function budgets(model: Export, entries: readonly string[]): Report {
   return { errors, warnings };
 }
 
-/** Elements on no view: written and never shown. */
+/** Elements on no view and with no code, so not in the table of parts either: written and never shown. */
 export function unshown(model: Export): string[] {
   const shown = new Set(Object.values(model.views).flatMap((view) => view.nodes.map((n) => n.modelRef ?? n.id)));
-  return Object.keys(model.elements).filter((id) => !shown.has(id));
+  return Object.values(model.elements)
+    .filter((element) => !shown.has(element.id) && list(element, "code").length === 0)
+    .map((element) => element.id);
 }
 
 /** What a public page must never carry. */

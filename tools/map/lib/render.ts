@@ -31,6 +31,7 @@ export interface Strings {
   package: string;
   usedBy: string;
   outside: string;
+  picture: string;
   filter: string;
   built: string;
   swipe: string;
@@ -403,7 +404,8 @@ class Renderer {
   // ---- Tables made from the model ----
 
   private table(heads: string[], rows: string[][], attrs: (row: number) => string = () => ""): string {
-    return `<div class="scroll"><table><thead><tr>${heads.map((head) => `<th>${esc(head)}</th>`).join("")}</tr></thead><tbody>${rows.map((cells, i) => `<tr${attrs(i)}>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    const cell = (html: string, at: number) => `<td${at ? ` data-label="${esc(heads[at]!)}"` : ""}>${html}</td>`;
+    return `<div class="scroll"><table class="cols-${heads.length}"><thead><tr>${heads.map((head) => `<th>${esc(head)}</th>`).join("")}</tr></thead><tbody>${rows.map((cells, i) => `<tr${attrs(i)}>${cells.map(cell).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
 
   private name(element: Element, entry: string): string {
@@ -439,7 +441,9 @@ class Renderer {
       const sorted = elements.sort((a, b) => (list(a, "code")[0] ?? a.title).localeCompare(list(b, "code")[0] ?? b.title));
       const rows = sorted.map((element) => {
         const owns = list(element, "owns");
-        const views = (this.shownIn.get(element.id) ?? []).filter((other) => other.entry === item.entry);
+        // The picture of its inside, or the first one it stands in: one is enough to find it.
+        const views = this.insides(element.id, item);
+        if (!views.length) views.push(...(this.shownIn.get(element.id) ?? []).filter((other) => other.entry === item.entry).slice(0, 1));
         return [
           this.name(element, item.entry),
           esc(text(element.summary)),
@@ -448,7 +452,7 @@ class Renderer {
         ];
       });
       const words = (element: Element) => [element.title, element.id, text(element.summary), ...list(element, "code"), ...list(element, "owns")].join(" ").toLowerCase();
-      return `<div data-filtered><h2>${esc(title)}</h2>${this.table([s.part, s.does, s.code, s.also], rows, (i) => ` data-filter="${esc(words(sorted[i]!))}"`)}</div>`;
+      return `<div data-filtered><h2>${esc(title)}</h2>${this.table([s.part, s.does, s.code, s.picture], rows, (i) => ` data-filter="${esc(words(sorted[i]!))}"`)}</div>`;
     };
     return (
       `<p><input type="search" class="filter" placeholder="${esc(s.filter)}" aria-label="${esc(s.filter)}"></p>` +

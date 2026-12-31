@@ -3,7 +3,7 @@
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
  * each other or a box, a picture shrunk on a desktop.
  *
- *   bun tools/map/shots.ts [OUT] [--into DIR]      # OUT holds index.html (docs/map/dist)
+ *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id]      # OUT holds index.html (docs/map/dist)
  *
  * Uses the Chromium of the repository's Playwright (`bunx playwright install chromium` once).
  */
@@ -21,7 +21,7 @@ export const WIDTHS = [
 ] as const;
 
 /** Pages open at once: each takes its own sections, so the pictures come sooner. */
-const SIDE_BY_SIDE = 4;
+const SIDE_BY_SIDE = 3;
 
 export interface Measure {
   page: string;
@@ -42,7 +42,7 @@ export function findings(m: Measure): string[] {
   ];
 }
 
-export async function shoot(out: string, into: string): Promise<{ measures: Measure[]; errors: string[] }> {
+export async function shoot(out: string, into: string, only: readonly string[] = []): Promise<{ measures: Measure[]; errors: string[] }> {
   // Real scrollbars, as a desktop shows them: they take width from the page.
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   const measures: Measure[] = [];
@@ -59,10 +59,12 @@ export async function shoot(out: string, into: string): Promise<{ measures: Meas
     return page;
   };
   try {
-    for (const size of WIDTHS) {
+    // Both widths at once: each in windows of its own.
+    await Promise.all(WIDTHS.map(async (size) => {
       mkdirSync(join(into, size.name), { recursive: true });
       const first = await open(size);
-      const ids = await first.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-page]")].map((el) => el.dataset.page!));
+      const all = await first.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-page]")].map((el) => el.dataset.page!));
+      const ids = only.length ? all.filter((id) => only.includes(id)) : all;
       const jobs = ids.map((id, order) => ({ id, order }));
       const found: (Measure & { order: number })[] = [];
       await Promise.all(
@@ -81,7 +83,7 @@ export async function shoot(out: string, into: string): Promise<{ measures: Meas
         }),
       );
       measures.push(...found.sort((a, b) => a.order - b.order).map(({ order: _, ...measure }) => measure));
-    }
+    }));
   } finally {
     await browser.close();
   }
@@ -111,9 +113,11 @@ function look(name: string): Omit<Measure, "page" | "width"> {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf("--into");
-  const out = resolve(argv.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1)) ?? join(MAP_DIR, "dist"));
+  const some = argv.indexOf("--only");
+  const values = new Set([at, some].filter((i) => i >= 0).map((i) => i + 1));
+  const out = resolve(argv.find((a, i) => !a.startsWith("--") && !values.has(i)) ?? join(MAP_DIR, "dist"));
   const into = resolve(at >= 0 ? argv[at + 1]! : join(out, "shots"));
-  const { measures, errors } = await shoot(out, into);
+  const { measures, errors } = await shoot(out, into, some >= 0 ? argv[some + 1]!.split(",") : []);
   const bad = measures.filter((m) => findings(m).length);
   for (const m of bad) process.stdout.write(`${m.width} ${m.page}: ${findings(m).join("; ")}\n`);
   for (const error of errors) process.stdout.write(`error ${error}\n`);
