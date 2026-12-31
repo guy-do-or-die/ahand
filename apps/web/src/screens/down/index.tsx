@@ -40,9 +40,9 @@ import type { WhyKept } from "../../store/db";
  * has counted, with its 👍 after), the price and the days left, and one action with 👎.
  *
  * The why is read by whoever can read the Hand (why.ts): everyone on a public Hand, whoever holds a
- * link of it on an unlisted or hidden one, and the line under the field says which. It goes out
- * after the 👎, sealed to the relays under the Hand's own tag, and the done state says where it
- * stands. A device that holds no link of a Hand that hides its words offers no field: the words
+ * link of it on an unlisted or hidden one, and the line under the field says which. The device
+ * keeps it before the 👎 goes; it is sealed to the relays under the Hand's own tag once the 👎's
+ * place is known, and the done state says where it stands. A device that holds no link of a Hand that hides its words offers no field: the words
  * would have no key to go under, and the bare hash of short words can be guessed.
  */
 export default function DownScreen({ params }: ScreenProps) {
