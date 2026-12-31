@@ -12,7 +12,8 @@ bun tools/map/build.ts       # docs/map/dist/index.html, one file: open it
 
 The first build installs LikeC4 in this folder, and it needs Node 22.24 or newer (`NODE_BIN` names
 another). On the page, a press on a box shows its code, its pages and what stops without it; `⤵` opens
-the picture of its inside. On a phone a flow is a list of steps, and a picture swipes.
+the picture of its inside. On a phone a flow is a list of steps, and a picture swipes. While you edit,
+`bunx likec4 start` in this folder draws the pictures anew at each save.
 
 ## What is where
 
@@ -58,7 +59,8 @@ dynamic view dev-lists {
 }
 ```
 
-At most 15 boxes and 20 arrows, or 12 steps between 7 parties. What does not fit is two questions.
+At most 15 boxes and 20 arrows, or 12 steps between 7 parties. What does not fit is two questions. A flow
+that holds ways to choose from, not steps in turn, carries `#ways` and gets no numbers.
 
 A page in `pages/` starts with `id`, `entry`, `title`, and `after`, the view or page it follows; `table`
 ends it with a table made from the model: `parts`, `down` or `packages`.
@@ -81,5 +83,5 @@ address is one of the deployment records, and the people's pages keep to the wor
 - LikeC4 is pinned here, with its own lockfile, so nothing else in the repository installs it.
 - A picture that needs zooming is a wrong picture, so its size is a limit the check holds, not advice.
 - Another folder can add its own model and pages, `bun tools/map/build.ts --extra DIR`. The public page
-  never reads it, and the check with `--extra` fails when the public page holds a name from it, or a word
-  its `map.json` keeps back (`"neverPublic": ["…"]`).
+  never reads it, and the check with `--extra` fails when the public page holds a name, a summary or a
+  question from it (of 12 signs or more), or a word its `map.json` keeps back (`"neverPublic": ["…"]`).

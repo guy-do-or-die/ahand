@@ -13,7 +13,7 @@ model {
       summary 'ahand.html: the whole app in one file, with no site at all'
       metadata {
         code 'apps/web/pack.ts'
-        docs 'docs/without-the-site.md'
+        docs 'docs/app.md'
       }
     }
     exitpage = app 'Exit page' {
@@ -31,7 +31,7 @@ model {
       }
     }
     contracttests = tool 'Contract tests' {
-      summary 'Behaviour, invariants, symbolic checks, Base forks, gas price lists'
+      summary 'Forge tests and gas price lists; Halmos and Echidna are run by hand'
       technology 'forge, Halmos, Echidna'
       metadata {
         code 'contracts/test'
@@ -73,16 +73,17 @@ model {
   ahand.exitpage -> ahand.contracts.core 'thank, send back, take out'
   ahand.exitsh -> ahand.contracts.core 'thank, send back, take out'
   explorer -> ahand.contracts.core 'calls'
-  ahand.web.keeper -> ahand.copy 'builds'
-  ahand.web.keeper -> ahand.exitpage 'builds'
+  ahand.web.reading -> ahand.copy 'offers to download'
+  ahand.web.reading -> ahand.exitpage 'offers to save'
+  ahand.web.keeper -> ahand.exitpage 'keeps in the browser'
   ahand.tools -> ahand.contracts.core 'reads and builds calls'
   ahand.tools -> ahand.sdk 'uses the source of'
 
   ahand.scenarios -> ahand.stand 'plays on'
   ahand.e2e -> ahand.stand 'runs against'
   ahand.contracttests -> ahand.contracts 'tests'
-  ahand.gate -> ahand.contracttests 'runs'
+  ahand.gate -> ahand.contracttests 'runs the forge tests of'
   ahand.gate -> ahand.pages 'checks links and words of'
-  ahand.ci -> ahand.contracttests 'runs'
+  ahand.ci -> ahand.contracttests 'runs the forge tests of'
   ahand.ci -> ahand.scenarios 'runs'
 }

@@ -36,7 +36,7 @@ model {
     }
     stand = tool 'Local stand' {
       #local
-      summary 'A whole aHand on one computer: chain, contracts, relay, site'
+      summary 'aHand on one computer, with no network: chain, contracts, relay, site'
       technology 'Anvil'
       metadata {
         code 'infra/stand'
@@ -52,14 +52,14 @@ model {
     }
     gate = tool 'Gate' {
       #local
-      summary 'bun run check: every typecheck, test and guard, in order'
+      summary 'bun run check: typechecks, guards and the tests that need no browser'
       metadata {
         code 'infra/gate'
         docs 'README.md'
       }
     }
     ci = tool 'CI workflows' {
-      summary 'Run the checks, the screens atlas, videos and branch previews on GitHub'
+      summary 'Run the checks, the screens atlas and videos; give a branch its address'
       technology 'GitHub Actions'
       metadata {
         code ['.github/workflows/check.yml', '.github/workflows/atlas.yml', '.github/workflows/gallery.yml', '.github/workflows/model.yml', '.github/workflows/branch-domains.yml']
@@ -93,6 +93,6 @@ model {
   maintainer -> ahand.gate 'runs before pushing'
   maintainer -> ahand.stand 'works on'
   ahand.ci -> github 'runs on'
-  ahand.ci -> vercel 'adds branch previews'
+  ahand.ci -> vercel 'gives each branch its address'
   vercel -> ahand.web 'serves'
 }

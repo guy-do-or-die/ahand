@@ -73,7 +73,7 @@ model {
         }
       }
       store = component 'Device store and keys' {
-        summary 'IndexedDB, sealed for the account; link and inbox keys'
+        summary 'IndexedDB: a raiser’s words sealed, a helper’s plain; link and inbox keys'
         metadata {
           code 'apps/web/src/store'
           docs 'docs/app.md'
@@ -111,7 +111,7 @@ model {
         }
       }
       keeper = component 'Keeper' {
-        summary 'Keeps the site in the browser; builds the saved copy and exit page'
+        summary 'Keeps the site in the browser and serves it when the server does not answer'
         metadata {
           code ['apps/web/keep', 'apps/web/src/keep.ts']
           docs 'docs/without-the-site.md'
@@ -132,6 +132,7 @@ model {
   ahand.web.screens -> ahand.web.send 'sends actions'
   ahand.web.screens -> ahand.web.store 'keeps records'
   ahand.web.screens -> ahand.web.messaging 'sends answers'
+  ahand.web.reading -> ahand.web.shell 'is drawn inside'
   ahand.web.reading -> ahand.web.chain 'reads and proves'
   ahand.web.reading -> ahand.web.lists 'shows lists'
   ahand.web.screens -> ahand.web.lists 'offers a public hand'
@@ -141,6 +142,7 @@ model {
     #runtime
   }
   ahand.web.shell -> ahand.web.login 'opens login'
+  ahand.web.send -> ahand.web.store 'keeps each intent in'
   ahand.web.send -> ahand.web.login 'asks the account'
   ahand.web.send -> ahand.web.chain 'follows each send'
   ahand.web.store -> ahand.web.login 'asks to unlock keys'

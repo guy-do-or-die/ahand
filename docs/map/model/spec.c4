@@ -64,13 +64,15 @@ specification {
   // The page's three entries: a view belongs to the one whose tag it carries.
   tag people
   tag dev
-  // Switched off on the public site; runs only on a developer's computer.
+  // Switched off on the public site; never part of a site: a developer's computer or CI runs it.
   tag off
   tag local
   // Holds rewards. Drawn in an amber fill.
   tag money
   // A relation that happens while aHand runs and has no `import` behind it (checked: imports.ts).
   tag runtime
+  // A flow that holds ways to choose from: its steps are not in turn, and get no numbers.
+  tag ways
   // A view's C4 level: what aHand talks to, what runs, or what is inside one part.
   tag context
   tag containers

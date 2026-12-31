@@ -6,5 +6,5 @@ after: dev-alone
 table: down
 ---
 
-Every part but the chain can stop, and money still moves. This is what each one's loss costs;
-[the runbook](../../runbook.md) says what to do about it.
+Any part but the chain can stop, and a wallet of one's own still moves the money; an account that Privy
+keeps waits for Privy. This is what each loss costs; [the runbook](../../runbook.md) says what to do about it.

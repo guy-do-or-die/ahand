@@ -35,10 +35,11 @@ views 'Inside the parts' {
 
   view dev-web-talk of ahand.web {
     #dev #components
-    title 'Who does the app talk to?'
+    title 'What does the app talk to besides the chain?'
     description '''
-      Answers travel on public relays; the functions of the site only ring and count, and the open
-      list and names are extras the app can do without.
+      Relays carry the answers, the site's functions are told what to ring and count, and the open list
+      and names are extras. Login stands [beside the way to Core](#dev-web), the network fee
+      [on its own](#dev-gas).
     '''
     link ../../../delivery.md 'Delivery over relays'
 
@@ -50,6 +51,7 @@ views 'Inside the parts' {
     exclude ahand.functions -> relays
     exclude ahand.functions -> ahand.listnode
     exclude ahand.listnode -> ahand.functions
+    exclude ahand.listnode -> relays
     autoLayout LeftRight 50 14
   }
 

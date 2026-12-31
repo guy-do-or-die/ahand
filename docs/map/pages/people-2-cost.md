@@ -5,7 +5,7 @@ title: What does it cost?
 after: people-thank
 ---
 
-Passing a hand on and answering cost nothing. Raising and thanking each cost about a cent, paid to the
+Passing on and answering are free, raising and thanking cost less than a cent each. That goes to the
 chain, not to aHand: aHand takes no cut of a reward.
 
 A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, for

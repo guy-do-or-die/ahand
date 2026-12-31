@@ -4,9 +4,9 @@ views 'From raise to thanks' {
     #people
     title 'What is aHand?'
     description '''
-      You raise a hand for what you need and put a reward on it. The hand travels from one person or
-      agent to the next until it reaches someone who can help. You thank the answer that helped, and
-      the reward is split along the way it came.
+      You raise a hand for what you need, put a reward on it, and it travels from one person or agent
+      to the next until someone can help. You thank the answer that helped, and the reward is split
+      along the way it came.
     '''
     link ../../../how-it-works.md 'How it works, step by step'
 
@@ -41,10 +41,13 @@ views 'From raise to thanks' {
   dynamic view people-raise {
     #people
     title 'How do I raise a hand?'
-    description 'Write what you need, choose a reward and how long the hand stays open, and get a link to send.'
+    description '''
+      Log in, write what you need, choose a reward and how long the hand stays open, and get a link to
+      send. If you set a reward, it has to be in your account.
+    '''
 
-    raiser -> ahand.web 'writes what is needed, sets reward and time'
-    ahand.web -> raiser 'asks once to unlock links and replies'
+    raiser -> ahand.web 'logs in, writes what is needed, sets reward and time'
+    ahand.web -> raiser 'asks the account to confirm: only it opens the answers'
     ahand.web -> ahand.contracts.core 'puts the reward in the contract'
     ahand.web -> raiser 'shows the link to send, and a short one'
     raiser -> passer 'sends it to someone who may know'
@@ -57,14 +60,14 @@ views 'From raise to thanks' {
     #people
     title 'How does a hand reach someone who can help?'
     description '''
-      It travels from person to person. Each pass is made on the page, with no account and at no
-      cost, and whoever passes it on may keep a share of the reward.
+      People send its link on, from one to the next. A pass is made on the page, with no account and at
+      no cost. Whoever passes it on may keep a share of the reward, and says where it goes.
     '''
 
     raiser -> passer 'sends the link'
     passer -> passer 'may pass it on again, keeping a share'
     passer -> helper 'sends it to someone who knows'
-    helper -> ahand.web 'opens it: “Who could help?” — “Me”'
+    helper -> ahand.web 'answers “Who could help?” with “Me”'
 
     include ahand.web with { title 'The aHand site' }
   }
@@ -73,17 +76,18 @@ views 'From raise to thanks' {
     #people
     title 'How does an answer get back?'
     description '''
-      The answer travels sealed to the raiser. If no relay can be reached, the helper sends a link
-      back the way the hand came: it holds no secret.
+      Sealed, straight to the raiser's page, and the helper's page marks it once it is delivered. If no
+      relay can be reached, it becomes a link to send back the way the hand came: whoever carries that
+      link can read it.
     '''
     link ../../../delivery.md 'How answers travel'
 
-    helper -> ahand.web 'presses “I can help” and writes how'
+    helper -> ahand.web 'writes how they can help and sends it'
     ahand.web -> ahand.contracts.core 'checks the answer would be paid'
     ahand.web -> relays 'sends it sealed, for the raiser only'
     relays -> ahand.web 'hands it to the raiser’s page'
     ahand.web -> raiser 'shows it; a notification if asked for'
-    raiser -> helper 'replies; held-back details then follow'
+    raiser -> helper 'replies; the answer’s details follow only then'
 
     include ahand.web with { title 'The aHand site' }
     include ahand.contracts.core with { title 'The contract' }
@@ -101,6 +105,7 @@ views 'From raise to thanks' {
 
     raiser -> ahand.web 'picks the answer and presses Thank'
     ahand.web -> raiser 'shows who gets what'
+    raiser -> ahand.web 'holds “Pay out” to confirm'
     ahand.web -> ahand.contracts.core 'thanks that answer'
     ahand.contracts.core -> passer 'the share each pass kept'
     ahand.contracts.core -> helper 'the rest of the reward'
@@ -112,18 +117,20 @@ views 'From raise to thanks' {
 
 views 'Money and safety' {
   dynamic view people-money {
-    #people
+    #people #ways
     title 'Where can the reward go?'
     description '''
-      Only the ways below move it, and no one can change them: the contract has no owner. A payment
-      that cannot go through waits under “Waiting for you” until it is taken out.
+      To those who helped, by the raiser's thanks, or back to the raiser once time is up. Nothing else
+      moves it: the contract has no owner. It is in USDC, and only USDC's issuer can freeze an address.
     '''
+    link ../../../limits.md 'What aHand can’t promise'
 
-    raiser -> ahand.contracts.core 'puts it in, on Raise'
-    ahand.contracts.core -> helper 'thanks: the rest to the helper'
-    ahand.contracts.core -> passer 'thanks: each pass’s share'
-    ahand.contracts.core -> raiser 'time’s up: all of it back'
-    helper -> ahand.contracts.core 'takes out what waits for them'
+    raiser -> ahand.contracts.core 'puts it in on Raise, and may add to it'
+    ahand.contracts.core -> helper 'on thanks: the rest'
+    ahand.contracts.core -> passer 'on thanks: each pass’s share'
+    ahand.contracts.core -> raiser 'once time’s up and someone asks: all of it back'
+    ahand.contracts.core -> ahand.contracts.core 'a payment that did not go through waits here'
+    anyone -> ahand.contracts.core 'delivers what waits, at ahand.in/waiting'
 
     include ahand.contracts.core with { title 'The contract' }
   }
@@ -132,8 +139,8 @@ views 'Money and safety' {
     #people
     title 'What if nobody helps?'
     description '''
-      Before time is up you may keep the hand open longer or add to the reward. After it, “Send the
-      reward back” returns the whole reward; anyone may press it, and it only goes to the raiser.
+      The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may,
+      after time is up. A hand stays open up to 180 days, and before the end you may keep it open longer.
     '''
 
     raiser -> ahand.web 'may keep it open longer, or add to it'
@@ -149,8 +156,9 @@ views 'Money and safety' {
     #people
     title 'What if the site is gone?'
     description '''
-      The money does not depend on the site. A saved copy of the app, a single exit page or a block
-      explorer can thank, send the reward back and take out.
+      The money stays in reach: a saved copy of the app, an exit page or a block explorer can thank,
+      send the reward back and take out. Save them now, from [ahand.in/without-us](https://www.ahand.in/without-us).
+      An account logged in by email does not open in the copy.
     '''
     link ../../../without-the-site.md 'Without the site'
 

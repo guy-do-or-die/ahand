@@ -10,7 +10,7 @@ model {
     summary 'Answers “I can help” and gets the reward when thanked'
   }
   anyone = person 'Anyone' {
-    summary 'Anyone with the link or the chain: may read, and may send a reward back'
+    summary 'May read with the link or the chain; once time is up, may send a reward back'
   }
   maintainer = person 'Developer' {
     summary 'Changes, checks and ships aHand'
@@ -20,7 +20,7 @@ model {
     summary 'The chain the contracts run on, reached through public RPCs'
     technology 'chain 8453'
     metadata {
-      down 'Nothing that moves money works until it is back; a link still opens and reads.'
+      down 'Nothing that moves money works. When no RPC answers, hands do not open either.'
     }
   }
   relays = external 'Public Nostr relays' {
@@ -28,7 +28,7 @@ model {
     technology 'Nostr, NIP-17'
     metadata {
       docs 'docs/delivery.md'
-      down 'Answers are not delivered in the app: the helper sends a link back by hand.'
+      down 'With all of them down short links do not open, and an answer goes back by hand as a link.'
     }
   }
   privy = external 'Privy' {
@@ -44,7 +44,7 @@ model {
     summary 'Circle and Pimlico: let an account pay the network fee in USDC'
     technology 'ERC-4337'
     metadata {
-      down 'The fee is paid in ETH instead; an account without ETH cannot act.'
+      down 'The fee is paid in ETH; without ETH only free sends, passing on and answering work.'
     }
   }
   push = external 'Browser push services' {
@@ -69,10 +69,10 @@ model {
     }
   }
   redis = external 'Redis (Upstash)' {
-    summary 'Keeps the daily counters and the sponsor’s daily cap'
+    summary 'Two stores: the daily counters; the sponsor’s daily cap and its marks'
   }
   usdc = external 'USDC' {
-    summary 'The token rewards are in on Base; Core takes any ERC-20'
+    summary 'The token rewards are in on Base; Core takes any ERC-20 that moves exact sums'
   }
   uniswap = external 'Uniswap' {
     summary 'Swaps another token into USDC on the way to a fund'

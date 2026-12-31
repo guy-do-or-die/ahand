@@ -27,7 +27,7 @@ views 'How things happen' {
     ahand.contracts.core -> ahand.web 'Raised: the hand’s number' {
       notes 'apps/web/src/screens/raise/flow.ts'
     }
-    ahand.web -> relays 'stores the short link and a watch' {
+    ahand.web -> relays 'stores the short link and, if asked, a wish to be told' {
       notes 'apps/web/src/short.ts apps/web/src/notify.ts'
     }
     ahand.web -> raiser 'shows the link, short link and QR' {
@@ -35,23 +35,56 @@ views 'How things happen' {
     }
   }
 
+  dynamic view dev-pass {
+    #dev
+    title 'What happens on a pass?'
+    description '''
+      Nothing goes to the chain: the link's own key signs the pass, and the new link carries a new
+      key. Core sees the route only when its answer is thanked.
+    '''
+    link ../../../links.md 'What a link holds'
+
+    passer -> ahand.web 'opens a link: “Someone I know”' {
+      notes 'apps/web/src/link-intake.ts apps/web/src/screens/hand/index.tsx'
+    }
+    ahand.web -> ahand.contracts.core 'reads the hand to check the route' {
+      notes 'apps/web/src/screens/hand/useHeld.ts packages/sdk/src/address.ts'
+    }
+    passer -> ahand.web 'sets a share, who is thanked, a name' {
+      notes 'apps/web/src/screens/shake/index.tsx'
+    }
+    ahand.web -> passer 'asks the account, only for a name' {
+      notes 'packages/sdk/src/shaker.ts'
+    }
+    ahand.web -> ahand.sdk 'signs with the link’s key; a new key' {
+      notes 'apps/web/src/screens/hand/held.ts packages/sdk/src/link.ts'
+    }
+    ahand.web -> ahand.web 'keeps the pass for My hands' {
+      notes 'apps/web/src/store/db.ts'
+    }
+    ahand.web -> relays 'stores the short link' {
+      notes 'apps/web/src/short-view.tsx apps/web/src/short.ts'
+    }
+    passer -> helper 'sends the new link'
+  }
+
   dynamic view dev-answer {
     #dev
     title 'How does an answer arrive?'
     description '''
-      No server of ours stores answers: they live on relays and on both devices. With no relay, the
-      answer goes back by hand as a link with no secret.
+      Sealed for the raiser, over six relays, one of them ours; both devices keep it too. With no relay
+      it goes back by hand, as a link that holds no key. A watch is the raiser's sealed wish to be told.
     '''
     link ../../../delivery.md 'Delivery'
     link ../../../notify.md 'Notifications'
 
-    helper -> ahand.web 'presses “I can help” on a live link' {
+    helper -> ahand.web 'writes an answer on a live link, sends it' {
       notes 'apps/web/src/screens/give/index.tsx'
     }
     ahand.web -> ahand.contracts.core 'checkGive: would it be paid?' {
       notes 'apps/web/src/screens/give/answer.ts'
     }
-    ahand.web -> relays 'gift wrap to six relays; two acks count' {
+    ahand.web -> relays 'a NIP-17 gift wrap; two relays are enough' {
       notes 'apps/web/src/screens/give/deliver.ts packages/deliver/src/outbox.ts'
     }
     ahand.web -> ahand.functions.notify 'POST /api/notify/sent' {
@@ -67,12 +100,12 @@ views 'How things happen' {
       notes 'apps/web/src/screens/my/hooks.ts'
     }
     ahand.web -> relays 'reads the inbox; Core judges each' {
-      notes 'apps/web/src/screens/my/inbox.ts'
+      notes 'apps/web/src/screens/my/inbox.ts apps/web/src/screens/my/answers.ts'
     }
-    raiser -> ahand.web 'replies with the hand’s reply key' {
+    raiser -> ahand.web 'replies, signed with the hand’s reply key' {
       notes 'apps/web/src/screens/my/Answer.tsx'
     }
-    ahand.web -> helper 'releases held details on the reply' {
+    ahand.web -> relays 'sends the held details once the reply checks' {
       notes 'apps/web/src/screens/give/release.ts'
     }
   }
@@ -95,6 +128,9 @@ views 'How things happen' {
     ahand.web -> raiser 'shows every payout and any warning' {
       notes 'apps/web/src/screens/thank/Predicted.tsx'
     }
+    raiser -> ahand.web 'holds “Pay out”' {
+      notes 'apps/web/src/screens/thank/Flow.tsx'
+    }
     ahand.web -> ahand.contracts.core 'thank' {
       notes 'apps/web/src/screens/thank/Flow.tsx apps/web/src/wallet/send.ts'
     }
@@ -104,19 +140,19 @@ views 'How things happen' {
     ahand.contracts.core -> helper 'the rest' {
       notes 'contracts/src/AHandCore.sol'
     }
-    ahand.web -> ahand.web 'checks the receipt against the logs' {
+    ahand.web -> ahand.web 'checks the logs against what it showed' {
       notes 'apps/web/src/screens/thank/model.ts'
     }
     ahand.web -> ahand.functions.notify 'POST /api/notify/thanked' {
       notes 'apps/web/src/screens/thank/Flow.tsx'
     }
     ahand.functions.notify -> helper 'rings' {
-      notes 'apps/notify/src/chain.ts'
+      notes 'apps/notify/src/notify.ts apps/notify/src/chain.ts'
     }
   }
 
   dynamic view dev-money {
-    #dev
+    #dev #ways
     title 'Where can money move?'
     description '''
       Core pays out by `thank`, `refund` and `withdraw` only. Tip and Signals never touch a reward:
@@ -125,7 +161,7 @@ views 'How things happen' {
     link ../../../core.md 'Core'
     link ../../../limits.md 'What cannot be promised'
 
-    raiser -> ahand.contracts.core 'raise, fund: the reward goes in' {
+    raiser -> ahand.contracts.core 'raise() or fund(): the reward goes in' {
       notes 'contracts/src/AHandCore.sol apps/web/src/screens/raise/flow.ts'
     }
     ahand.contracts.core -> passer 'thank: each kept share' {
@@ -134,7 +170,7 @@ views 'How things happen' {
     ahand.contracts.core -> helper 'thank: the rest' {
       notes 'contracts/src/AHandCore.sol'
     }
-    ahand.contracts.core -> raiser 'refund: from expiry, anyone sends' {
+    ahand.contracts.core -> raiser 'refund: from expiry on, anyone may call it' {
       notes 'apps/web/src/screens/hand/Refund.tsx'
     }
     ahand.contracts.core -> ahand.contracts.core 'a failed payout waits in pending' {
@@ -149,27 +185,27 @@ views 'How things happen' {
     raiser -> ahand.contracts.signals 'donate or 👎: own money, 1 %' {
       notes 'contracts/src/AHandSignals.sol apps/web/src/screens/thank/Donate.tsx'
     }
-    ahand.contracts.signals -> funds 'passes it on to a fund' {
+    ahand.contracts.signals -> funds 'passes it on to the one chosen' {
       notes 'contracts/src/AHandSignals.sol'
     }
   }
 
   dynamic view dev-gas {
-    #dev
+    #dev #ways
     title 'Who pays the network fee?'
     description '''
-      Three ways: ETH from the account, USDC through a paymaster, or aHand itself for a hand with no
-      reward. The fee never comes out of a reward.
+      The account, in ETH or in USDC through a paymaster; or aHand, for a hand with no reward, one a day
+      for each person. The fee never comes out of a reward.
     '''
     link ../../../sponsor.md 'The fee aHand pays, and its bounds'
 
     ahand.web -> ahand.contracts.core 'any account: the fee in ETH' {
       notes 'apps/web/src/wallet/send.ts'
     }
-    ahand.web -> usdcfees 'Privy account: a UserOp, fee in USDC' {
+    ahand.web -> usdcfees 'Privy account: an ERC-4337 operation, fee in USDC' {
       notes 'apps/web/src/wallet/userop.ts packages/sdk/src/usdcgas.ts'
     }
-    usdcfees -> ahand.contracts.core 'bundler lands it, paymaster takes USDC' {
+    usdcfees -> ahand.contracts.core 'the bundler sends it, the paymaster takes USDC' {
       notes 'apps/web/src/wallet/userop.ts'
     }
     ahand.web -> ahand.functions.sponsor 'no reward: asks for a free send' {
@@ -178,6 +214,9 @@ views 'How things happen' {
     ahand.functions.sponsor -> ahand.contracts.core 'sends it itself, under a daily cap' {
       notes 'apps/sponsor/src/sponsor.ts apps/sponsor/src/rules.ts'
     }
+    ahand.functions.sponsor -> ahand.web 'in a Farcaster phone app: ETH to the account first' {
+      notes 'apps/web/src/wallet/topup.ts apps/sponsor/src/sponsor.ts'
+    }
   }
 
   dynamic view dev-preview {
@@ -185,7 +224,7 @@ views 'How things happen' {
     title 'How is a link\'s preview made?'
     description '''
       Hosting rewrites a hand's address to the view server, which answers robots and browsers alike.
-      A link's secret stays after `#` and never reaches it.
+      What stands after `#` never reaches it; only a public hand's short link holds the whole address.
     '''
     link ../../../view.md 'The view server'
 
@@ -198,11 +237,14 @@ views 'How things happen' {
     ahand.functions.preview -> ahand.contracts.core 'reads the hand and latest block' {
       notes 'apps/view/src/preview.ts'
     }
+    ahand.functions.preview -> messengers 'title, words and the picture’s address' {
+      notes 'apps/view/src/tags.ts apps/view/src/meta.ts'
+    }
+    messengers -> ahand.functions.preview 'asks for the picture' {
+      notes 'apps/view/src/function.ts'
+    }
     ahand.functions.preview -> ahand.card 'draws a 1200 × 630 card' {
       notes 'apps/view/src/og.tsx packages/card/src/Card.tsx'
-    }
-    ahand.functions.preview -> messengers 'title, words and picture' {
-      notes 'apps/view/src/tags.ts'
     }
   }
 
@@ -222,7 +264,7 @@ views 'How things happen' {
       notes 'infra/bitsocial-node/check.ts'
     }
     ahand.web -> ahand.listnode 'reads the list; posts comments' {
-      notes 'apps/web/src/screens/hands infra/bitsocial-node/talk.ts'
+      notes 'apps/web/src/screens/hand/Comments.tsx infra/bitsocial-node/talk.ts'
     }
     ahand.listnode -> ahand.functions.notify 'tells of a new comment' {
       notes 'infra/bitsocial-node/tell.ts'
@@ -236,8 +278,8 @@ views 'How things happen' {
     #dev #containers
     title 'What works without the site?'
     description '''
-      Every money action can be done with any RPC and no server of ours: a saved copy of the app, the
-      exit page, a script, or a block explorer.
+      Thanking, sending back and taking out, with any RPC and no server of ours. The files are saved
+      beforehand, from `/without-us`. An account that Privy keeps opens in none of these.
     '''
     link ../../../without-the-site.md 'Without the site'
 

@@ -4,8 +4,8 @@ views 'The big picture' {
     #dev #context
     title 'What does aHand talk to?'
     description '''
-      A static web app and a few optional functions over contracts on Base. Everything else is run by
-      others: [what stops without each](#down).
+      A static web app, a few optional functions, a relay and a list node of our own, over contracts on
+      Base. The rest is run by others: [what stops without each](#down).
     '''
     link ../../../README.md 'The repository'
 
@@ -28,7 +28,7 @@ views 'The big picture' {
     title 'What is aHand made of?'
     description '''
       The web app does the work and talks to the contracts itself. The site functions beside it only
-      add previews, notifications, free sends and counters; the open list and relay run apart.
+      add previews, notifications, free sends and counters; the open list runs apart, on a server of ours.
     '''
     link ../../../runbook.md 'What still works when a part is down'
 
@@ -44,6 +44,7 @@ views 'The big picture' {
     include ahand.listnode -> ahand.functions with { title 'tells of comments' }
     include messengers -> ahand.functions with { title 'ask for previews' }
     exclude ahand.functions -> ahand.listnode
+    exclude ahand.listnode -> relays
     autoLayout TopBottom 40 30
   }
 
@@ -51,8 +52,8 @@ views 'The big picture' {
     #dev #components
     title 'What do the site functions add?'
     description '''
-      Four optional functions served beside the static app. Each can be switched off in the site's
-      configuration; money moves without any of them.
+      Previews, notifications, free sends and counters: four optional functions beside the static app.
+      Money moves without any of them. What each keeps: [What is kept about me?](#kept).
     '''
     link ../../../view.md 'View server'
     link ../../../notify.md 'Notify'

@@ -4,8 +4,9 @@ views 'Run, ship and watch' {
     #dev #containers
     title 'What does the local stand run?'
     description '''
-      `bun run stand up --slot N` brings up a chain of its own, a relay in memory and the built app
-      behind the view server. Tests and videos drive the same stand.
+      `bun run stand up --slot N` brings up a chain of its own with the contracts, a relay in memory, the
+      view server and the app; `N` picks its ports. Tests and videos drive it too. Notify, sponsor, the
+      counters and the open list are in no stand.
     '''
     link ../../../../README.md 'Set up and run'
 
@@ -60,27 +61,27 @@ views 'Run, ship and watch' {
     #dev
     title 'What does the watcher check?'
     description '''
-      It reads the site, the services and Core's money from outside and opens a GitHub issue when
-      something is wrong. Its schedule runs on GitHub and may run late.
+      It looks from outside, on GitHub's schedule, which may run late. It also asks each RPC, and Privy
+      whether the site may log people in. The open list, the counters and Handy are not watched.
     '''
     link ../../../watch.md 'What it checks'
 
-    ahand.watcher -> ahand.web 'pages, files, card, served commit' {
+    ahand.watcher -> ahand.web 'pages, files, served commit' {
       notes 'infra/watch/services.ts'
     }
-    ahand.watcher -> ahand.functions 'is notify ready, can the sponsor pay' {
+    ahand.watcher -> ahand.functions 'is a card drawn, notify ready, can the sponsor pay' {
       notes 'infra/watch/services.ts'
     }
-    ahand.watcher -> relays 'does each relay answer' {
+    ahand.watcher -> relays 'does each take an event and give it back' {
       notes 'infra/watch/services.ts'
     }
     ahand.watcher -> ahand.contracts.core 'holds at least what it owes' {
       notes 'infra/watch/money.ts'
     }
-    ahand.watcher -> usdcfees 'do bundler, paymaster, login answer' {
+    ahand.watcher -> usdcfees 'do the bundler and the paymaster answer' {
       notes 'infra/watch/services.ts'
     }
-    ahand.watcher -> github 'opens an issue on trouble' {
+    ahand.watcher -> github 'opens an issue on trouble, closes it after' {
       notes 'infra/watch/issues.ts'
     }
   }
@@ -90,27 +91,27 @@ views 'Run, ship and watch' {
     title 'How are contracts deployed?'
     description '''
       CREATE2 gives Core and Tip one address on every chain; Signals is built with addresses of its
-      chain, so its own differs. The site and the packages take them from the records the script writes.
+      chain, so its own differs. After a new Core `bun tools/addresses.ts write` renews what repeats them.
     '''
     link ../../../deploy.md 'Deploy and how to check it'
 
     maintainer -> ahand.deploy 'runs it for a network' {
-      notes 'contracts/script/deploy.sh'
-    }
-    ahand.deploy -> ahand.contracts 'puts each at its CREATE2 address' {
-      notes 'contracts/script/Deploy.s.sol contracts/script/DeploySignals.s.sol'
+      notes 'contracts/script/deploy-core-and-signals.sh'
     }
     ahand.deploy -> ahand.records 'writes address, commit, hashes' {
-      notes 'contracts/script/deploy.sh'
+      notes 'contracts/script/Deploy.s.sol contracts/script/DeploySignals.s.sol'
     }
-    ahand.deploy -> ahand.contracts 'checks what stands there' {
+    ahand.deploy -> ahand.contracts 'puts each at its CREATE2 address' {
+      notes 'contracts/script/deploy.sh contracts/script/deploy-signals.sh'
+    }
+    ahand.deploy -> ahand.contracts 'checks it, or takes the record back' {
       notes 'contracts/script/check-deployment.sh contracts/script/check-signals-deployment.sh'
     }
     ahand.records -> ahand.abi 'are built into the ABI package' {
       notes 'packages/abi'
     }
-    ahand.records -> ahand.web 'name the contracts it trusts' {
-      notes 'apps/web/src/config'
+    ahand.records -> ahand.web 'stop a build whose Core is another' {
+      notes 'apps/web/deploy.ts apps/web/src/config/base.json'
     }
   }
 
@@ -118,8 +119,9 @@ views 'Run, ship and watch' {
     #dev #containers
     title 'What checks a change?'
     description '''
-      `bun run check` runs every suite, guard and typecheck on this computer; CI runs most of it
-      again on GitHub. The end-to-end suites run only locally.
+      `bun run check`, the gate, runs the typechecks, the guards and the tests that need no browser. CI
+      runs the same on GitHub, and adds the scenarios on a stand, both public builds and this map. The
+      end-to-end suites are run by hand.
     '''
     link ../../../evidence.md 'Which check shows what'
     link ../../../50-implementation/testing.md 'The test suites'

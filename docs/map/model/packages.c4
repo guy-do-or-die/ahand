@@ -52,7 +52,7 @@ model {
         }
       }
       passport = component 'Passport' {
-        summary 'Proves each fact of a hand against Core, also from a saved file'
+        summary 'Proves a hand’s facts against Core; from a file alone, signatures and sums'
         metadata {
           code 'packages/sdk/src/proof.ts'
         }
@@ -65,7 +65,7 @@ model {
         }
       }
       openlist = component 'Open list posts' {
-        summary 'How a public hand and a comment read in the open list'
+        summary 'Public hands and comments as list posts; only the app and the node use it'
         metadata {
           code 'packages/sdk/src/bitsocial.ts'
         }
@@ -80,7 +80,7 @@ model {
       }
     }
     abi = library 'ABIs and addresses' {
-      summary 'Contract interfaces and network addresses, generated from the build'
+      summary 'ABIs from the build, Core’s addresses from the records, USDC’s by hand'
       technology '@ahand/abi'
       metadata {
         code 'packages/abi'
@@ -100,7 +100,7 @@ model {
   ahand.sdk.links -> ahand.sdk.describe 'carries the words of'
   ahand.sdk.keys -> ahand.sdk.links 'makes keys for'
   ahand.sdk.route -> ahand.sdk.describe 'commits to'
-  ahand.sdk.tx -> ahand.sdk.route 'sends'
+  ahand.sdk.tx -> ahand.sdk.route 'packs into a call'
   ahand.sdk.tx -> ahand.sdk.reads 'takes the costs from'
   ahand.sdk.passport -> ahand.sdk.reads 'reads with'
   ahand.sdk.passport -> ahand.sdk.route 'checks'
@@ -115,15 +115,15 @@ model {
   ahand.web -> ahand.abi 'reads addresses from'
   ahand.web -> ahand.card 'draws'
   ahand.functions.preview -> ahand.sdk 'reads hands with'
-  ahand.functions.preview -> ahand.abi 'reads Core by'
+  ahand.functions.preview -> ahand.abi 'is tested with'
   ahand.functions.preview -> ahand.card 'draws'
   ahand.functions.preview -> ahand.deliver 'fetches short links with'
   ahand.functions.notify -> ahand.sdk 'checks with'
-  ahand.functions.notify -> ahand.deliver 'opens wraps with'
+  ahand.functions.notify -> ahand.deliver 'fetches wraps, opens watches with'
   ahand.functions.notify -> ahand.abi 'reads Core by'
   ahand.functions.sponsor -> ahand.abi 'calls Core by'
   ahand.listnode -> ahand.deliver 'reads relays with'
-  ahand.shortrelay -> ahand.deliver 'checks records with'
+  ahand.shortrelay -> ahand.deliver 'is tested with'
   ahand.watcher -> ahand.deliver 'asks relays with'
   ahand.watcher -> ahand.abi 'reads contracts by'
   ahand.stand -> ahand.sdk 'raises test hands with'

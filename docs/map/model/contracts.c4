@@ -41,7 +41,8 @@ model {
         summary 'Records ✋ 🤝 🙌 🙏 👍 👎 and passes money to listed funds'
         technology 'has an owner'
         description '''
-          `AHandSignals` keeps no money. Its owner can change the list of funds, the measure token and the drawing.
+          `AHandSignals` keeps no money. Its owner lists the funds, names the token it counts in and the
+          contract that draws; it cannot give, take or move a Signal, and has no say in any hand.
           Base: `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`; Base Sepolia:
           `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB`.
         '''
@@ -60,7 +61,7 @@ model {
     }
     records = library 'Deployment records' {
       summary 'Which contract stands on which network, from which commit'
-      technology 'JSON, one per chain'
+      technology 'JSON, two per chain'
       metadata {
         code 'contracts/deployments'
         docs 'contracts/deployments/README.md'
@@ -95,7 +96,7 @@ model {
   ahand.web.chain -> ahand.contracts.core 'reads hands, checks answers'
   ahand.web.chain -> ahand.contracts.signals 'reads marks'
   ahand.web.chain -> base 'reads through RPCs'
-  ahand.web.config -> ahand.records 'takes addresses from'
+  ahand.web.config -> ahand.records 'is checked against'
 
   ahand.functions.preview -> ahand.contracts.core 'reads the hand'
   ahand.functions.notify -> ahand.contracts.core 'checks on chain'

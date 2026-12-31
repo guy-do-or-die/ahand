@@ -14,7 +14,8 @@ model {
         technology 'Vercel Function'
         description '''
           Reads the hand and, for a short link, its record on the relays, then draws a 1200 × 630 card.
-          A preview never holds a link's secret: that part of the address stays in the browser.
+          What stands after `#` never reaches it. The one whole address it reads is a public hand's, from
+          its short link, which anyone may open.
         '''
         metadata {
           code 'apps/view'
@@ -25,6 +26,10 @@ model {
       notify = server 'Notify server' {
         summary 'Rings a person when an answer, a reply or thanks arrive'
         technology 'Vercel Function'
+        description '''
+          The page that sent something tells it so. It then reads that sealed message (a wrap) and the
+          other person's sealed wish to be told (a watch) from the relays, and rings only who asked.
+        '''
         metadata {
           code 'apps/notify'
           docs 'docs/notify.md'
@@ -34,6 +39,10 @@ model {
       sponsor = server 'Sponsor server' {
         summary 'Pays the fee of a raise with no reward and of its thanks, up to a daily cap'
         technology 'own bundler'
+        description '''
+          One free raise a day for a person and for an address, and some two dollars of fees a day for
+          everybody together. In a Farcaster phone app it puts the ETH on the person's account instead.
+        '''
         metadata {
           code 'apps/sponsor'
           docs 'docs/sponsor.md'
@@ -51,7 +60,7 @@ model {
       }
     }
     testsite = server 'Test site' {
-      summary 'The same app, view and sponsor on Base Sepolia, for trying things'
+      summary 'The same app, view and sponsor on Base Sepolia, where money is not real'
       technology 'test.ahand.in'
       metadata {
         code 'apps/test-site'
@@ -70,7 +79,7 @@ model {
   ahand.functions.notify -> push 'sends Web Push'
   ahand.functions.notify -> farcaster 'sends notifications'
   ahand.functions.sponsor -> privy 'checks who asks'
-  ahand.functions.sponsor -> redis 'keeps the daily cap'
+  ahand.functions.sponsor -> redis 'keeps its cap and marks'
   ahand.functions.count -> redis 'stores counters'
   ahand.testsite -> ahand.web 'is a second build of'
 }
