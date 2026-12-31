@@ -1609,7 +1609,8 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
 
 /* ── What a press opens in place (ui/open-one.ts sets the attribute, ui/reveal.ts moves the page) ──
    It takes its whole height in the first frame, so the page is moved by what it will be, and is
-   drawn into it from the top in the tone's time while its words come up a moment later. The clip
+   drawn into it from the top in the tone's time while its words come up with it, so no blank band
+   stands between the press and the words. The clip
    is only for the drawing: at rest nothing is clipped, so a list it holds (the language's) or a
    focus ring can reach past it. With less motion nothing moves: the words still come up, so the
    change is seen. Shutting is at once. */
@@ -1617,7 +1618,7 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
   animation: ah-unfold var(--dur-tone-out) var(--ease-tone) backwards;
 }
 [data-unfolding] > * {
-  animation: ah-unfold-words var(--dur-tone-out) var(--ease-tone) 80ms backwards;
+  animation: ah-unfold-words var(--dur-tone-out) var(--ease-tone) backwards;
 }
 @keyframes ah-unfold {
   from {
