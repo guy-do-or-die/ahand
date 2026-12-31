@@ -21,7 +21,8 @@ export interface DiscloseProps {
 }
 
 /**
- * The one disclosure: a toggle with a dotted underline, and what it opens right under it.
+ * The one disclosure: a toggle with a dotted underline and no mark, in full ink while open, and what
+ * it opens right under it, drawn in and brought into view by the press (ui/open-one.ts).
  *
  * Evidence (the default): a plain sentence first, the evidence behind it. It is proof, so it stands
  * only under the lens and on a page that is itself the proof (the passport, `ProofPage`); in the
@@ -34,19 +35,16 @@ export interface DiscloseProps {
  */
 export function Disclose({ label, summary, children, className, controls = false, testId }: DiscloseProps) {
   const shown = useShown();
-  const { id, open, toggle } = useOpenOne();
+  const { id, open, toggle, headRef, body } = useOpenOne();
   if (!shown && !controls) return null;
   return (
     <div className={clsx("flex flex-col", controls ? "items-stretch gap-3" : "items-start", className)}>
-      <button type="button" className={clsx("ah-disclose", controls && "self-start")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} data-testid={testId}>
+      <button ref={headRef} type="button" className={clsx("ah-disclose", controls && "self-start")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} data-testid={testId}>
         <span className="ah-disclose__toggle">{label}</span>
         {summary ? <span className="ah-disclose__summary">{summary}</span> : null}
-        <span aria-hidden="true" className="ah-disclose__caret">
-          {open ? "▴" : "▾"}
-        </span>
       </button>
       {open ? (
-        <div id={id} className={controls ? "ah-panel flex flex-col gap-4" : "ah-evidence ah-evidence--wide"}>
+        <div {...body} className={clsx(controls ? "ah-panel flex flex-col gap-4" : "ah-evidence ah-evidence--wide")}>
           {children}
         </div>
       ) : null}

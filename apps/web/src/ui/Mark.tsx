@@ -41,17 +41,11 @@ export function Mark({ kind, source, opens, className }: MarkProps) {
   const own = useOpenOne();
   if (!shown && kind !== "waiting") return null;
   const face = words.marks[kind];
-  const caret = (open: boolean) => (
-    <span aria-hidden="true" className="ah-mark__caret">
-      {open ? "▴" : "▾"}
-    </span>
-  );
 
   if (opens && shown) {
     return (
       <button type="button" className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`, className)} aria-expanded={opens.open} aria-controls={opens.open ? opens.id : undefined} onClick={opens.toggle}>
         <span className="ah-mark__words">{face}</span>
-        {caret(opens.open)}
       </button>
     );
   }
@@ -60,7 +54,6 @@ export function Mark({ kind, source, opens, className }: MarkProps) {
     <span className={clsx("ah-markbox", className)}>
       <button type="button" className={clsx("ah-mark ah-mark--button", `ah-mark--${kind}`)} aria-expanded={own.open} aria-controls={own.open ? own.id : undefined} onClick={own.toggle}>
         <span className="ah-mark__words">{face}</span>
-        {caret(own.open)}
       </button>
       {own.open ? (
         <span id={own.id} className="ah-evidence">

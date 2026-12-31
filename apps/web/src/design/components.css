@@ -1590,12 +1590,51 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
   text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
 }
+/* Dotted words open here, with no mark of their own: while what they opened stands, they are in
+   full ink, as under the pointer. */
+.ah-disclose[aria-expanded="true"] {
+  color: var(--ink);
+}
 .ah-disclose__summary {
   white-space: nowrap;
 }
-.ah-disclose__caret,
-.ah-mark__caret {
-  font-size: 9px;
+
+/* ── What a press opens in place (ui/open-one.ts sets the attribute, ui/reveal.ts moves the page) ──
+   It takes its whole height in the first frame, so the page is moved by what it will be, and is
+   drawn into it from the top in the tone's time while its words come up a moment later. The clip
+   is only for the drawing: at rest nothing is clipped, so a list it holds (the language's) or a
+   focus ring can reach past it. With less motion nothing moves: the words still come up, so the
+   change is seen. Shutting is at once. */
+[data-unfolding] {
+  animation: ah-unfold var(--dur-tone-out) var(--ease-tone) backwards;
+}
+[data-unfolding] > * {
+  animation: ah-unfold-words var(--dur-tone-out) var(--ease-tone) 80ms backwards;
+}
+@keyframes ah-unfold {
+  from {
+    clip-path: inset(-12px -12px 100% -12px);
+  }
+  to {
+    clip-path: inset(-12px);
+  }
+}
+@keyframes ah-unfold-words {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* tokens.css stops every animation under less motion; this one fade is kept, and wins by weight. */
+@media (prefers-reduced-motion: reduce) {
+  [data-unfolding] {
+    animation: none !important;
+  }
+  [data-unfolding] > * {
+    animation: ah-unfold-words var(--dur-tone) linear backwards !important;
+  }
 }
 
 /* ── Quiet flat hovers (pointer devices only) ───────────────────────── */
@@ -1780,6 +1819,9 @@ span.ah-exact[title^="0x"] {
 .ah-mark--button .ah-mark__words {
   text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
+}
+.ah-mark--button[aria-expanded="true"] {
+  color: var(--ink);
 }
 
 /* ── Tag: a small mono label for a fact about the thing beside it ── */
