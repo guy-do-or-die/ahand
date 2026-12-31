@@ -216,6 +216,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
   // The words of this device's own 👎 on the Hand, as kept, and whether the relays keep them.
   const [words, setWords] = useState<{ kept: WhyKept; state: "going" | "out" | "pending" }>();
+  // A receipt here named this account's 👎 on the Hand.
+  const [landed, setLanded] = useState(false);
   /** Words are on their way: one way at a time. */
   const settling = useRef(false);
 
@@ -235,7 +237,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol(r.measure) }) : shape?.price.amount === 0n ? t("down.none.nothing") : undefined);
   // The card shows the reward in Core now: a price that is 1 % of another reward names that one (model.ts `priceLineOf`).
   const priceLine = prepared && coreHand ? priceLineOf(prepared.role, prepared.base, coreHand.reward, shape?.takes.amount ?? 0n, shape?.price.amount ?? 0n) : "giver";
-  const said = r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false;
+  // The 👎 its receipt named is put, whatever the reads of the next block say yet: never offered again.
+  const said = landed || (r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false);
   const countedAfter = r ? countedAfterOf(r.counted, weight) : undefined;
   const canCount = countedAfter !== undefined;
   const payNow = canCount ? pay : "money";
@@ -326,6 +329,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       // A 👎 put without words leaves none kept from an earlier press.
       if (put && !words) void forgetWhy(at.hand, at.role, at.speaker);
       if (!put) return setOutcome({ kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+      setLanded(true);
       const on = { address: signals!.address, abi: SIGNALS_ABI } as const;
       const counts = await Promise.all([
         clientOf(at.chainId).readContract({ ...on, functionName: "balanceOf", args: [at.against, SIGNAL_DOWN] }),

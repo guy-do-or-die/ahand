@@ -84,9 +84,12 @@ export function whyIdOf(hand: WhyHand, role: Role, from: Address): string {
 /**
  * Keeps the words of a 👎 before it is sent, with what they commit to: a tab closed while it goes,
  * or a send whose end is not known, leaves them here, to go once the 👎's place is known
- * (`sendKeptWhy`). Kept again, with other words, before another press.
+ * (`sendKeptWhy`). Kept again, with other words, before another press, unless the words kept were
+ * already sealed with their 👎's place: Signals takes one 👎 there, so that record stays as it is.
  */
 export async function keepWhy(hand: WhyHand, keys: WhyKeys, text: string, role: Role, from: Address): Promise<WhyKept> {
+  const before = await keptWhyOf(hand, role, from);
+  if (before?.event) return before;
   const kept: WhyKept = { id: whyIdOf(hand, role, from), hand: placeOf(hand), role, from: from.toLowerCase(), text, mode: keys.mode, textHash: textCommitOf(text, keys.commit) };
   await put("whys", kept).catch(() => undefined);
   return kept;
