@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
-import { labelled } from "../map/lib/render.ts";
+import { labelled, pageAt } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 
 const BASE = "https://example.org/blob/main/";
@@ -72,6 +72,12 @@ describe("the map's checks find", () => {
   test("a command that is no script and names no file, and an address in no record", () => {
     expect(unknownCommands(root, map)).toEqual(["pages/p.md: `bun run nothing` is no script", "pages/p.md: `bun gone.ts` names no file"]);
     expect(unknownAddresses(root, map)).toEqual(["pages/p.md: 0x2222222222222222222222222222222222222222 is in no deployment record"]);
+  });
+
+  test("the page of the map a link names by its file, and no other", () => {
+    const page = { id: "b", entry: "dev", title: "B?", body: "", source: "docs/map/pages/b.md" };
+    expect(pageAt("b.md", "docs/map/pages/a.md", [page])?.id).toBe("b");
+    expect(pageAt("../b.md", "docs/map/pages/a.md", [page])).toBeUndefined();
   });
 
   test("a cell of a written table says its column, but the first", () => {

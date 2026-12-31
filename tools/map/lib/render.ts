@@ -7,7 +7,7 @@
  * section is there, in order.
  */
 import { readFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 
 import { type Element, type Export, type View, type ViewNode, heading, list, text } from "./export.ts";
 import type { Uses } from "./imports.ts";
@@ -151,6 +151,11 @@ export function elementOf(node: ViewNode): string {
   return node.modelRef ?? node.id;
 }
 
+/** The written page a link in `source` names by its file, so the same link works in the repository and on the map. */
+export function pageAt(link: string, source: string, pages: readonly Page[]): Page | undefined {
+  return pages.find((page) => resolve(page.source) === resolve(dirname(source), link));
+}
+
 /** The files a step names in its `notes`. */
 export function stepFiles(notes: string): string[] {
   return notes.split(/\s+/).filter(Boolean);
@@ -225,7 +230,14 @@ class Renderer {
 
   private markdown(markdown: string, source?: string): string {
     const html = Bun.markdown.html(markdown) as string;
-    return labelled(html.replace(/href="([^"]*)"/g, (_, href: string) => (href.startsWith("#") ? `href="${href}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`)));
+    const pages = this.all.flatMap((item) => ("page" in item ? [item.page] : []));
+    return labelled(
+      html.replace(/href="([^"]*)"/g, (_, href: string) => {
+        const page = source === undefined ? undefined : pageAt(href, source, pages);
+        const here = page ? `#${page.id}` : href;
+        return here.startsWith("#") ? `href="${here}"` : `href="${this.href(href, source)}" target="_blank" rel="noopener"`;
+      }),
+    );
   }
 
   private file(path: string, key = "code", label = path): string {

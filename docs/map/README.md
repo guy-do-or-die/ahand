@@ -63,7 +63,8 @@ At most 15 boxes and 20 arrows, or 12 steps between 7 parties. What does not fit
 that holds ways to choose from, not steps in turn, carries `#ways` and gets no numbers.
 
 A page in `pages/` starts with `id`, `entry`, `title`, and `after`, the view or page it follows; `table`
-ends it with a table made from the model: `parts`, `down` or `packages`.
+ends it with a table made from the model: `parts`, `down` or `packages`. It links another page by its file,
+and a picture's text by `#id`.
 
 ## Check it
 
