@@ -1,8 +1,7 @@
-# NOTE: this workflow has not run on GitHub yet; the same command was run by hand.
-#
 # The branch's gallery: every stand scenario recorded on a fresh stand, its phones stitched side by
-# side, and one static page (tests/demo/gallery.ts) in English and Russian. It needs no secret and
-# touches no public chain; the page and videos are kept as the run's artifact "gallery" for 14 days.
+# side, and one static page (tests/demo/gallery.ts), English and Russian each in a job of its own:
+# one after the other they outgrow the time a job has. It needs no secret and touches no public chain;
+# each page with its videos is kept as an artifact, "gallery-en" and "gallery-ru", for 14 days.
 name: gallery
 
 on:
@@ -38,6 +37,11 @@ jobs:
   gallery:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      # One language's failure says nothing of the other: both are recorded to the end.
+      fail-fast: false
+      matrix:
+        lang: [en, ru]
     env:
       CI: "1"
     steps:
@@ -85,19 +89,13 @@ jobs:
       - name: ffmpeg
         run: sudo apt-get install -y ffmpeg
 
-      - name: Gallery, English
-        id: english
-        run: bun tests/demo/gallery.ts
-
-      - name: Gallery, Russian
-        # Recorded even when the English run failed (not when the job failed before it): the two say different things.
-        if: ${{ !cancelled() && (steps.english.outcome == 'success' || steps.english.outcome == 'failure') }}
-        run: bun tests/demo/gallery.ts --ru
+      - name: Gallery
+        run: bun tests/demo/gallery.ts ${{ matrix.lang == 'ru' && '--ru' || '' }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gallery
+          name: gallery-${{ matrix.lang }}
           path: tests/demo/.gallery/
           # The folder's name starts with a dot, which upload-artifact skips unless told.
           include-hidden-files: true
