@@ -174,12 +174,14 @@ function look(name: string): Omit<Measure, "page" | "width"> {
   const boxes = [...section.querySelectorAll<HTMLElement>(".box")].filter(shown);
   const clipped = boxes.filter((box) => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1).map((box) => box.dataset.el ?? "?");
   const rect = (el: Element) => el.getBoundingClientRect();
-  const cross = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+  const cross = (a: DOMRect, b: DOMRect, by = 3) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > by && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by;
   const words = [...section.querySelectorAll<HTMLElement>(".says")].filter(shown);
+  const heads = [...section.querySelectorAll(".stage polygon")].filter(shown);
   const crossings: string[] = [];
   words.forEach((label, i) => {
     for (const other of words.slice(i + 1)) if (cross(rect(label), rect(other))) crossings.push(`"${label.textContent}" crosses "${other.textContent}"`);
     for (const box of boxes) if (box.closest(".stage") && cross(rect(label), rect(box))) crossings.push(`"${label.textContent}" lies on ${box.dataset.el}`);
+    if (heads.some((head) => cross(rect(label), rect(head), 1))) crossings.push(`"${label.textContent}" hides an arrowhead`);
   });
   // A drawing beside words, as in a key: Safari gives one with no size of its own the whole row.
   for (const drawing of [...section.querySelectorAll("svg")].filter(shown)) {

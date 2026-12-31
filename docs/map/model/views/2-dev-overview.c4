@@ -43,7 +43,7 @@ views 'The big picture' {
     include ahand.web -> ahand.contracts with { title 'raises, thanks, reads' }
     include ahand.web -> ahand.functions with { title 'asks, reports' }
     include ahand.web -> relays with { title 'sends sealed messages' }
-    include ahand.web -> ahand.ownrelay with { title 'sealed messages, as one of six' }
+    include ahand.web -> ahand.ownrelay with { title 'sealed messages' }
     include ahand.web -> ahand.listnode with { title 'reads, offers' }
     include ahand.functions -> ahand.contracts with { title 'reads, sends free' }
     include ahand.functions -> relays with { title 'reads sealed messages' }
