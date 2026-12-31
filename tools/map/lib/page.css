@@ -779,6 +779,15 @@ svg polygon {
 .doc > ol {
   max-width: 78ch;
 }
+.doc > ul,
+.doc > ol {
+  margin-block: 0 14px;
+  padding-left: 20px;
+}
+.doc > ul li + li,
+.doc > ol li + li {
+  margin-top: 5px;
+}
 .doc pre {
   overflow-x: auto;
   padding: 10px 12px;
