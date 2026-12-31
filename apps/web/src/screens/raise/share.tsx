@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { withInk } from "@ahand/card";
 
 import { useNow } from "../../chain";
-import { navigate } from "../../router";
+import { navigate, pressHere } from "../../router";
 import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
@@ -143,7 +143,17 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           {message?.(shortOrLong(short, written.address))}
           {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
           <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} short={short} casting={castingOf(up.record.mode)} shareText={(address) => `${t("raise.share.line")}\n${address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
-            <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care${handPath({ chainId, handId })}`)} />
+            <Row
+              label={t("raise.share.reminder")}
+              testId={TID.raise.reminder}
+              disabled={mustSave}
+              href={`/care${handPath({ chainId, handId })}`}
+              onPress={(event) => {
+                if (!pressHere(event)) return;
+                event.preventDefault();
+                go(`/care${handPath({ chainId, handId })}`);
+              }}
+            />
             {/* Told in this browser once an answer comes, with the page closed (notify.ts). */}
             <TellMe />
           </LinkOut>

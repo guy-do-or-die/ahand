@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { t } from "../i18n";
 import { askPush, pushNow, stopPush, type PushState } from "../notify";
 import { TID } from "../testids";
-import { Row } from "../ui";
+import { QuietButton } from "../ui";
 import { GlyphSwitch } from "./GlyphSwitch";
 
 /** Where this browser stands: what it says, or what came of a press (`asking` while one is under way, `stuck` when it would not turn off). */
@@ -78,7 +78,10 @@ export function TellMe() {
   const line = lineOf(state);
   return (
     <div className="flex flex-col gap-1" data-testid={TID.shell.push} data-state={state}>
-      <Row label={t("common.push.ask")} disabled={state === "asking"} onPress={() => void ask()} />
+      {/* An act done at once, a quiet word as the screen's other acts. */}
+      <QuietButton variant="text" className="self-start" disabled={state === "asking"} onClick={() => void ask()}>
+        {t("common.push.ask")}
+      </QuietButton>
       {line ? <p className="ah-label ah-label--dim m-0">{line}</p> : null}
     </div>
   );

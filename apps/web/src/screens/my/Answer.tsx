@@ -9,7 +9,7 @@ import { loadPrefs, setPref, type InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand, Loading, day } from "../../ui";
+import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand, Loading, day, Chevron } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
@@ -284,6 +284,8 @@ function ShutRow({ record, handKey, ref_, got, onOpen }: { record: InboxRecord; 
         {got}
         <span>{minute(Math.floor(writtenAt(record) / 1000), lang)}</span>
       </span>
+      {/* It opens here, in its place: the ⌄ every part that opens in place carries. */}
+      <Chevron dir="down" className="ah-hand-row__go" />
     </button>
   );
 }

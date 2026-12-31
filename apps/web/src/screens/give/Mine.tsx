@@ -1,16 +1,16 @@
 import type { OutboxEntry } from "@ahand/deliver";
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
-import { navigate } from "../../router";
+import { navigate, pressHere } from "../../router";
 import { rememberText } from "../../store/memory";
 import { deviceClock, type GivenRecord, handKey } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
-import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, money, useLang, useWords, Loading } from "../../ui";
+import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, money, useLang, useWords, Loading, Chevron } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useWallet } from "../../wallet";
 import { useGivenRead } from "../../store/helped";
@@ -129,9 +129,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
           <GiverDownNote chatKey={entry.chatKey} inbox={entry.to} hand={envelope.hand} giveLink={envelope.giveLink} />
           <span>{minute(entry.at, lang)}</span>
         </span>
-        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
-          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron dir="right" className="ah-hand-row__go" />
       </a>
     </li>
   );
@@ -170,9 +168,7 @@ function GivenRow({ record }: { record: GivenRecord }) {
           <TipsLine hand={record.hand} place={{ kind: "giver", giveLink: record.giveLink }} />
           <span>{minute(record.at, lang)}</span>
         </span>
-        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
-          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron dir="right" className="ah-hand-row__go" />
       </a>
     </li>
   );
@@ -356,13 +352,16 @@ function HelperThanked({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string
     giveLink !== undefined &&
     isAddressEqual(tipper, give.payee) &&
     tipPaysPasses(signedShakes, give, { tipper, tip: config.tip!, core: hand.core as Address, raiser: coreHand.raiser, token: coreHand.token, signals: PAYEE_CONTRACTS.signals });
-  const tip = () => {
+  // A way to the tip's screen: it takes the answer from this tab's memory (/tip).
+  const tip = (event: MouseEvent<HTMLElement>) => {
+    if (!pressHere(event)) return;
+    event.preventDefault();
     rememberText(giveLink!, "handover");
     navigate("/tip");
   };
   return (
     <>
-      {tips ? <Row label={t("my.mine.tipPassers")} onPress={tip} testId={TID.my.givenTip} /> : null}
+      {tips ? <Row label={t("my.mine.tipPassers")} href="/tip" onPress={tip} testId={TID.my.givenTip} /> : null}
       {config.signals ? <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={coreHand} give={give} /> : null}
     </>
   );

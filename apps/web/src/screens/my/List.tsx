@@ -11,7 +11,7 @@ import { refKey } from "../../lists";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading, daysTo } from "../../ui";
+import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading, daysTo, Chevron } from "../../ui";
 import { LogInButton, resume, useKeysSigner, useWallet } from "../../wallet";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
@@ -234,9 +234,7 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
           ) : null}
           {coreHand ? <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}
         </span>
-        <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
-          <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron dir="right" className="ah-hand-row__go" />
       </a>
       {!record.title && !bare ? <p className="ah-label ah-label--dim m-0">{t("my.addedWhy")}</p> : null}
     </li>
