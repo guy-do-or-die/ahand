@@ -153,8 +153,8 @@ export function stepFiles(notes: string): string[] {
 /** The last names of a path: enough to know the file, short enough for a picture. */
 function short(path: string): string {
   const names = path.split("/");
-  if (path.endsWith(".sol")) return names.at(-1)!;
-  return names.slice(names.at(-2) === "src" ? -3 : -2).join("/");
+  const said = names.slice(names.at(-2) === "src" ? -3 : -2).join("/");
+  return path.endsWith(".sol") || said.length > 26 ? names.at(-1)! : said;
 }
 
 const PERSON = '<svg class="who" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.2" r="3.7"/><path d="M2.8 18.2c.5-4.4 3.3-6.6 7.2-6.6s6.7 2.2 7.2 6.6"/></svg>';
