@@ -14,6 +14,10 @@
   let current = "home";
   // A section the browser's own search has found: it scrolls there by itself.
   let found = false;
+  // The button of the box whose card was opened last.
+  let opener;
+  // What Back can put the keyboard on, in an order that stays: the card's own links stand last.
+  const stops = () => [...document.querySelectorAll("a[href], .open")];
 
   // A wide picture opens where the most boxes stand whole, the nearest such place to its middle.
   const opening = (stage, scale, width) => {
@@ -91,6 +95,7 @@
 
   // Back returns to the line and the link a section was left at, and to contents left open: a press on
   // a link writes them into its entry of the history, since Safari in a frame puts back a wrong line.
+  // A link in a box's card is gone with the card, so the box itself is written down for it.
   // An entry with nothing written is a link just followed: it opens at its top and takes the keyboard
   // there. One left some other way, not by a link, holds no line, and the browser puts back its own.
   const turn = () => {
@@ -104,7 +109,7 @@
     if (left?.open) contents.open = true;
     const line = left ? left.at : 0;
     if (line !== undefined) scrollTo(0, line);
-    (left ? document.links[left.link] : pages.get(current).querySelector("h1"))?.focus({ preventScroll: true });
+    (left ? stops()[left.stop] : pages.get(current).querySelector("h1"))?.focus({ preventScroll: true });
   };
   for (const [id, el] of pages) {
     el.addEventListener("beforematch", () => {
@@ -134,10 +139,12 @@
       event.preventDefault();
       pages.get(current).querySelector("h1").focus();
     } else if (link) {
-      history.replaceState({ at: scrollY, link: [...document.links].indexOf(link), open: contents.open }, "");
+      history.replaceState({ at: scrollY, stop: stops().indexOf(link.closest(".pop") ? opener : link), open: contents.open }, "");
     }
-    const box = event.target.closest(".open")?.closest(".box");
-    if (!box) return;
+    const open = event.target.closest(".open");
+    if (!open) return;
+    opener = open;
+    const box = open.closest(".box");
     const row = box.closest(".page").querySelector(`[data-row="${CSS.escape(box.dataset.el)}"]`);
     pop.innerHTML = row.innerHTML;
     pop.showPopover();

@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { chromium, webkit, type Page } from "@playwright/test";
+import { chromium, type Locator, type Page, webkit } from "@playwright/test";
 
 import { MAP_DIR } from "./lib/project.ts";
 
@@ -118,9 +118,9 @@ async function turned(page: Page, url: string): Promise<string[]> {
 }
 
 /**
- * The way a reader goes: a question low in a long list, or in a phone's contents, its answer, and Back.
- * The answer opens at its top and takes the keyboard with it, and Back returns to the line and the link
- * it was left at.
+ * The way a reader goes: a question low in a long list, in a phone's contents or in the card a box
+ * opens, its answer, and Back. The answer opens at its top and takes the keyboard with it, and Back
+ * returns to the line and the link it was left at; a card is shut by then, so to the box that opened it.
  */
 async function returned(page: Page, url: string): Promise<string[]> {
   const wrong: string[] = [];
@@ -129,6 +129,36 @@ async function returned(page: Page, url: string): Promise<string[]> {
   const at = () => page.evaluate(() => new Promise<number>((done) => setTimeout(() => requestAnimationFrame(() => done(Math.round(scrollY))), 60)));
   const listed = page.locator(".page.on .questions a").last();
   const contents = page.locator(".toc li a:visible").last();
+  /** Presses Enter on `way`, a link in the section `from`, and goes Back, where the keyboard has to be on `kept`. */
+  const follow = async (name: string, from: string, way: Locator, kept = way) => {
+    const left = await at();
+    // The elements themselves: the contents a link stands in may be shut after Back.
+    const [link, stop] = [(await way.elementHandle())!, (await kept.elementHandle())!];
+    await link.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((id) => !document.querySelector(`[data-page="${id}"]`)!.classList.contains("on"), from);
+    const top = await at();
+    const inside = await page.evaluate(() => document.querySelector(".page.on")!.contains(document.activeElement));
+    const said = `${name}, from ${from} to ${await page.evaluate(() => location.hash || "the start")}`;
+    if (top !== 0) wrong.push(`${said}: it opens ${top}px down`);
+    if (!inside) wrong.push(`${said}: the keyboard is not taken there`);
+    await page.goBack();
+    await on(from);
+    const back = await at();
+    if (Math.abs(back - left) > 1) wrong.push(`${said} and Back: at ${back}px, left at ${left}px`);
+    if (!(await stop.evaluate((el) => el === document.activeElement))) wrong.push(`${said} and Back: the keyboard is not where it was`);
+    return left;
+  };
+  // A box whose card has a link to another section.
+  const boxed = () => page.evaluate(() => {
+    for (const section of document.querySelectorAll<HTMLElement>("[data-page]")) {
+      for (const button of section.querySelectorAll(".box .open")) {
+        const { el } = button.closest<HTMLElement>(".box")!.dataset;
+        if (section.querySelector(`[data-row="${CSS.escape(el!)}"] a[href^="#"]`)) return { from: section.dataset.page!, el: el! };
+      }
+    }
+    return undefined;
+  });
   for (const { name, width, height } of WIDTHS) {
     await page.setViewportSize({ width, height });
     await page.goto(url);
@@ -142,25 +172,19 @@ async function returned(page: Page, url: string): Promise<string[]> {
         if (way === contents) await page.locator(".toc summary").click();
         else await listed.scrollIntoViewIfNeeded();
         await page.evaluate(() => scrollBy(0, 40));
-        const left = await at();
-        // The link itself: the contents it stands in may be shut after Back.
-        const link = (await way.elementHandle())!;
-        await link.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
-        await page.keyboard.press("Enter");
-        await page.waitForFunction((id) => !document.querySelector(`[data-page="${id}"]`)!.classList.contains("on"), entry);
-        const top = await at();
-        const inside = await page.evaluate(() => document.querySelector(".page.on")!.contains(document.activeElement));
-        const said = `${name}, from ${entry} to ${await page.evaluate(() => location.hash || "the start")}`;
-        if (left === 0) wrong.push(`${said}: the list is too short to tell`);
-        if (top !== 0) wrong.push(`${said}: it opens ${top}px down`);
-        if (!inside) wrong.push(`${said}: the keyboard is not taken there`);
-        await page.goBack();
-        await on(entry);
-        const back = await at();
-        if (Math.abs(back - left) > 1) wrong.push(`${said} and Back: at ${back}px, left at ${left}px`);
-        if (!(await link.evaluate((el) => el === document.activeElement))) wrong.push(`${said} and Back: the keyboard is not on the link pressed`);
+        if ((await follow(name, entry, way)) === 0) wrong.push(`${name}, from ${entry}: the list is too short to tell`);
       }
     }
+    const card = await boxed();
+    if (!card) continue;
+    await page.evaluate((id) => {
+      location.hash = id;
+    }, card.from);
+    await on(card.from);
+    const button = page.locator(`.page.on .box[data-el="${card.el}"] .open`);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await follow(`${name}, out of the card of ${card.el}`, card.from, page.locator('.pop a[href^="#"]').first(), button);
   }
   return wrong;
 }
