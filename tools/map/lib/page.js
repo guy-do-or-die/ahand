@@ -7,6 +7,7 @@
   const contents = document.querySelector(".toc details");
   const pop = document.querySelector(".pop");
   const narrow = matchMedia("(max-width: 900px)");
+  const phone = matchMedia("(max-width: 700px)");
   const { title } = document;
   // A picture is never shrunk below this: it scrolls sideways instead, and its text stays readable.
   const LEAST = 0.8;
@@ -51,6 +52,10 @@
   // On a narrow screen the contents are shut until asked for; on a wide one they always stand open.
   const fold = () => {
     contents.open = !narrow.matches;
+  };
+  // A phone shows a part of a picture at a time, so its arrows stand below in words.
+  const unfold = () => {
+    for (const arrows of document.querySelectorAll(".arrows")) arrows.open = phone.matches;
   };
   // The contents keep the section's own line in sight.
   const show = () => {
@@ -114,10 +119,12 @@
     fold();
     show();
   });
+  phone.addEventListener("change", unfold);
   document.fonts?.ready.then(() => {
     fit();
     show();
   });
+  unfold();
   route();
   if (!history.state) history.replaceState({}, "");
 

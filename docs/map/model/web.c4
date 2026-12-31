@@ -2,7 +2,7 @@
 model {
   extend ahand {
     web = app 'Web app' {
-      summary 'Where people raise, pass on, answer, thank and take money out'
+      summary 'Raise, pass on, answer, thank and take money out'
       technology 'React, Vite, viem'
       description '''
         A static app, the same for everyone. It keeps no accounts or database of ours: what it knows

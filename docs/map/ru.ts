@@ -42,7 +42,7 @@ const ru: Record<string, string> = {
   "Reads a hand by its link; once time is up, may send its reward back": "Читает руку по ссылке; когда срок вышел, может вернуть награду",
   aHand: "aHand",
   "The aHand site": "Сайт aHand",
-  "Where people raise, pass on, answer, thank and take money out": "Здесь поднимают руку, передают, отвечают, благодарят и забирают деньги",
+  "Raise, pass on, answer, thank and take money out": "Здесь поднимают руку, передают, отвечают, благодарят и забирают деньги",
   "The contract": "Контракт",
   "Holds each reward until a thanks splits it, or sends it back": "Держит награду: после спасибо делит её, без него возвращает",
   Relays: "Реле",

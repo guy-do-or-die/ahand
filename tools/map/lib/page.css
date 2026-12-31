@@ -450,6 +450,7 @@ svg polygon {
   border-color: var(--ink);
 }
 .box .kind {
+  flex: none;
   overflow: hidden;
   font-size: 10px;
   letter-spacing: 0.07em;
@@ -474,6 +475,7 @@ svg polygon {
 .box .path {
   position: relative;
   z-index: 1;
+  flex: none;
   align-self: flex-start;
   max-width: calc(100% - 20px);
   padding-bottom: 3px;
@@ -527,6 +529,7 @@ svg polygon {
 }
 .box.k-app {
   border-top-width: 6px;
+  padding-block: 4.5px;
 }
 .box.k-server {
   border-left-width: 6px;
