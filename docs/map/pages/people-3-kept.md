@@ -2,7 +2,7 @@
 id: kept
 entry: people
 title: What is kept about me, and where?
-after: who-sees
+after: people-nobody
 ---
 
 What you do leaves a trace in several places, most of them not aHand's:

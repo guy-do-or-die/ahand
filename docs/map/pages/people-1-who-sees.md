@@ -16,3 +16,5 @@ Everyone, or only those with its link: you choose when you raise it.
 With the whole link anyone reads everything, so send it to those you trust with it. The reward, the dates
 and the account that raised it are open in every mode. An answer is sealed: only the raiser reads it,
 unless it had to go back by hand, as a link.
+
+What stays where, and for how long: [What is kept about me?](people-3-kept.md).
