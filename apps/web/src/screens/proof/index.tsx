@@ -6,11 +6,11 @@ import { clientOf } from "../../chain";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { placeThere } from "../../elsewhere";
-import { navigate, usePlace } from "../../router";
+import { usePlace } from "../../router";
 import { OpenThere } from "../../shell/OpenThere";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Row, Rows, Loading } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Chevron, Row, Rows, Loading } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -166,9 +166,6 @@ function How({ source, testId }: { source: { id: string; open: boolean; toggle: 
   return (
     <button type="button" className="ah-disclose" aria-expanded={source.open} aria-controls={source.open ? source.id : undefined} data-testid={testId} onClick={source.toggle}>
       <span className="ah-disclose__toggle">{t("proof.lens.evidence")}</span>
-      <span aria-hidden="true" className="ah-disclose__caret">
-        {source.open ? "▴" : "▾"}
-      </span>
     </button>
   );
 }
@@ -336,7 +333,7 @@ function Part({ name, index, title, state, children }: { name: string; index: nu
         {index}
       </div>
       <h2 className="proof-section__title">
-        <button type="button" className="proof-section__row" aria-expanded={part.open} aria-controls={part.id} data-testid={TID.proof.part} onClick={part.toggle}>
+        <button ref={part.headRef} type="button" className="proof-section__row" aria-expanded={part.open} aria-controls={part.id} data-testid={TID.proof.part} onClick={part.toggle}>
           <span>{title}</span>
           <span className="proof-section__state">
             {state === "pending" ? "· · ·" : state === "ok" ? (
@@ -344,9 +341,7 @@ function Part({ name, index, title, state, children }: { name: string; index: nu
                 <Tick alone /> {t("proof.part.ok")}
               </>
             ) : state === "fail" ? t("proof.part.fail") : t("proof.part.nc")}
-            <span aria-hidden="true" className="ah-disclose__caret">
-              {part.open ? " ▴" : " ▾"}
-            </span>
+            <Chevron dir="down" />
           </span>
         </button>
       </h2>
@@ -576,11 +571,18 @@ function Passport({
       {/* What can be done with the passport is a short list of quiet rows, never a row of equal
           buttons (docs/phone.md): the passport itself is what the page is for. */}
       <Rows label={t("proof.title")}>
-        <Row label={running || !done ? t("proof.again.running") : t("proof.again")} testId={TID.proof.again} disabled={running || !done} onPress={onAgain} />
-        <Row label={t("proof.download")} testId={TID.proof.download} onPress={() => onDownload(record, facts)} />
-        <Row label={t("proof.print")} testId={TID.proof.print} onPress={() => navigate(`/print?receipt=${record.chainId}/${record.handId}`)} />
+        <Row label={t("proof.print")} testId={TID.proof.print} href={`/print?receipt=${record.chainId}/${record.handId}`} />
         <Row label={t("proof.openHand")} href={handPath} />
       </Rows>
+      {/* Acts done here at once: quiet words on one line, not rows that read as leading on. */}
+      <div className="flex flex-wrap gap-x-5">
+        <QuietButton variant="text" data-testid={TID.proof.again} disabled={running || !done} onClick={onAgain}>
+          {running || !done ? t("proof.again.running") : t("proof.again")}
+        </QuietButton>
+        <QuietButton variant="text" data-testid={TID.proof.download} onClick={() => onDownload(record, facts)}>
+          {t("proof.download")}
+        </QuietButton>
+      </div>
       <p className="ah-label ah-label--dim m-0">{t("proof.download.note")}</p>
       <p className="ah-meta m-0" data-testid={TID.proof.meta}>
         {addrsIn(t("proof.meta", { chain: chainId, core: shortAddress(core), hand: record.handId.toString(), block: count(record.block) }), [core])}

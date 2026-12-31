@@ -5,13 +5,13 @@ import type { MouseEvent, ReactNode, Ref } from "react";
  * close; it never turns. `down` (⌄) opens something here, under its row, and turns up while that
  * stands open (design/talk.css). The same stroke and ends in both, so the two read as one mark.
  */
-export function Chevron({ dir }: { dir: "right" | "down" }) {
+export function Chevron({ dir, className }: { dir: "right" | "down"; className?: string }) {
   return dir === "right" ? (
-    <svg className="ah-chevron" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+    <svg className={className ? `ah-chevron ${className}` : "ah-chevron"} width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
       <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ) : (
-    <svg className="ah-chevron ah-chevron--down" width="14" height="8" viewBox="0 0 14 8" aria-hidden="true" focusable="false">
+    <svg className={className ? `ah-chevron ah-chevron--down ${className}` : "ah-chevron ah-chevron--down"} width="14" height="8" viewBox="0 0 14 8" aria-hidden="true" focusable="false">
       <path d="M1 1 L7 7 L13 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

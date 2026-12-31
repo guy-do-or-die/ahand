@@ -218,3 +218,8 @@
   line-height: 1.45;
   color: var(--ink-a70);
 }
+/* The part's ⌄ after what its checks came to (ui/Rows.tsx `Chevron`): it turns up while the part is open. */
+.proof-section__state .ah-chevron {
+  margin-left: 8px;
+  vertical-align: middle;
+}
