@@ -12,14 +12,14 @@ open to everyone for good.
 | Where | What | Who can read it | For how long |
 |---|---|---|---|
 | This browser | your hands, answers and messages | whoever uses this browser; what a raiser wrote and got, only until the raiser logs out | until you clear the site's data; some browsers do it after a week without a visit |
-| The contracts on Base | the reward, the dates and the account that raised; after thanks, who helped and who was named on the way; tips and [Signals](people-4-signals.md). Of the words, only a fingerprint | everyone | for good |
+| The contracts on Base | the reward, the dates and the account that raised; after thanks, who helped and who was named on the way; tips and [Signals](people-4-signals.md). Of the words, only a fingerprint; once 🙏 is recorded or a 👎 is put on the raiser, anyone can check a guess of an unlisted hand's title against it | everyone | for good |
 | Relays, six small servers, one of them aHand's | all of it sealed: answers and messages, short links, copies for your other devices, the line beside a 👎, your wish to be told | only those it is for. A relay itself sees which inbox a message goes to, when it came and was fetched, and from which IP addresses | at aHand's a message a year, a short link or a 👎's line 180 days; the others promise nothing |
 | The open list | public hands, and the comments under them | everyone | until they are taken out; copies others made stay |
 | Privy, if you log in by email, a social account or a passkey | that login, and the account made for it | Privy, and aHand through it | by Privy's rules |
 | aHand's servers | how often a thing was done that day, with no names; that a free hand was used, as a code that names nobody; a crash report, if you send one | aHand | at most: the counts 400 days, a code 200, a report 30 |
 | Handy, the guide, if you ask it | your questions and its answers | aHand, which does not know who asked unless you say so, and the company whose model answers | not for good: ask Handy, and it says how long |
-| Vercel, the host of the site | the IP address and the time of a visit; the page's address up to its #, with an unlisted hand's title in it; for a free hand, your account | Vercel | by its own rules |
-| Others the page asks | servers that read the network: which hand you look at; web3.bio: whose name to show; Pimlico: what you send, if the cost is paid in USDC; a push service or Farcaster: that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |
+| Vercel, the host of the site | your IP address with the time of a visit and the page's address up to its #, an unlisted hand's title in it; and with whatever the page tells aHand's servers: which inbox an answer or a message went to, which answer was thanked or tipped, what you ask Handy, your account for a free hand. Not the words of answers and messages | Vercel | by its own rules |
+| Others the page asks | servers that read the network: which hand you look at, and your account once you log in; web3.bio: whose name to show; Pimlico: what you send, if the cost is paid in USDC; a push service or Farcaster: that something came for you, if you asked to be told | each only its own part, and your IP address | by their own rules |
 
 More: [what a relay sees](../../delivery.md#what-a-relay-sees), [what is counted](../../count.md#what-the-server-keeps),
 [what a free hand leaves](../../sponsor.md#what-it-keeps), [what the browser keeps](../../app.md#what-the-device-stores).
