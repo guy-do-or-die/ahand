@@ -12,4 +12,5 @@ a digital dollar, on the network called Base. Your account on [ahand.in](https:/
 - **Take out** sends it on, to an exchange or a card that accepts Base. On another network the money can be lost.
 
 What you get for helping goes where you said when you answered. If a payment did not go through, it waits in the
-contract and is delivered from [ahand.in/waiting](https://ahand.in/waiting).
+contract. Anyone can deliver it from [ahand.in/waiting](https://ahand.in/waiting): the money goes only to the one
+it is owed to.

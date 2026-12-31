@@ -67,8 +67,8 @@ const ru: Record<string, string> = {
 
   // How do I raise a hand?
   "How do I raise a hand?": "Как поднять руку?",
-  "Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be [in your account](#add-money) first. Once the hand is raised, you can't take it back before the hand's time is up.":
-    "Откройте [ahand.in](https://ahand.in), войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть [в вашем аккаунте](#add-money). Когда рука поднята, забрать их назад раньше срока нельзя.",
+  "Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand stays open, and get a link to send. If you set a reward, it has to be [in your account](#add-money) first. A raised hand can't be undone, and its reward can't be taken back before the hand's time is up.":
+    "Откройте [ahand.in](https://ahand.in), войдите, напишите, что нужно, выберите награду и срок и получите ссылку, которую можно отправить. Если предлагаете награду, эти деньги должны уже быть [в вашем аккаунте](#add-money). Поднятую руку уже не отменить, а награду не забрать, пока не вышел срок руки.",
   "logs in, writes what is needed, sets reward and time": "входит, пишет, что нужно, выбирает награду и срок",
   "asks the account to confirm: only it opens the answers": "просит аккаунт подтвердить: только он откроет ответы",
   "puts the reward in the contract": "кладёт награду в контракт",
@@ -157,8 +157,8 @@ const ru: Record<string, string> = {
     "**Добавить** показывает, куда отправить: USDC в сети Base, с биржи или из другого приложения, на адрес вашего аккаунта.",
   "**Take out** sends it on, to an exchange or a card that accepts Base. On another network the money can be lost.":
     "**Вывести** отправляет их дальше, на биржу или карту, которая принимает сеть Base. В другой сети деньги могут пропасть.",
-  "What you get for helping goes where you said when you answered. If a payment did not go through, it waits in the contract and is delivered from [ahand.in/waiting](https://ahand.in/waiting).":
-    "То, что вы получите за помощь, придёт туда, куда вы указали, когда отвечали. Если выплата не прошла, она ждёт в контракте, а доставить её можно со страницы [ahand.in/waiting](https://ahand.in/waiting).",
+  "What you get for helping goes where you said when you answered. If a payment did not go through, it waits in the contract. Anyone can deliver it from [ahand.in/waiting](https://ahand.in/waiting): the money goes only to the one it is owed to.":
+    "То, что вы получите за помощь, придёт туда, куда вы указали, когда отвечали. Если выплата не прошла, она ждёт в контракте. Доставить её может кто угодно со страницы [ahand.in/waiting](https://ahand.in/waiting): деньги придут только тому, кому они причитаются.",
 
   // What do ✋ 🤝 🙌 🙏 👍 👎 mean?
   "What do ✋ 🤝 🙌 🙏 👍 👎 mean?": "Что значат ✋ 🤝 🙌 🙏 👍 👎?",
@@ -254,8 +254,8 @@ const ru: Record<string, string> = {
   "What if the site is gone?": "Что, если сайта не станет?",
   "The money stays in the contract, which needs no site. With an account in your own crypto app you can still thank while the hand is open, send the reward back and take out what waits for you there: from a copy of aHand or an exit page saved before, or through a block explorer. An account opened by email, a social account or a passkey works only on the site, and the money in it can be moved only there. Once time is up, anyone can send the reward back.":
     "Деньги остаются в контракте, а ему сайт не нужен. Если аккаунт в вашем собственном криптоприложении, вы и без сайта сможете поблагодарить, пока рука открыта, вернуть награду и забрать деньги, которые ждут вас в контракте: из копии aHand или со страницы выхода, сохранённых заранее, или через обозреватель блоков. Аккаунт, открытый по почте, через соцсеть или passkey, работает только на сайте, и отправить из него деньги можно только там. Когда срок вышел, вернуть награду может кто угодно.",
-  "Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. Opened as a file it shows everything, but a crypto app in the browser may not see it: the copy says what to do then.":
-    "Сохраните копию сейчас, с [ahand.in/without-us](https://ahand.in/without-us), и один раз попробуйте. Открытая как файл, она всё показывает, но криптоприложение в браузере может её не увидеть: что тогда делать, сказано в самой копии.",
+  "Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. As a file it shows any hand by its link, but your own lists stay empty until your account is in, and a crypto app in the browser may not see a file: the copy says what to do then.":
+    "Сохраните копию сейчас, с [ahand.in/without-us](https://ahand.in/without-us), и один раз попробуйте. Открытая как файл, она покажет любую руку по её ссылке, но ваши списки в ней пусты, пока вы не вошли, а криптоприложение в браузере может не увидеть файл: что тогда делать, сказано в самой копии.",
   "Without the site": "Без сайта",
   "Block explorer": "Обозреватель блоков",
   "A public website that can call the contract": "Общедоступный сайт, который умеет обращаться к контракту",

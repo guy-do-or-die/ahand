@@ -44,8 +44,8 @@ views 'From raise to thanks' {
     description '''
       Open [ahand.in](https://ahand.in), log in, write what you need, choose a reward and how long the hand
       stays open, and get a link to send. If you set a reward, it has to be
-      [in your account](#add-money) first. Once the hand is raised, you can't take it back before the
-      hand's time is up.
+      [in your account](#add-money) first. A raised hand can't be undone, and its reward can't be taken back
+      before the hand's time is up.
     '''
 
     raiser -> ahand.web 'logs in, writes what is needed, sets reward and time'
@@ -183,8 +183,9 @@ views 'What you can count on' {
       social account or a passkey works only on the site, and the money in it can be moved only there. Once
       time is up, anyone can send the reward back.
 
-      Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. Opened as
-      a file it shows everything, but a crypto app in the browser may not see it: the copy says what to do then.
+      Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. As a file
+      it shows any hand by its link, but your own lists stay empty until your account is in, and a crypto app
+      in the browser may not see a file: the copy says what to do then.
     '''
     link ../../../without-the-site.md 'Without the site'
 
