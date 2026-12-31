@@ -90,8 +90,8 @@ describe("what a press moves", () => {
    * `tall`: what it opens runs far past the window's foot, so a reveal would move the page for it.
    * `bare`: the head is not handed to the hook; the press itself says which control it was.
    */
-  function Part({ name, at, group, local, tall, bare }: { name: string; at: number; group?: string; local?: boolean; tall?: boolean; bare?: boolean }) {
-    const one = useOpenOne(group, local ? { local } : {});
+  function Part({ name, at, group, local, tall, bare, self }: { name: string; at: number; group?: string; local?: boolean; tall?: boolean; bare?: boolean; self?: boolean }) {
+    const one = useOpenOne(group, { ...(local ? { local } : {}), ...(self ? { drawsItself: true } : {}) });
     handles[name] = one;
     const head = (element: HTMLElement | null) => {
       if (!bare) one.headRef(element);
@@ -214,6 +214,14 @@ describe("what a press moves", () => {
     await press("own");
     expect(handles.a!.open).toBe(false);
     expect(handles.own!.open).toBe(false);
+    expect(moves).toEqual([]);
+  });
+
+  test("a part that draws itself is neither drawn in nor brought into view by its press", async () => {
+    const box = await mount(<Part name="habit" at={100} tall self />);
+    await press("habit");
+    expect(handles.habit!.open).toBe(true);
+    expect(box.querySelector<HTMLElement>("[data-part]")!.hasAttribute("data-unfolding")).toBe(false);
     expect(moves).toEqual([]);
   });
 

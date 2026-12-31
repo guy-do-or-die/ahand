@@ -45,7 +45,14 @@ export interface OpenOne {
   body: { id: string; ref: (element: HTMLElement | null) => void };
 }
 
-export function useOpenOne(group = "source", { local = false, grows = false }: { local?: boolean; grows?: boolean } = {}): OpenOne {
+/**
+ * `drawsItself`: the part has its own unfolding (the landing's habits, which grow their row and slide
+ * the lines under them down): it is neither drawn in nor brought into view, and only the head is held.
+ */
+export function useOpenOne(
+  group = "source",
+  { local = false, grows = false, drawsItself = false }: { local?: boolean; grows?: boolean; drawsItself?: boolean } = {},
+): OpenOne {
   const id = useId();
   const read = useCallback(() => opened.get(group) === id, [group, id]);
   // The app is drawn in the browser only: a static draw (a test) reads the same store.
@@ -93,6 +100,7 @@ export function useOpenOne(group = "source", { local = false, grows = false }: {
     else bodies.delete(id);
     if (!body || !pressed.current) return;
     pressed.current = false;
+    if (drawsItself) return;
     drawIn(body);
     queueMicrotask(() => {
       const head = headOf();
@@ -104,7 +112,7 @@ export function useOpenOne(group = "source", { local = false, grows = false }: {
       stop.current?.();
       stop.current = undefined;
     };
-  }, [open, id, grows]);
+  }, [open, id, grows, drawsItself]);
 
   useLayoutEffect(
     () => () => {

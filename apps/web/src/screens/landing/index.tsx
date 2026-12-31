@@ -51,7 +51,7 @@ const WHY_HREF: Record<(typeof WHY)[number], string> = {
  * tie it to a hand and a link to that article. One stands open at a time (ui/open-one.ts).
  */
 function Habit({ idea }: { idea: (typeof WHY)[number] }) {
-  const { id, open, toggle } = useOpenOne("landing-why");
+  const { id, open, toggle } = useOpenOne("landing-why", { drawsItself: true });
   return (
     <li data-value={idea} data-open={open}>
       <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={id} onClick={toggle}>
