@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
-import { type Config, type Item, labelled, pageAt } from "../map/lib/render.ts";
+import { type Config, ending, type Item, labelled, pageAt, readConfig, render } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 import { translated } from "../map/lib/words.ts";
 
@@ -137,6 +137,24 @@ describe("an entry in another language", () => {
   test("names a sentence with no words, one that nothing says, and one that lost its link", () => {
     const { goes: _, ...rest } = book;
     expect(read({ ...rest, went: "шёл", "a [b](c.md)": "а б" }).problems).toEqual(['other links than in "a [b](c.md)"', 'no words for "goes"', 'nothing says "went"']);
+  });
+});
+
+describe("a box", () => {
+  test("opens its own words where one part stands in two places", () => {
+    const box = (id: string, title: string) => ({ ...node(id), title, parent: "host", modelRef: "x" });
+    const nodes = [{ ...node("host"), parent: null, children: ["host.a", "host.b"] }, box("host.a", "First"), box("host.b", "Second")];
+    const view = { id: "v", _type: "deployment", title: "G / Where?", tags: ["dev"], nodes, edges: [] } as unknown as View;
+    const options = { stamp: "", fonts: "", css: "", js: "", source: () => ({ root, base: BASE }), viewFile: (path: string) => path, uses: [], russian: {} };
+    const page = render(model({ elements: { x: element("x", "") }, views: { v: view } }), [], readConfig(join(import.meta.dir, "../../docs/map")), options);
+    for (const [id, title] of [["host.a", "First"], ["host.b", "Second"]]) {
+      expect(page).toContain(`data-el="${id}"`);
+      expect(page).toContain(`<li data-row="${id}"><h3>${title} `);
+    }
+  });
+
+  test("keeps the file's name of a path it has no room for", () => {
+    expect(["apps/web", "contracts/src/AHandCore.sol", "contracts/src/AHandSignalsMeta.sol", "packages/sdk/src/bitsocial.ts"].map(ending)).toEqual(["apps/web", "contracts/src/AHandCore.sol", "…/src/AHandSignalsMeta.sol", "…/sdk/src/bitsocial.ts"]);
   });
 });
 

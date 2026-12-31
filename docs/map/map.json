@@ -99,6 +99,7 @@
     "outside": "Outside the repository",
     "picture": "Picture",
     "filter": "Filter by name or path",
+    "nothing": "No part has that in its name, its path or its summary.",
     "built": "Built from docs/map,",
     "swipe": "The picture is wider than the screen: swipe it sideways.",
     "theme": "Light or dark",
@@ -107,7 +108,7 @@
     "next": "Next",
     "legend": "How to read the pictures",
     "arrow": "what the box at the tail does with the box at the head",
-    "press": "opens the picture of what is inside a box; a press on the box itself shows its code and docs",
+    "press": "in the part for developers: opens the picture of what is inside a box; a press on the box itself shows its code and docs",
     "language": "English"
   },
   "levels": {

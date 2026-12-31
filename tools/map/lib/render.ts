@@ -11,7 +11,7 @@ import { dirname, join, posix, resolve } from "node:path";
 
 import { type Element, type Export, type View, type ViewNode, heading, list, text } from "./export.ts";
 import type { Uses } from "./imports.ts";
-import { SCALE, picture, type Placed } from "./picture.ts";
+import { SCALE, picture } from "./picture.ts";
 import type { Page } from "./project.ts";
 import { type Catalogue, translated } from "./words.ts";
 
@@ -36,6 +36,7 @@ export interface Strings {
   outside: string;
   picture: string;
   filter: string;
+  nothing: string;
   built: string;
   swipe: string;
   theme: string;
@@ -168,6 +169,18 @@ export function stepFiles(notes: string): string[] {
   return notes.split(/\s+/).filter(Boolean);
 }
 
+/** Letters of a path that fit on a box. */
+const ON_A_BOX = 27;
+
+/** A path as a box has room for it: whole, or its last names. */
+export function ending(path: string): string {
+  if (path.length <= ON_A_BOX) return path;
+  const names = path.split("/");
+  let said = names.pop()!;
+  while (names.length && names.at(-1)!.length + said.length + 3 <= ON_A_BOX) said = `${names.pop()}/${said}`;
+  return `…/${said}`;
+}
+
 /** The last names of a path: enough to know the file, short enough for a picture. */
 function short(path: string): string {
   const names = path.split("/");
@@ -290,13 +303,13 @@ class Renderer {
     const inside = this.insides(elementOf(node), item)[0];
     const s = this.strings(item.entry);
     return (
-      `<div class="box k-${esc(kind)}${tags.map((tag) => ` t-${esc(tag)}`).join("")}${extra}" style="${style}" data-el="${esc(elementOf(node))}">` +
+      `<div class="box k-${esc(kind)}${tags.map((tag) => ` t-${esc(tag)}`).join("")}${extra}" style="${style}" data-el="${esc(node.id)}">` +
       `<span class="kind">${esc(this.kind(kind, item.entry))}${this.badges(tags, item.entry)}${technology ? ` <i>${esc(technology)}</i>` : ""}</span>` +
       `<span class="name">${esc(node.title)}</span>` +
       `<span class="sum">${esc(text(node.description) || text(element?.summary))}</span>` +
       (kind === "person" ? PERSON : "") +
       (details ? `<button type="button" class="open" aria-haspopup="dialog" aria-label="${esc(`${s.more}: ${node.title}`)}"></button>` : "") +
-      (code ? `<span class="path">${this.file(code)}</span>` : "") +
+      (code ? `<span class="path">${this.file(code, "code", ending(code))}</span>` : "") +
       (inside ? `<a class="in" href="#${esc(inside.id)}" title="${esc(`${s.inside}: ${inside.title}`)}" aria-label="${esc(`${s.inside}: ${inside.title}`)}">⤵</a>` : "") +
       `</div>`
     );
@@ -319,7 +332,7 @@ class Renderer {
       facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && !insides.includes(other) && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>"), "also"]);
     }
     return (
-      `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [], item.entry)}</h3>` +
+      `<li data-row="${esc(node.id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [], item.entry)}</h3>` +
       `<p>${esc(text(node.description) || text(element?.summary))}</p>` +
       // The longer text belongs to the model; a view that renames an element keeps its own words.
       (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description), item.entry) : "") +
@@ -337,13 +350,8 @@ class Renderer {
     const lines = drawn.arrows.map((arrow) => `<path d="${arrow.path}"/><polygon points="${arrow.head}"/>`);
     const words = drawn.arrows.filter((arrow) => arrow.label).map((arrow) => `<span class="says" style="left:${arrow.label!.x.toFixed(1)}px;top:${arrow.label!.y.toFixed(1)}px">${esc(arrow.edge.label ?? "")}</span>`);
     const size = `width:${drawn.width}px;height:${drawn.height}px`;
-    // On a narrow screen a picture opens at the box that does the most, the nearest to its middle.
-    const middle = ({ box }: Placed) => box.x + box.width / 2;
-    const does = ({ node }: Placed) => item.view.edges.filter((edge) => edge.source === node.id).length;
-    const off = (one: Placed) => Math.abs(middle(one) - drawn.width / 2);
-    const first = [...drawn.boxes].sort((a, b) => does(b) - does(a) || off(a) - off(b))[0];
     return (
-      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" data-first="${Math.round(first ? middle(first) : drawn.width / 2)}" style="${size}">` +
+      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" style="${size}">` +
       `${groups.join("")}<svg width="${drawn.width}" height="${drawn.height}" aria-hidden="true">${lines.join("")}</svg>` +
       `${drawn.boxes.map(({ node, box }) => this.box(node, item, at(box))).join("")}${words.join("")}</div></div></div>`
     );
@@ -508,7 +516,7 @@ class Renderer {
       return `<div data-filtered><h2>${esc(title)}</h2>${this.table([s.part, s.does, s.code, s.picture], rows, (i) => ` data-filter="${esc(words(sorted[i]!))}"`)}</div>`;
     };
     return (
-      `<p><input type="search" class="filter" placeholder="${esc(s.filter)}" aria-label="${esc(s.filter)}"></p>` +
+      `<p><input type="search" class="filter" placeholder="${esc(s.filter)}" aria-label="${esc(s.filter)}"></p><p class="none" role="status" hidden>${esc(s.nothing)}</p>` +
       folders.map((name) => block(`${name}/`, mine.filter((element) => folder(element) === name))).join("") +
       block(s.outside, mine.filter((element) => folder(element) === "" && element.kind === "external"))
     );

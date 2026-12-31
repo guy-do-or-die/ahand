@@ -440,6 +440,7 @@ svg polygon {
   z-index: 1;
   align-self: flex-start;
   max-width: calc(100% - 20px);
+  padding-bottom: 3px;
   overflow: hidden;
   font-size: 12px;
   text-overflow: ellipsis;

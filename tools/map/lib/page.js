@@ -14,12 +14,21 @@
   // A section the browser's own search has found: it scrolls there by itself.
   let found = false;
 
+  // A wide picture opens where the most boxes stand whole, the nearest such place to its middle.
+  const opening = (stage, scale, width) => {
+    const boxes = [...stage.querySelectorAll(".box")].map((el) => [el.offsetLeft * scale, (el.offsetLeft + el.offsetWidth) * scale]);
+    const whole = (at) => boxes.filter(([from, to]) => from >= at && to <= at + width).length;
+    const middle = (stage.dataset.w * scale - width) / 2;
+    const places = [middle, ...boxes.flatMap(([from, to]) => [from - 8, to + 8 - width])].map((at) => Math.max(0, Math.min(at, middle * 2)));
+    return places.sort((a, b) => whole(b) - whole(a) || Math.abs(a - middle) - Math.abs(b - middle))[0];
+  };
+
   const fit = () => {
     for (const stage of pages.get(current).querySelectorAll(".stage")) {
       const sizer = stage.parentElement;
       const room = sizer.parentElement;
       if (!room.clientWidth) continue;
-      const { w, h, first } = stage.dataset;
+      const { w, h } = stage.dataset;
       const scale = Math.max(LEAST, Math.min(1, room.clientWidth / w));
       stage.style.transform = scale === 1 ? "" : `scale(${scale})`;
       sizer.style.width = `${Math.floor(w * scale)}px`;
@@ -30,7 +39,7 @@
       // stays where it was swiped to.
       if (!wide || Number(room.dataset.for) === room.clientWidth) continue;
       room.dataset.for = room.clientWidth;
-      room.scrollLeft = first * scale - room.clientWidth / 2;
+      room.scrollLeft = opening(stage, scale, room.clientWidth);
     }
   };
 
@@ -97,11 +106,13 @@
   for (const field of document.querySelectorAll(".filter")) {
     field.addEventListener("input", () => {
       const wanted = field.value.trim().toLowerCase();
-      for (const block of field.closest(".page").querySelectorAll("[data-filtered]")) {
+      const page = field.closest(".page");
+      for (const block of page.querySelectorAll("[data-filtered]")) {
         const rows = [...block.querySelectorAll("[data-filter]")];
         for (const row of rows) row.hidden = !row.dataset.filter.includes(wanted);
         block.hidden = rows.every((row) => row.hidden);
       }
+      page.querySelector(".none").hidden = [...page.querySelectorAll("[data-filtered]")].some((block) => !block.hidden);
     });
   }
 
