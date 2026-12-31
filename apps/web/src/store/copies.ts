@@ -807,8 +807,10 @@ async function changeOnce(sign: KeysSigner, anyway: boolean): Promise<ChangeOutc
   if (here !== at) return { ok: false, reason: "no-keys" };
   if (!anyway && read.includes("unread")) return { ok: false, reason: "unread" };
   const outcome = await changeKeys(at.signed, sign).catch(() => ({ ok: false, reason: "failed" }) as const);
-  if (outcome.ok) await ready;
-  return outcome;
+  // This tab may have heard its own word from one relay while others were still given it, and gone over by that: the change is made.
+  const over = (unlockedFor(at.signed.chainId, at.signed.core, at.signed.raiser)?.turn ?? 0) > (at.session.turn ?? Infinity);
+  if (outcome.ok || over) await ready;
+  return over ? { ok: true } : outcome;
 }
 
 /** How long a raise waits to hear whether the account's keys changed elsewhere (ms). */

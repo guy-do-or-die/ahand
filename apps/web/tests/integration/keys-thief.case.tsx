@@ -54,8 +54,8 @@ async function flood(urls: readonly string[], secret: Hex, n: number): Promise<v
   }
 }
 
-/** A relay kept in this process. `noCopies`: it answers for words and refuses copies. `lag`: it looks a request up so long after it came (ms). `busy`: it takes a word only when asked a second time. */
-function relayOf({ noCopies = false, lag = 0, busy = false } = {}): string {
+/** A relay kept in this process. `noCopies`: it answers for words and refuses copies. `lag`: it looks a request up so long after it came (ms). `busy`: it takes a word only when asked a second time. `not`: the keys it takes nothing for. */
+function relayOf({ noCopies = false, lag = 0, busy = false, not = new Set<string>() } = {}): string {
   const events = new Map<string, NostrEvent>();
   const turnedAway = new Set<string>();
   type Filter = { ids?: string[]; authors?: string[]; "#p"?: string[]; until?: number; limit?: number };
@@ -69,7 +69,7 @@ function relayOf({ noCopies = false, lag = 0, busy = false } = {}): string {
         if (kind === "EVENT") {
           const copy = a.pubkey === a.tags[0]![1];
           if (busy && !copy && !turnedAway.has(a.id)) return turnedAway.add(a.id), send(["OK", a.id, false, "rate-limited: too many requests"]);
-          const refused = noCopies && copy;
+          const refused = (noCopies && copy) || not.has(a.tags[0]![1]!);
           if (!refused) events.set(a.id, a);
           return send(["OK", a.id, !refused, ""]);
         }
@@ -374,6 +374,24 @@ test("relays that turn a word away for asking too often are asked again, and the
     expect(found.length).toBe(1);
     expect(found[0]!.relays.length).toBeGreaterThanOrEqual(4);
   }
+}, 60_000);
+
+test("a change this device hears of from its own word, while the rest is still being told, is said to be made", async () => {
+  const not = new Set<string>();
+  setRelays(Array.from({ length: 4 }, () => relayOf({ not })));
+  device("own-word");
+  await comeIn(true);
+  await until("sync", () => page.state === "open");
+  const first = await theirsOf();
+  const [raisedAt, givenAt] = await Promise.all([first.raised, first.given].map(movedKeysOf));
+  not.add(publicKeyOf(givenAt!.rcpt).slice(-64));
+  const change = changeAccountKeys(sign);
+  await until("the word on one side", async () => (await readWords(config.relays, raisedAt!)).found.some((one) => one.relays.length === 4));
+  await later(45_000, async () => expect(await latestKeys()).toBe("latest"));
+  expect(nowOpen().turn).toBe(2);
+  not.clear();
+  expect(await change).toEqual({ ok: true });
+  expect(nowOpen().turn).toBe(2);
 }, 60_000);
 
 // The last one: a device that went over leaves its word again on whatever relays the next test has.
