@@ -16,14 +16,18 @@
       const sizer = stage.parentElement;
       const room = sizer.parentElement;
       if (!room.clientWidth) continue;
-      const { w, h } = stage.dataset;
+      const { w, h, first } = stage.dataset;
       const scale = Math.max(LEAST, Math.min(1, room.clientWidth / w));
       stage.style.transform = scale === 1 ? "" : `scale(${scale})`;
       sizer.style.width = `${Math.floor(w * scale)}px`;
       sizer.style.height = `${Math.ceil(h * scale)}px`;
       const wide = w * scale > room.clientWidth + 1;
       room.closest("figure").classList.toggle("wide", wide);
-      if (wide) room.scrollLeft = (w * scale - room.clientWidth) / 2;
+      // Once for each width: a phone's browser says "resize" when its own bar hides, and a picture
+      // stays where it was swiped to.
+      if (!wide || Number(room.dataset.for) === room.clientWidth) continue;
+      room.dataset.for = room.clientWidth;
+      room.scrollLeft = first * scale - room.clientWidth / 2;
     }
   };
 
@@ -41,6 +45,7 @@
     if (narrow.matches) contents.open = false;
     else here?.scrollIntoView({ block: "nearest" });
     if (pop.matches(":popover-open")) pop.hidePopover();
+    for (const room of pages.get(current).querySelectorAll("[data-for]")) delete room.dataset.for;
     fit();
     scrollTo(0, 0);
   };

@@ -11,7 +11,7 @@ import { dirname, join, posix } from "node:path";
 
 import { type Element, type Export, type View, type ViewNode, heading, list, text } from "./export.ts";
 import type { Uses } from "./imports.ts";
-import { SCALE, picture } from "./picture.ts";
+import { SCALE, picture, type Placed } from "./picture.ts";
 import type { Page } from "./project.ts";
 
 export interface Strings {
@@ -301,8 +301,13 @@ class Renderer {
     const lines = drawn.arrows.map((arrow) => `<path d="${arrow.path}"/><polygon points="${arrow.head}"/>`);
     const words = drawn.arrows.filter((arrow) => arrow.label).map((arrow) => `<span class="says" style="left:${arrow.label!.x.toFixed(1)}px;top:${arrow.label!.y.toFixed(1)}px">${esc(arrow.edge.label ?? "")}</span>`);
     const size = `width:${drawn.width}px;height:${drawn.height}px`;
+    // On a narrow screen a picture opens at the box that does the most, the nearest to its middle.
+    const middle = ({ box }: Placed) => box.x + box.width / 2;
+    const does = ({ node }: Placed) => item.view.edges.filter((edge) => edge.source === node.id).length;
+    const off = (one: Placed) => Math.abs(middle(one) - drawn.width / 2);
+    const first = [...drawn.boxes].sort((a, b) => does(b) - does(a) || off(a) - off(b))[0];
     return (
-      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" style="${size}">` +
+      `<div class="room"><div class="sizer" style="${size}"><div class="stage" data-w="${drawn.width}" data-h="${drawn.height}" data-first="${Math.round(first ? middle(first) : drawn.width / 2)}" style="${size}">` +
       `${groups.join("")}<svg width="${drawn.width}" height="${drawn.height}" aria-hidden="true">${lines.join("")}</svg>` +
       `${drawn.boxes.map(({ node, box }) => this.box(node, item, at(box))).join("")}${words.join("")}</div></div></div>`
     );
