@@ -180,6 +180,12 @@ test("on a hidden Hand nobody is asked for names: anyone's name over it leads to
   await page.getByTestId("shake-swipe").click();
   const next = await reader(browser, await linkIn(page.getByTestId("shake-copy").getByTestId("short-row")));
   await expect(you(next.page)).toHaveText(`It reached you through ${name}`);
+  // The name of the one who passed it on leads nowhere either.
+  await next.page.getByTestId("kit-route-through").click();
+  const theirs = next.page.getByTestId("shell-person");
+  await expect(theirs).toHaveAttribute("data-who", "other");
+  await expect(theirs.getByTestId("shell-person-name")).toHaveCount(0);
+  await expect(theirs.getByTestId("shell-person-link")).toHaveCount(0);
   expect([...asked, ...next.asked]).toEqual([]);
   await next.page.context().close();
   await page.context().close();

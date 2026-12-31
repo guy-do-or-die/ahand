@@ -340,6 +340,37 @@ test("inside a client a name from Farcaster opens that account's profile there; 
   await plain.close();
 });
 
+test("inside a client, over a hidden Hand, the raiser's name opens no profile, no page and no glyph, and no index is asked", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const raising = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(raising, { account: 5 });
+  const raiser = await raising.newPage();
+  await raiser.goto("/raise");
+  await compose(raiser, { title: "Who can lend a ladder this weekend?", reward: "5", mode: "hidden" });
+  await swipe(raiser, 5);
+  await expect(raiser.getByTestId("raise-up")).toBeVisible({ timeout: 30_000 });
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  await raising.close();
+
+  const reading = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(reading, { account: 2 });
+  const reader = await reading.newPage();
+  const names: string[] = [];
+  reader.on("request", (request) => {
+    if (request.url().includes("/ns/batch/")) names.push(request.url());
+  });
+  await reader.goto(link);
+  await reader.getByTestId("kit-hand-raiser").click();
+  const sheet = reader.getByTestId("shell-person");
+  await expect(sheet).toHaveAttribute("data-who", "other", { timeout: 20_000 });
+  await expect(sheet).not.toContainText("@mila");
+  await expect(sheet.getByTestId("shell-person-profile")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-name")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-link")).toHaveCount(0);
+  expect(names).toEqual([]);
+  await reading.close();
+});
+
 test("dropped at 0%, the anonymous pass names nobody; and a wallet that answers after the person went Back makes no pass behind their back", async ({ browser }) => {
   test.setTimeout(150_000);
   const raiser = await phone(browser, "en", "light", false);
