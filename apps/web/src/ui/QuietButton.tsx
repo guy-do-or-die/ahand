@@ -6,13 +6,18 @@ export interface QuietButtonProps extends ButtonHTMLAttributes<HTMLButtonElement
   compact?: boolean;
   /** frame = the 1.5px outline; text = an underlined action inside a sentence or a row. */
   variant?: "frame" | "text";
+  /**
+   * It opens something here, under it (`aria-expanded` says whether it stands open): its words are
+   * dotted, as every word that opens in place, and in full ink while open.
+   */
+  discloses?: boolean;
   children: ReactNode;
 }
 
 /** The quiet, secondary action: words only, never an emoji. */
-export function QuietButton({ compact = false, variant = "frame", children, className, type = "button", ...rest }: QuietButtonProps) {
+export function QuietButton({ compact = false, variant = "frame", discloses = false, children, className, type = "button", ...rest }: QuietButtonProps) {
   return (
-    <button type={type} className={clsx("ah-quiet", compact && "ah-quiet--compact", variant === "text" && "ah-quiet--text", className)} {...rest}>
+    <button type={type} className={clsx("ah-quiet", compact && "ah-quiet--compact", variant === "text" && "ah-quiet--text", discloses && "ah-quiet--discloses", className)} {...rest}>
       {children}
     </button>
   );

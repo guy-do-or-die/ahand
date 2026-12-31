@@ -413,6 +413,13 @@
   text-decoration-color: var(--ink-a30);
   text-underline-offset: 4px;
 }
+/* Words that open something here (QuietButton `discloses`): dotted as the disclosure's, full ink while open. */
+.ah-quiet--text.ah-quiet--discloses {
+  text-decoration: underline dotted var(--ink-a45);
+}
+.ah-quiet--discloses[aria-expanded="true"] {
+  color: var(--ink);
+}
 
 /* What an action waits for, as a press that takes the caret there (ui/Sectioned.tsx WaitNote): the
    words keep their look and a dotted line says they can be pressed, as a figure's do, with a taller

@@ -48,10 +48,10 @@ export function MoneyWays({ address, token, held, sum, under }: { address: Addre
       <div className="ah-person__money">
         {sum}
         <span role="group" aria-label={t("common.person.money")} className="ah-person__ways">
-          <QuietButton compact variant="text" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
+          <QuietButton compact variant="text" discloses aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
             {t("common.person.money.add")}
           </QuietButton>
-          <QuietButton compact variant="text" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
+          <QuietButton compact variant="text" discloses aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
             {t("common.person.money.out")}
           </QuietButton>
         </span>
