@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Lang } from "./ambient";
 import { ChipRow, type ChipOption } from "./ChipRow";
 import { DayPick } from "./DayPick";
+import { calm, reveal } from "./reveal";
+import { Chevron } from "./Rows";
 import { useWords } from "./words";
 
 /**
@@ -52,9 +54,10 @@ export function TermPick({
     setPicking(false);
     requestAnimationFrame(() => dateChip.current?.focus());
   };
-  // Opened, the calendar is brought whole onto the screen where it fits.
+  // Opened, the calendar is brought whole onto the screen where it fits, with the date that opened it (ui/reveal.ts).
   useEffect(() => {
-    if (picking) document.getElementById(calendarId)?.scrollIntoView({ block: "nearest" });
+    const calendar = document.getElementById(calendarId);
+    if (picking && calendar && dateChip.current) reveal(dateChip.current, calendar, { smooth: !calm() });
   }, [picking, calendarId]);
   const open = picking && date !== undefined && !disabled;
   return (
@@ -75,9 +78,7 @@ export function TermPick({
             onClick={() => setPicking(!picking)}
           >
             {words.until(date.text)}
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={open ? "M3.5 10L8 5.5l4.5 4.5" : "M3.5 6L8 10.5 12.5 6"} />
-            </svg>
+            <Chevron dir="down" />
           </button>
         ) : null}
       </div>
