@@ -320,7 +320,7 @@ function takesText(element: HTMLElement): boolean {
  * is on again: from the footer a section flashed and the page stood at the footer once more. The
  * reader's own next scroll comes to rest as before.
  */
-function unsnapUntilTouched(root: HTMLElement): void {
+export function unsnapUntilTouched(root: HTMLElement): void {
   root.classList.add("ah-unsnapped");
   // Not a touch or a press: one that lands on the strip again would bring the page to rest under
   // the finger before it lifts, and the press would land beside what it was aimed at.

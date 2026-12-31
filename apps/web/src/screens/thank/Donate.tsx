@@ -13,6 +13,7 @@ import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
+import { calm, follow, reveal } from "../../ui/reveal";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { baresTitle, countAfter } from "../down/model";
@@ -159,13 +160,18 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const cost = useCost(ready ? plan.live!.calls : undefined, ready ? account : undefined, chainId);
   const refused = cost.status === "refused" || cost.status === "failed";
 
-  // Opened by a press, or sent by one: the row's head, then the line that says what went, is in the window and clear of the strip, wherever the page was left.
+  // Opened by a press, or sent by one: what opened under the row, then the line that says what
+  // went, is brought into view with the row (ui/reveal.ts), and kept there while it grows, until
+  // the reader moves the page.
   const head = useRef<HTMLDivElement>(null);
   const done = outcome?.kind === "done";
   useEffect(() => {
     if (!(pressed && up.current) && !(done && own.current)) return;
-    const frame = requestAnimationFrame(() => head.current?.scrollIntoView({ block: "nearest" }));
-    return () => cancelAnimationFrame(frame);
+    const row = head.current;
+    const part = row?.nextElementSibling;
+    if (!row || !(part instanceof HTMLElement)) return;
+    reveal(row, part, { smooth: !calm() });
+    return follow(row, part, !calm());
   }, [pressed, up.current, done]);
 
   if (!signals || !place || (pays && decimals === undefined)) return null;

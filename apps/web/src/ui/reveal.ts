@@ -1,5 +1,7 @@
 import { flushSync } from "react-dom";
 
+import { unsnapUntilTouched } from "./Sectioned";
+
 /**
  * Bringing what a press opened into view. Something that opens in place (a row's part, a dotted
  * word's evidence, a card's back) takes its whole height at once and is drawn into it
@@ -20,6 +22,11 @@ export const READER_INPUTS = ["pointerdown", "wheel", "touchmove", "keydown"] as
 
 /** How long a smooth move of the window may take before snapping is let back. */
 const GLIDE_MS = 600;
+
+/** Whether the reader asked for less motion: what opens then lands in view at once. */
+export function calm(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 export interface Band {
   top: number;
@@ -75,7 +82,8 @@ export function plan(headTop: number, bodyBottom: number, within: Band, scrollTo
 
 /**
  * While the window glides, the sections of a page with a strip are not brought to rest under it
- * (design/sections.css `ah-moving`), or the snap would fight the move.
+ * (design/sections.css `ah-moving`), or the snap would fight the move; once it is there, they are
+ * not brought to rest again until the reader moves the page (ui/Sectioned.tsx `unsnapUntilTouched`).
  */
 function gliding(root: HTMLElement): void {
   root.classList.add("ah-moving");
@@ -83,9 +91,26 @@ function gliding(root: HTMLElement): void {
     clearTimeout(timer);
     window.removeEventListener("scrollend", done);
     root.classList.remove("ah-moving");
+    unsnapUntilTouched(root);
   };
   const timer = setTimeout(done, GLIDE_MS);
   window.addEventListener("scrollend", done, { once: true });
+}
+
+/** The attribute that draws an opened part in (design/components.css), set for one drawing. */
+const UNFOLDING = "data-unfolding";
+
+/** Draws a part that a press has just opened into its place, once (design/components.css). */
+export function drawIn(body: HTMLElement): void {
+  body.setAttribute(UNFOLDING, "");
+  const done = (event: AnimationEvent) => {
+    if (event.animationName !== "ah-unfold-words" && event.animationName !== "ah-unfold") return;
+    // The words end last; a part with no element of its own inside ends with its drawing.
+    if (event.animationName === "ah-unfold" && body.firstElementChild) return;
+    body.removeAttribute(UNFOLDING);
+    body.removeEventListener("animationend", done);
+  };
+  body.addEventListener("animationend", done);
 }
 
 /** Moves the page so that `body`, opened by a press on `head`, is in view (see `plan`). */
@@ -93,7 +118,7 @@ export function reveal(head: Element, body: Element, { smooth }: { smooth: boole
   const scroller = scrollerOf(body);
   const by = plan(head.getBoundingClientRect().top, body.getBoundingClientRect().bottom, band(scroller), scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight);
   if (by === 0) return;
-  if (smooth && isRoot(scroller)) gliding(document.documentElement);
+  if (isRoot(scroller)) gliding(document.documentElement);
   scroller.scrollBy({ top: by, behavior: smooth ? "smooth" : "auto" });
 }
 
