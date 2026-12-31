@@ -5,7 +5,7 @@ import { config as app } from "../config";
 import { clientOf } from "../chain/hooks";
 import { answered } from "../store/answered";
 import { get, put, remove } from "../store/db";
-import { lookAgain, nonceWent, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
+import { lookAgain, nonceWent, pause, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
 import { useSend, type UseSend } from "./useSend";
 
 /**
@@ -77,8 +77,43 @@ export function pressedNow(kept: KeptSend): boolean {
   return !kept.resumed && !kept.unknown && phase !== "idle" && phase !== "done" && phase !== "failed";
 }
 
+/** The steps that only make ready for a send's last one. */
+const READY: ReadonlySet<string> = new Set<SendAction>(["setup", "approve", "mint"]);
+
+/** How long after a node failed to say how much the account has sent it is asked again. */
+const ASK_AGAIN_MS = 1_000;
+
+/**
+ * The last step of a kept send whose record stops at an earlier one, as if the wallet had been
+ * asked for it: the device may have kept nothing of the steps after it. Nothing when it is known
+ * not to have gone (the account has sent too little since, or something else), or when the
+ * screen's probes name no such step. A node that fails to say how much the account has sent proves
+ * neither, so it is asked until it does, for as long as the screen is `here`.
+ */
+async function lastStep(intent: Intent, probes: Partial<Record<SendAction, KeptProbe>>, here: () => boolean): Promise<Intent | undefined> {
+  const action = (Object.keys(probes) as SendAction[]).find((one) => !READY.has(one));
+  if (intent.kind !== "tx" || !action || !intent.from || intent.nonce === undefined || intent.step >= intent.of - 1) return undefined;
+  const { hash: _hash, effect: _effect, ...known } = intent;
+  const last: Intent = { ...known, step: intent.of - 1, nonce: intent.nonce + intent.of - 1 - intent.step, action };
+  const client = clientOf(app.chain.id);
+  const sent = () => client.getTransactionCount({ address: last.from!, blockTag: "pending" }).catch(() => undefined);
+  let next = await sent();
+  while (next === undefined) {
+    if (!here()) return last;
+    await pause(ASK_AGAIN_MS)();
+    next = await sent();
+  }
+  return next > last.nonce! && (await lookAgain(client, last, probeFor(last, probes))) !== "over" ? last : undefined;
+}
+
 /** An action's probe, or one built from the kept intent (its `effect`) when the effect must match the send's own call. */
 export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefined };
+
+/** What the screen's probes look for of this send. */
+function probeFor(intent: Intent, probes: Partial<Record<SendAction, KeptProbe>>): Probe | undefined {
+  const kept = intent.action ? probes[intent.action] : undefined;
+  return typeof kept === "object" ? kept.ofIntent(intent) : kept;
+}
 
 /** Whether two records are of one send. */
 function sameSend(a: Intent | undefined, b: Intent): boolean {
@@ -110,15 +145,30 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     },
     [id],
   );
-  const probeOf = (intent: Intent): Probe | undefined => {
-    const kept = intent.action ? latest.current.probes[intent.action] : undefined;
-    return typeof kept === "object" ? kept.ofIntent(intent) : kept;
-  };
+  const probeOf = (intent: Intent): Probe | undefined => probeFor(intent, latest.current.probes);
+
+  /** Whether the screen is still there to be told. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   const settle = useCallback(
     async (intent: Intent, sent?: Probe): Promise<SendResult> => {
       const probe = sent ?? probeOf(intent);
       const result = await tx.resume(intent, { onIntent: keep, ...(probe ? { probe } : {}) });
+      // Landed with only a step before the last: it is not told as half done, and offered again, while the rest may have gone.
+      const last = result.ok && result.step < result.of - 1 ? await lastStep(intent, latest.current.probes, () => here.current) : undefined;
+      if (last) {
+        if (!here.current) return { ok: false, reason: "stopped", step: last.of - 1, sent: [], intent };
+        await keep(last);
+        setUnknown({});
+        const rest = await settle(last);
+        if (rest.ok || rest.reason !== "dropped") return rest;
+      }
       setLeaving(false);
       // Found by the last look, or known never to land: nothing was let go of.
       if (ends(result)) letGo.current = false;
@@ -153,7 +203,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     setUnknown(nobodyKnows(intent) ? {} : undefined);
     const result = await settle(intent);
     if (!live()) return;
-    await forget(intent, result);
+    await forget(left.current ?? intent, result);
     setUnknown(undefined);
     setHolding(false);
     latest.current.onResumed?.(result, intent);

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
-import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPublicClient, custom, getAddress, RpcRequestError, type Address, type Hex, type PublicClient } from "viem";
@@ -677,6 +677,152 @@ test("a store that never answers holds neither the button nor the send", async (
   await page.until(() => wallet.sends() === 1);
   expect(wallet.sends()).toBe(1);
   await page.close();
+});
+
+/** A tip of two steps, the permission and the tip itself, on a place of its own, whose effect the probe reads. */
+async function tipScreen() {
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const { useKeptSend } = await import("./useKeptSend");
+  let kept!: KeptSend;
+  const ended: string[] = [];
+  function Screen() {
+    kept = useKeptSend(`tip:${named}`, { approve: async () => undefined, tip: probe! }, (result) => void ended.push(result.ok ? `${result.step + 1} of ${result.of}` : result.reason));
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Screen />));
+  const until = async (so: () => boolean) => {
+    for (let n = 0; n < 500 && !so(); n++) await act(async () => Bun.sleep(10));
+  };
+  return { ended, until, kept: () => kept, act, close: () => act(async () => root.unmount()) };
+}
+
+describe("a send of two steps whose record on the device stops at the first", () => {
+  /** The permission is on the chain, and the device kept that and nothing after it. */
+  async function permitted() {
+    const fromBlock = chain.tip();
+    const hash = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    chain.mine();
+    await db.put("sends", { id: `tip:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 2, action: "approve", from: ME, nonce: 0, fromBlock, hash } });
+  }
+  let tipped: Hex | undefined;
+  beforeEach(() => {
+    tipped = undefined;
+    probe = async () => (tipped && (await chain.client.getTransactionReceipt({ hash: tipped }).catch(() => undefined)) ? tipped : undefined);
+  });
+
+  test("the second went out too: it is told as sent, and never offered again as if it had not", async () => {
+    await permitted();
+    tipped = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    chain.mine();
+    const tip = await tipScreen();
+    await tip.until(() => tip.ended.length > 0);
+    expect(tip.ended).toEqual(["2 of 2"]);
+    expect(await db.all("sends")).toEqual([]);
+    await tip.close();
+  });
+
+  test("the second still stands in a node's pool: the button is held until it lands", async () => {
+    await permitted();
+    blocks = false;
+    tipped = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    const tip = await tipScreen();
+    await tip.act(async () => Bun.sleep(200));
+    expect(tip.ended).toEqual([]);
+    expect(tip.kept().holding).toBe(true);
+    blocks = true;
+    await tip.until(() => tip.ended.length > 0);
+    expect(tip.ended).toEqual(["2 of 2"]);
+    await tip.close();
+  });
+
+  test("the second is lost from the pool: it may be let go of, and the next press is a new one", async () => {
+    await permitted();
+    blocks = false;
+    tipped = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    const tip = await tipScreen();
+    await tip.until(() => tip.kept().unknown);
+    chain.drop(tipped);
+    blocks = true;
+    await tip.until(() => tip.kept().stopWaiting !== undefined);
+    await tip.act(async () => tip.kept().stopWaiting!());
+    await tip.until(() => !tip.kept().holding);
+    expect(tip.ended).toEqual(["stopped"]);
+    expect(wallet.sends()).toBe(0);
+    await tip.act(async () => void tip.kept().send([call], { steps: [{ action: "tip", probe: probe! }] }));
+    await tip.until(() => wallet.sends() > 0);
+    expect(wallet.sends()).toBe(1);
+    await tip.close();
+  });
+
+  test("the second never went, whether or not the account sent something else since: said at once, and offered again", async () => {
+    await permitted();
+    const alone = await tipScreen();
+    await alone.until(() => alone.ended.length > 0);
+    expect(alone.ended).toEqual(["1 of 2"]);
+    await alone.close();
+
+    await db.put("sends", { id: `tip:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 2, action: "approve", from: ME, nonce: 0, fromBlock: 5, hash: (await chain.client.getBlock({ blockNumber: 6n })).transactions[0]! } });
+    chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    for (let n = 0; n < 20; n++) chain.mine();
+    const tip = chain.tip();
+    const beside = await tipScreen();
+    await beside.until(() => beside.ended.length > 0);
+    expect(beside.ended).toEqual(["1 of 2"]);
+    // Without the ten blocks a send whose fate is not known is waited for.
+    expect(chain.tip() - tip).toBeLessThan(10);
+    await beside.close();
+  });
+
+  /** No node answers for the account's next nonce, `times` times over; everything else is answered. */
+  function countFails(times: number) {
+    let left = times;
+    const request = async (args: { method: string; params?: unknown }) => {
+      if (args.method === "eth_getTransactionCount" && (args.params as unknown[])[1] === "pending" && left-- > 0) throw new TypeError("Failed to fetch");
+      return chain.request(args);
+    };
+    client = createPublicClient({ chain: foundry, transport: custom({ request }, { retryCount: 0 }) }) as PublicClient;
+  }
+
+  test("a node fails to say how much the account has sent: it is asked again, and the second is neither made up nor missed", async () => {
+    await permitted();
+    countFails(1);
+    const never = await tipScreen();
+    await never.until(() => never.ended.length > 0);
+    expect(never.ended).toEqual(["1 of 2"]);
+    expect(await db.all("sends")).toEqual([]);
+    await never.close();
+
+    const fromBlock = chain.tip();
+    const hash = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    chain.mine();
+    await db.put("sends", { id: `tip:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 2, action: "approve", from: ME, nonce: 1, fromBlock, hash } });
+    tipped = chain.broadcast({ from: ME, to: call.to, data: "0x" });
+    chain.mine();
+    countFails(1);
+    const went = await tipScreen();
+    await went.until(() => went.ended.length > 0);
+    expect(went.ended).toEqual(["2 of 2"]);
+    await went.close();
+  });
+
+  test("closed while no node says it: the record stays as it was, and the next visit finds the truth", async () => {
+    await permitted();
+    countFails(Infinity);
+    const shut = await tipScreen();
+    await shut.act(async () => Bun.sleep(300));
+    expect(shut.ended).toEqual([]);
+    expect(shut.kept().holding).toBe(true);
+    await shut.close();
+    await Bun.sleep(1_200);
+    expect((await db.all("sends")).map(({ intent }) => intent)).toMatchObject([{ step: 0, action: "approve", nonce: 0 }]);
+    client = chain.client;
+    const again = await tipScreen();
+    await again.until(() => again.ended.length > 0);
+    expect(again.ended).toEqual(["1 of 2"]);
+    await again.close();
+  });
 });
 
 test("Stop waiting for money that can go twice sends the person to their balance first, and promises no later look", async () => {
