@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
+import { picture } from "../map/lib/picture.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 
 const BASE = "https://example.org/blob/main/";
@@ -98,5 +99,27 @@ describe("the map's checks find", () => {
     expect([...importEdges(root, model({ elements }), files)]).toEqual(["a.screen -> a.chain"]);
     const relations = { r: { source: { model: "a.chain" }, target: { model: "a.screen" } } } as unknown as Export["relations"];
     expect(unbacked(root, model({ elements, relations }), files)).toEqual(["a.chain → a.screen: no file of the first imports a file of the second; the import goes the other way"]);
+  });
+});
+
+describe("the words of an arrow", () => {
+  const view = (length: number, frame?: number): View => {
+    const box = (id: string, x: number) => ({ ...node(id), x, y: 0, width: 200, height: 100 });
+    const nodes = [box("a", 0), box("b", 200 + length)] as ViewNode[];
+    if (frame !== undefined) nodes.push({ ...node("frame"), children: ["b", "c"], x: 200 + frame, y: -50, width: 600, height: 200 } as unknown as ViewNode);
+    const points = [[200, 50], [200 + length, 50]];
+    return { _type: "element", id: "v", title: "V?", bounds: { x: 0, y: -60, width: 1000, height: 260 }, nodes, edges: [{ id: "e", source: "a", target: "b", label: "opens", points }] } as unknown as View;
+  };
+  const words = (of: View) => picture(of).arrows[0]!.label!;
+  const line = (50 + 60) * 0.9 + 12;
+
+  test("stand on a long arrow, and beside a short one, which they would hide", () => {
+    expect(words(view(300)).y).toBeCloseTo(line);
+    expect(Math.abs(words(view(60)).y - line)).toBeGreaterThanOrEqual(10);
+  });
+
+  test("are not cut by the side of a frame the arrow goes into", () => {
+    const side = (200 + 150) * 0.9 + 12;
+    expect(Math.abs(words(view(300, 150)).x - side)).toBeGreaterThan(23);
   });
 });

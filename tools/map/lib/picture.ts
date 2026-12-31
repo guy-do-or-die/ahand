@@ -80,6 +80,8 @@ function framed(node: ViewNode, view: View): boolean {
 }
 
 export function picture(view: View): Picture {
+  const width = Math.ceil(view.bounds.width * SCALE + PAD * 2);
+  const height = Math.ceil(view.bounds.height * SCALE + PAD * 2);
   const move = (x: number, y: number): Point => [(x - view.bounds.x) * SCALE + PAD, (y - view.bounds.y) * SCALE + PAD];
   const place = (node: ViewNode): Placed => {
     const [x, y] = move(node.x, node.y);
@@ -88,6 +90,8 @@ export function picture(view: View): Picture {
   const groups = view.nodes.filter((node) => framed(node, view)).map(place);
   const boxes = view.nodes.filter((node) => node.children.length === 0).map(place);
   const titles = groups.map(({ node, box }): Box => ({ x: box.x + 10, y: box.y + 4, width: node.title.length * 7.5 + 12, height: 24 }));
+  const sides = groups.flatMap(({ box }) => [box.x, box.x + box.width].map((x): Box => ({ x, y: box.y, width: 0, height: box.height })));
+  const brims = groups.flatMap(({ box }) => [box.y, box.y + box.height].map((y): Box => ({ x: box.x, y, width: box.width, height: 0 })));
 
   const lines = view.edges.map((edge) => {
     const points = edge.points.map(([x, y]) => move(x, y));
@@ -103,9 +107,16 @@ export function picture(view: View): Picture {
     const taken = [...labels.values()];
     const cost = (x: number, y: number, fromMiddle: number) => {
       const own = pill(words, x, y);
-      const hits = boxes.filter(({ box }) => meets(own, box, 3)).length + taken.filter((other) => meets(own, other, 3)).length;
-      const crossing = lines.filter((other) => other !== one && other.line.some(([px, py]) => px > own.x - 2 && px < own.x + own.width + 2 && py > own.y - 1 && py < own.y + own.height + 1)).length;
-      return fromMiddle * 60 + hits * 1000 + titles.filter((title) => meets(own, title, 0)).length * 200 + crossing * 45;
+      const outside = own.x < 2 || own.y < 2 || own.x + own.width > width - 2 || own.y + own.height > height - 2;
+      const hits = boxes.filter(({ box }) => meets(own, box, 3)).length + taken.filter((other) => meets(own, other, 3)).length + (outside ? 1 : 0);
+      const within = (gap: number) => ([px, py]: Point) => px > own.x - gap && px < own.x + own.width + gap && py > own.y - gap && py < own.y + own.height + gap;
+      const others = lines.filter((other) => other !== one);
+      const crossing = others.filter((other) => other.line.some(within(1))).length;
+      const close = others.filter((other) => other.line.some(within(7))).length;
+      const frames = sides.filter((side) => meets(own, side, 0)).length * 70 + brims.filter((brim) => meets(own, brim, 0)).length * 25;
+      // Words over most of a short arrow leave nothing of it to see.
+      const covered = one.line.filter(within(0)).length / one.line.length;
+      return fromMiddle * 60 + hits * 1000 + titles.filter((title) => meets(own, title, 0)).length * 200 + crossing * 45 + close * 20 + frames + Math.max(0, covered - 0.5) * 400;
     };
     const total = one.far.at(-1)!;
     let best = { cost: Number.POSITIVE_INFINITY, x: 0, y: 0 };
@@ -148,5 +159,5 @@ export function picture(view: View): Picture {
         ...(box ? { label: { x: box.x + box.width / 2, y: box.y + box.height / 2 } } : {}),
       };
     });
-  return { width: Math.ceil(view.bounds.width * SCALE + PAD * 2), height: Math.ceil(view.bounds.height * SCALE + PAD * 2), groups, boxes, arrows };
+  return { width, height, groups, boxes, arrows };
 }

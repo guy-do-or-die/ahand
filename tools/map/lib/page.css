@@ -59,6 +59,10 @@ small {
   font-weight: 400;
   color: var(--muted);
 }
+/* The contents, a filtered row or group: gone, whatever way it is laid out. */
+[hidden] {
+  display: none !important;
+}
 h1,
 h2,
 h3 {
