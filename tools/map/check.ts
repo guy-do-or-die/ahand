@@ -9,7 +9,8 @@
  *
  * Exit code 1 when something is wrong. The checks that need no LikeC4 also run in `bun run test:docs`.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -17,7 +18,7 @@ import { build } from "./build.ts";
 import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
 import { load, MAP_DIR, ROOT } from "./lib/project.ts";
 import { readConfig } from "./lib/render.ts";
-import { budgets, leaks, missingPaths, peoplePages, peopleWords, privateStrings, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
+import { brokenLinks, budgets, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--extra");
@@ -30,11 +31,12 @@ const say = (title: string, found: string[], into = errors) => into.push(...foun
 
 const open = load();
 const full = extra ? load(extra) : open;
-const entries = readConfig(MAP_DIR, extra).entries.map((entry) => entry.id);
-const report = budgets(full, entries);
+const config = readConfig(MAP_DIR, extra);
+const report = budgets(full, config.entries.map((entry) => entry.id));
 say("view", report.errors);
 say("view", report.warnings, warnings);
 say("path", missingPaths(ROOT, MAP_DIR));
+say("link", brokenLinks(MAP_DIR, Object.values(readConfig(MAP_DIR).linkBases).map((base) => [base, ROOT])));
 say("coverage", uncovered(ROOT, MAP_DIR));
 say("address", unknownAddresses(ROOT, MAP_DIR));
 say("command", unknownCommands(ROOT, MAP_DIR));
@@ -45,11 +47,29 @@ say("people's words", peopleWords(open));
 say("people's page", peoplePages(extra));
 say("never shown", unshown(open), warnings);
 
+/** Words another folder's `map.json` keeps off the public page: `"neverPublic": ["…"]`. */
+let kept: string[] = [];
+if (extra) {
+  const theirs = spawnSync("git", ["-C", extra, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim() || extra;
+  const own = Object.keys(config.linkBases).filter((key) => !(key in readConfig(MAP_DIR).linkBases));
+  say("path", [...missingPaths(ROOT, extra), ...(own.length ? missingPaths(theirs, extra, own) : [])]);
+  say("link", brokenLinks(extra, Object.entries(config.linkBases).map(([key, base]) => [base, own.includes(key) ? theirs : ROOT])));
+  say("address", unknownAddresses(ROOT, extra));
+  say("command", unknownCommands(ROOT, extra));
+  const file = join(extra, "map.json");
+  if (existsSync(file)) kept = (JSON.parse(readFileSync(file, "utf8")) as { neverPublic?: string[] }).neverPublic ?? [];
+}
+
 const out = mkdtempSync(join(tmpdir(), "ahand-map-check-"));
 try {
   const html = build({ model: open, out });
   say("public page", leaks(html));
-  if (extra) say("public page holds a private string", privateStrings(full, open).filter((value) => html.includes(value)));
+  if (extra) {
+    say("public page holds a private string", [...kept, ...privateStrings(full, open)].filter((value) => html.toLowerCase().includes(value.toLowerCase())));
+    const theirs = mkdtempSync(join(tmpdir(), "ahand-map-check-"));
+    say("private page", leaks(build({ model: full, extra, out: theirs }), SECRETS));
+    rmSync(theirs, { recursive: true, force: true });
+  }
   if (shots) {
     const { shoot, findings } = await import("./shots.ts");
     const pictures = extra ? mkdtempSync(join(tmpdir(), "ahand-map-full-")) : out;

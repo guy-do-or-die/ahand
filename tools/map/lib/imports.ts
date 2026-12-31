@@ -46,8 +46,8 @@ export function importEdges(root: string, model: Export, files = tracked(root)):
 }
 
 /** Arrows between two parts of the same app or package that no import stands behind; `#runtime` ones happen while aHand runs. */
-export function unbacked(root: string, model: Export): string[] {
-  const edges = importEdges(root, model);
+export function unbacked(root: string, model: Export, files = tracked(root)): string[] {
+  const edges = importEdges(root, model, files);
   const parent = (id: string) => id.slice(0, id.lastIndexOf("."));
   const inside = (id: string) => model.elements[id]?.kind === "component";
   return relations(model)

@@ -54,6 +54,8 @@ export interface Entry {
   details?: boolean;
   strings?: Partial<Strings>;
   kinds?: Record<string, string>;
+  tags?: Record<string, string>;
+  levels?: Record<string, string>;
 }
 
 export interface Config {
@@ -233,8 +235,9 @@ class Renderer {
   }
 
   /** Tags worth reading on a box; an amber fill already says `money`. */
-  private badges(tags: readonly string[]): string {
-    return tags.filter((tag) => tag !== "money" && this.config.tags[tag]).map((tag) => `<span class="badge">${esc(this.config.tags[tag]!)}</span>`).join("");
+  private badges(tags: readonly string[], entry: string): string {
+    const words = { ...this.config.tags, ...this.entry(entry).tags };
+    return tags.filter((tag) => tag !== "money" && words[tag]).map((tag) => `<span class="badge">${esc(words[tag]!)}</span>`).join("");
   }
 
   // ---- Boxes ----
@@ -251,7 +254,7 @@ class Renderer {
     const s = this.strings(item.entry);
     return (
       `<div class="box k-${esc(kind)}${tags.map((tag) => ` t-${esc(tag)}`).join("")}${extra}" style="${style}" data-el="${esc(elementOf(node))}">` +
-      `<span class="kind">${esc(this.kind(kind, item.entry))}${this.badges(tags)}${technology ? ` <i>${esc(technology)}</i>` : ""}</span>` +
+      `<span class="kind">${esc(this.kind(kind, item.entry))}${this.badges(tags, item.entry)}${technology ? ` <i>${esc(technology)}</i>` : ""}</span>` +
       `<span class="name">${esc(node.title)}</span>` +
       `<span class="sum">${esc(text(node.description) || text(element?.summary))}</span>` +
       (kind === "person" ? PERSON : "") +
@@ -278,7 +281,7 @@ class Renderer {
       facts.push([s.also, this.of(item.entry).filter((other) => other.id !== item.id && (this.shownIn.get(id) ?? []).includes(other)).map((other) => this.link(other)).join("<br>"), "also"]);
     }
     return (
-      `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [])}</h3>` +
+      `<li data-row="${esc(id)}"><h3>${esc(node.title)} <small>${esc(this.kind(kind, item.entry))}${technology && details ? ` · ${esc(technology)}` : ""}</small>${this.badges(element?.tags ?? [], item.entry)}</h3>` +
       `<p>${esc(text(node.description) || text(element?.summary))}</p>` +
       // The longer text belongs to the model; a view that renames an element keeps its own words.
       (details && element && node.title === element.title && text(element.description) ? this.markdown(text(element.description)) : "") +
@@ -353,7 +356,8 @@ class Renderer {
   private crumb(item: Item): string {
     if (!this.entry(item.entry).details) return "";
     const s = this.strings(item.entry);
-    const level = "view" in item ? (this.config.levels[item.view._type] ?? Object.entries(this.config.levels).find(([tag]) => item.view.tags?.includes(tag))?.[1]) : undefined;
+    const levels = { ...this.config.levels, ...this.entry(item.entry).levels };
+    const level = "view" in item ? (levels[item.view._type] ?? Object.entries(levels).find(([tag]) => item.view.tags?.includes(tag))?.[1]) : undefined;
     const up = "view" in item ? this.up(item) : undefined;
     return `<p class="crumb">${[item.group && esc(item.group), level && esc(level), up && `<a href="#${esc(up.id)}" title="${esc(s.up)}">↑ ${esc(up.title)}</a>`].filter(Boolean).join(" <span>·</span> ")}</p>`;
   }
@@ -409,7 +413,7 @@ class Renderer {
   }
 
   private name(element: Element, entry: string): string {
-    return `<strong>${esc(element.title)}</strong> <small>${esc(this.kind(element.kind, entry))}</small>${this.badges(element.tags ?? [])}`;
+    return `<strong>${esc(element.title)}</strong> <small>${esc(this.kind(element.kind, entry))}</small>${this.badges(element.tags ?? [], entry)}`;
   }
 
   /** Every part this entry shows that says what its loss stops. */

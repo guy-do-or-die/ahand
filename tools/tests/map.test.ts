@@ -1,0 +1,92 @@
+/**
+ * The map's checks (tools/map/lib) on a small made-up repository: each finds what it is there to
+ * find. A check that cannot fail says nothing about the real map.
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
+import { importEdges, unbacked } from "../map/lib/imports.ts";
+import { bannedWords, brokenLinks, budgets, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
+
+const BASE = "https://example.org/blob/main/";
+const FILES: Record<string, string> = {
+  "package.json": '{ "scripts": { "check": "x", "test:web": "x" } }',
+  "apps/web/src/screen.ts": 'import { read } from "./chain.js";\nread();\n',
+  "apps/web/src/chain.ts": "export const read = () => 0;\n",
+  "apps/new/index.ts": "",
+  "contracts/deployments/1.json": '{ "core": "0x1111111111111111111111111111111111111111" }',
+  "docs/a.md": "# A\n",
+  "docs/map/excluded.txt": "docs # the map is in it\ngone # it was here\ntools\n",
+  "docs/map/pages/p.md": `Run \`bun run check\`, then \`bun run nothing\`, then \`bun gone.ts\`. [Good](${BASE}docs/a.md) and [bad](${BASE}docs/b.md).\n0x2222222222222222222222222222222222222222 0x1111111111111111111111111111111111111111\n`,
+  "docs/map/model/m.c4": "code 'apps/web'\nowns ['apps/web/src/chain.ts', 'apps/web/src/lost.ts']\n// code 'only/said'\nlink ../../a.md 'A'\nlink ../../c.md 'C'\n",
+};
+
+let root = "";
+let map = "";
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), "ahand-map-test-"));
+  map = join(root, "docs/map");
+  for (const [path, body] of Object.entries(FILES)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), body);
+  }
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const element = (id: string, code: string): Element => ({ id, kind: "component", title: id, metadata: { code } }) as unknown as Element;
+const node = (id: string): ViewNode => ({ id, title: id, kind: "component", children: [], x: 0, y: 0, width: 200, height: 100 }) as unknown as ViewNode;
+const model = (over: Partial<Export>): Export => ({ elements: {}, relations: {}, views: {}, ...over }) as Export;
+
+describe("the map's checks find", () => {
+  test("a path that is gone, and not one that only a comment names", () => {
+    expect(missingPaths(root, map)).toEqual(["model/m.c4: owns 'apps/web/src/lost.ts' does not exist"]);
+  });
+
+  test("a link that leads nowhere, in a view and in a page", () => {
+    expect(brokenLinks(map, [[BASE, root]])).toEqual(["model/m.c4: ../../c.md does not exist", `pages/p.md: ${BASE}docs/b.md does not exist`]);
+  });
+
+  test("a part of the repository on no box, and an exclusion that is gone or gives no reason", () => {
+    const found = uncovered(root, map).join("\n");
+    expect(found).toContain("apps/new is on no box");
+    expect(found).not.toContain("apps/web is on no box");
+    expect(found).toContain("excluded.txt: gone does not exist");
+    expect(found).toContain("excluded.txt: tools");
+  });
+
+  test("a command that is no script and names no file, and an address in no record", () => {
+    expect(unknownCommands(root, map)).toEqual(["pages/p.md: `bun run nothing` is no script", "pages/p.md: `bun gone.ts` names no file"]);
+    expect(unknownAddresses(root, map)).toEqual(["pages/p.md: 0x2222222222222222222222222222222222222222 is in no deployment record"]);
+  });
+
+  test("a word people do not see on the screens, as a word", () => {
+    expect(bannedWords("Your wallets and a signal, designed safely")).toEqual(["wallet"]);
+  });
+
+  test("what a page must not hold, and not in a font's letters", () => {
+    expect(leaks("on 10.1.2.3")).toEqual(["an IP address: 10.1.2.3"]);
+    expect(leaks("see /home/someone/x")).toHaveLength(1);
+    expect(leaks("write to a.b@example.com")).toHaveLength(1);
+    expect(leaks(`0x${"ab".repeat(32)}`, SECRETS)).toHaveLength(1);
+    expect(leaks("https://rpc.example/?apikey=0123456789", SECRETS)).toHaveLength(1);
+    expect(leaks("url(data:font/woff2;base64,sk-abcdefghijklmnopqrstuvwx) 1.62.0")).toEqual([]);
+  });
+
+  test("a picture over its budget, a title that asks nothing and an arrow with no words", () => {
+    const nodes = Array.from({ length: 16 }, (_, i) => node(`n${i}`));
+    const view = { id: "v", _type: "element", title: "Group / The parts", tags: ["dev"], description: { txt: "All." }, nodes, edges: [{ source: "n0", target: "n1", label: "[...]" }], bounds: { width: 1300, height: 100 } } as unknown as View;
+    const found = budgets(model({ views: { v: view } }), ["dev"]).errors.join("\n");
+    for (const words of ["16 boxes", "1300 px wide", 'ending with "?"', "merges several relations"]) expect(found).toContain(words);
+  });
+
+  test("an arrow no import stands behind, and one that points the wrong way", () => {
+    const elements = { "a.screen": element("a.screen", "apps/web/src/screen.ts"), "a.chain": element("a.chain", "apps/web/src/chain.ts") };
+    const files = ["apps/web/src/screen.ts", "apps/web/src/chain.ts"];
+    expect([...importEdges(root, model({ elements }), files)]).toEqual(["a.screen -> a.chain"]);
+    const relations = { r: { source: { model: "a.chain" }, target: { model: "a.screen" } } } as unknown as Export["relations"];
+    expect(unbacked(root, model({ elements, relations }), files)).toEqual(["a.chain → a.screen: no file of the first imports a file of the second; the import goes the other way"]);
+  });
+});

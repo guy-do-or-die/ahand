@@ -3,7 +3,7 @@
  * those that need the laid-out views run in `bun tools/map/check.ts`, which installs LikeC4.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { type Element, type Export, type View, heading, list, text } from "./export.ts";
 import { pages } from "./project.ts";
@@ -31,21 +31,24 @@ export const BUDGET = {
 /** The words the app never shows people (the words guard), and Core's name, which is for the lens. */
 export const PEOPLE_BANNED = ["wallet", "gas", "transaction", "sign", "escrow", "custody", "donation", "bounty", "fee", "pot", "pocket", "hop", "recipient", "safe", "core"] as const;
 
+/** `code` and `docs` are shown; `owns` names the rest of a part's files; `notes` are a step's. */
+const PATHS = ["code", "docs", "owns", "notes"] as const;
+
 export interface Claim {
   file: string;
-  /** `code` and `docs` are shown; `owns` names the rest of a part's files; `notes` are a step's. */
-  key: "code" | "docs" | "owns" | "notes";
+  key: string;
   path: string;
 }
 
-/** Every path the sources name. */
-export function claims(dir: string): Claim[] {
+/** Every path the sources name under these keys. */
+export function claims(dir: string, keys: readonly string[] = PATHS): Claim[] {
   const out: Claim[] = [];
+  const named = new RegExp(`\\b(${keys.join("|")})\\s+(\\[[^\\]]*\\]|'[^']*'|"[^"]*")`, "g");
   for (const file of sourceFiles(dir)) {
     const body = readFileSync(join(dir, file), "utf8").replace(/^\s*\/\/.*$/gm, "");
-    for (const [, key, value] of body.matchAll(/\b(code|docs|owns|notes)\s+(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
+    for (const [, key, value] of body.matchAll(named)) {
       for (const [, single, double] of value!.matchAll(/'([^']*)'|"([^"]*)"/g)) {
-        for (const path of (single ?? double)!.split(/\s+/).filter(Boolean)) out.push({ file, key: key as Claim["key"], path });
+        for (const path of (single ?? double)!.split(/\s+/).filter(Boolean)) out.push({ file, key: key!, path });
       }
     }
   }
@@ -62,10 +65,27 @@ export function sourceFiles(dir: string, at = ""): string[] {
   });
 }
 
-export function missingPaths(root: string, dir: string): string[] {
-  return claims(dir)
+export function missingPaths(root: string, dir: string, keys?: readonly string[]): string[] {
+  return claims(dir, keys)
     .filter((claim) => !existsSync(join(root, claim.path.replace(/[#:].*$/, ""))))
     .map((claim) => `${claim.file}: ${claim.key} '${claim.path}' does not exist`);
+}
+
+/** The links of the views (`link … 'words'`), and every address that starts as one of `bases` does: each must lead to a file. */
+export function brokenLinks(dir: string, bases: readonly (readonly [base: string, root: string])[]): string[] {
+  const out: string[] = [];
+  const missing = (file: string, link: string, path: string) => {
+    if (!existsSync(path.replace(/#.*$/, ""))) out.push(`${file}: ${link} does not exist`);
+  };
+  for (const file of sourceFiles(dir)) {
+    const body = readFileSync(join(dir, file), "utf8");
+    if (file.endsWith(".c4")) for (const [, link] of body.matchAll(/^\s*link\s+(\.[^\s']*)/gm)) missing(file, link!, resolve(dir, dirname(file), link!));
+    for (const [link] of body.matchAll(/https:\/\/[^\s'"<>)\]]+/g)) {
+      const at = bases.find(([base]) => link.startsWith(base));
+      if (at) missing(file, link, join(at[1], decodeURI(link.slice(at[0].length))));
+    }
+  }
+  return out;
 }
 
 /** The parts of the repository the map must show (or `excluded.txt` must name, with a reason). */
@@ -246,17 +266,26 @@ export function unshown(model: Export): string[] {
     .map((element) => element.id);
 }
 
-/** What a public page must never carry. */
+/** What no page may carry, the private one neither. */
+export const SECRETS: [string, RegExp][] = [
+  ["a private key or a hash as long as one", /\b0x[0-9a-f]{64}\b/i],
+  ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bnsec1[0-9a-z]{20,}/],
+  ["an access key", /\bsk-[\w-]{16,}|\bgh[oprsu]_[A-Za-z0-9]{20,}|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[\w-]{20,}\.[\w-]{20,}/],
+  ["an access key in an address", /[?&](?:api_?key|key|token|secret|access_token)=[\w-]{8,}/i],
+];
+
+/** What the public page must not carry besides. */
 export const LEAKS: [string, RegExp][] = [
+  ...SECRETS,
   ["an IP address", /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/],
   ["a home folder", /\/(?:home|Users)\/[a-z_][\w.-]*/i],
   ["an e-mail address", /[\w.+-]+@[a-z0-9-]+\.(?:com|org|net|io|dev|in|xyz)\b/i],
 ];
 
-export function leaks(page: string): string[] {
+export function leaks(page: string, of = LEAKS): string[] {
   // A font carried as data is base64: its letters can look like anything.
   const readable = page.replace(/url\(data:[^)]*\)/g, "url()");
-  return LEAKS.flatMap(([what, pattern]) => {
+  return of.flatMap(([what, pattern]) => {
     const found = pattern.exec(readable);
     return found ? [`${what}: ${found[0]}`] : [];
   });
