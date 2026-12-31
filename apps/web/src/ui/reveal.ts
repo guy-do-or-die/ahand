@@ -38,10 +38,14 @@ function scrolls(element: Element): boolean {
   return (overflow === "auto" || overflow === "scroll" || overflow === "overlay") && element.scrollHeight > element.clientHeight;
 }
 
-/** The box `element` scrolls in: its nearest ancestor that scrolls now, else the document. */
+/**
+ * The box `element` scrolls in: its nearest ancestor that scrolls now, else the document. A box
+ * fixed to the window (a sheet) is the end of the way even while what it holds fits: the page
+ * under it is not what the reader is in, and moving it would leave it elsewhere once the sheet shuts.
+ */
 export function scrollerOf(element: Element): Element {
   for (let at = element.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
-    if (scrolls(at)) return at;
+    if (scrolls(at) || getComputedStyle(at).position === "fixed") return at;
   }
   return document.scrollingElement ?? document.documentElement;
 }
@@ -153,6 +157,34 @@ function afterMove(scroller: Element, smooth: boolean, then: () => void): void {
   if (smooth) target.addEventListener("scrollend", end, { once: true });
 }
 
+/** How long a page in sections may take to reach its piece before a reveal waiting on it gives up. */
+const SECTIONS_MS = 1500;
+
+/**
+ * Calls `then` once the window's move to a piece of a page in sections has ended (`ah-moving` is
+ * taken off), unless the reader moved the page in the meantime or it took longer than it may.
+ */
+function afterSections(then: () => void): void {
+  const root = document.documentElement;
+  let left = false;
+  const leave = () => void (left = true);
+  const end = () => {
+    clearTimeout(timer);
+    watch.disconnect();
+    for (const input of READER_INPUTS) window.removeEventListener(input, leave, { capture: true });
+    if (!left) requestAnimationFrame(then);
+  };
+  const watch = new MutationObserver(() => {
+    if (!root.classList.contains("ah-moving")) end();
+  });
+  watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+  const timer = setTimeout(() => {
+    left = true;
+    end();
+  }, SECTIONS_MS);
+  for (const input of READER_INPUTS) window.addEventListener(input, leave, { capture: true, once: true, passive: true });
+}
+
 /**
  * Moves the page so that `body`, opened by a press on `head`, is in view (see `plan`). What the
  * move itself brings is known only once it has been made: a strip that pins over a page once its
@@ -164,8 +196,14 @@ export function reveal(head: Element, body: Element, { smooth }: { smooth: boole
   const scroller = scrollerOf(body);
   // A page in sections takes a press inside one to that piece itself (ui/Sectioned.tsx `move`,
   // `ah-moving`): while it goes there, that is the one move, or the two glides would fight and the
-  // page stop between them, to jump to the piece at the next press.
-  if (isRoot(scroller) && !ownGlide && document.documentElement.classList.contains("ah-moving")) return;
+  // page stop between them, to jump to the piece at the next press. Once it is there, what opened
+  // is looked at from where the page then stands.
+  if (isRoot(scroller) && !ownGlide && document.documentElement.classList.contains("ah-moving")) {
+    afterSections(() => {
+      if (head.isConnected && body.isConnected && !document.documentElement.classList.contains("ah-moving")) reveal(head, body, { smooth });
+    });
+    return;
+  }
   const by = planned(head, body, scroller);
   if (by === 0) return;
   move(scroller, by, smooth);
