@@ -4,7 +4,7 @@ import { getAddress, type Address, type Hex, type PublicClient, type Transaction
 import { generatePrivateKey } from "viem/accounts";
 
 import { clientOf } from "../../chain";
-import { publicClientOf } from "../../chain/clients";
+import { publicClientOf, WATCH_TIMING } from "../../chain/clients";
 import { config } from "../../config";
 import { listingOf, type Comment } from "../../lists";
 import { all, deviceClock, forHand, handKey, put, remove, type WhyKept } from "../../store/db";
@@ -84,8 +84,10 @@ function remember(hand: WhyHand, keys: WhyKeys): WhyKeys {
  */
 export async function inTurn<T>(clients: readonly PublicClient[], read: (client: PublicClient) => Promise<T>, last: { at: number } = { at: 0 }): Promise<T> {
   let failed: unknown;
+  // Another read may move `last` meanwhile: this one goes round from where it began.
+  const from = last.at;
   for (let step = 0; step < clients.length; step++) {
-    const at = (last.at + step) % clients.length;
+    const at = (from + step) % clients.length;
     try {
       const out = await read(clients[at]!);
       last.at = at;
@@ -97,21 +99,29 @@ export async function inTurn<T>(clients: readonly PublicClient[], read: (client:
   throw failed;
 }
 
-/** One client for each RPC of the build's chain, by itself, made on first use. */
-let singles: PublicClient[] | undefined;
-/** The RPC that last served Signals' past state. */
+/**
+ * One client for each RPC of the build's chain, by itself, made on first use: with the short wait
+ * of the chain's other reads, so a node that takes a request and says nothing gives way to the
+ * next, and with the usual wait and retries, for a node that is only slow and the only one that
+ * keeps the past.
+ */
+let singles: { short: PublicClient[]; long: PublicClient[] } | undefined;
+/** The RPC that last served Signals' past state, whichever wait it was given. */
 const pastState = { at: 0 };
 
 /**
  * The Downs put on `account` (`findDownsOn`), read through each RPC of the chain in turn until one
- * keeps the past state it needs, beginning with the one that kept it last.
+ * keeps the past state it needs, beginning with the one that kept it last. Every look gives each a
+ * short wait first, so a node that was slow once and then falls silent does not hold the next one.
  */
 function downsFound(chainId: number, account: Address): Promise<DownLog[]> {
   const signals = config.signals!;
   const range = signals.fromBlock === undefined ? {} : { fromBlock: BigInt(signals.fromBlock) };
   if (chainId !== config.chain.id || config.chain.rpcUrls.length < 2) return findDownsOn(clientOf(chainId), signals.address, account, range);
-  singles ??= config.chain.rpcUrls.map((url) => publicClientOf({ ...config.chain, rpcUrls: [url] }));
-  return inTurn(singles, (client) => findDownsOn(client, signals.address, account, range), pastState);
+  const alone = config.chain.rpcUrls.map((url) => ({ ...config.chain, rpcUrls: [url] }));
+  const { short, long } = (singles ??= { short: alone.map((one) => publicClientOf(one, { ...WATCH_TIMING, retryCount: 0 })), long: alone.map((one) => publicClientOf(one)) });
+  const read = (client: PublicClient) => findDownsOn(client, signals.address, account, range);
+  return inTurn(short, read, pastState).catch(() => inTurn(long, read, pastState));
 }
 
 /**

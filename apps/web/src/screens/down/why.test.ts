@@ -106,4 +106,17 @@ describe("a read of past state", () => {
     expect(asked).toEqual(["b"]);
     await expect(inTurn(clients, () => Promise.reject(new Error("none")), last)).rejects.toThrow("none");
   });
+
+  test("asks each RPC once, though another read finds the one that answers meanwhile", async () => {
+    const asked: string[] = [];
+    const last = { at: 0 };
+    const out = await inTurn(["a", "b"] as unknown as PublicClient[], async (client) => {
+      asked.push(client as unknown as string);
+      if (client === ("b" as unknown)) return 7;
+      last.at = 1;
+      throw new Error("silent");
+    }, last);
+    expect(out).toBe(7);
+    expect(asked).toEqual(["a", "b"]);
+  });
 });
