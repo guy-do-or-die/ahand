@@ -21,9 +21,15 @@ const ru: Record<string, string> = {
   Before: "Раньше",
   Next: "Дальше",
   English: "Русский",
+  "How to read the pictures": "Как читать картинки",
+  "what the box at the tail does with the box at the head": "что тот, от кого идёт стрелка, делает с тем, к кому она ведёт",
   person: "участник",
+  "someone who uses aHand, or an agent acting for them": "тот, кто пользуется aHand, или агент, который действует за него",
+  "aHand itself, in a browser": "сам aHand, в браузере",
   "the contract": "контракт",
+  "holds rewards": "держит награды",
   "outside the site": "вне сайта",
+  "works apart from the site": "работает отдельно от сайта",
 
   // Who and what stands in the pictures
   Raiser: "Поднявший руку",

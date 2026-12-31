@@ -10,7 +10,7 @@ import type { Config, Entry, Item, Strings } from "./render.ts";
 export type Catalogue = Record<string, string>;
 
 /** The page's own words that an entry without `details` shows. */
-const SHOWN = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "language"] as const satisfies readonly (keyof Strings)[];
+const SHOWN = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "language"] as const satisfies readonly (keyof Strings)[];
 
 export interface Translation {
   entry: Entry;
@@ -74,7 +74,10 @@ export function translated(from: Entry, lang: string, catalogue: Catalogue, all:
   const boxes = own.flatMap((item) => ("view" in item ? item.view.nodes.filter((node) => node.children.length === 0) : []));
   const elements = boxes.map((node) => model.elements[node.modelRef ?? node.id]);
   const kinds = new Set(boxes.map((node, at) => elements[at]?.kind ?? node.kind));
-  const tags = new Set(elements.flatMap((element) => element?.tags ?? []).filter((tag) => tag !== "money" && config.tags[tag]));
+  const tags = new Set(elements.flatMap((element) => element?.tags ?? []).filter((tag) => config.tags[tag]));
+  // The key names what holds money by its tag, the rest by their kind.
+  const meant = new Set(boxes.flatMap((node, at) => (elements[at]?.tags?.includes("money") ? [] : [elements[at]?.kind ?? node.kind])));
+  const means = (kind: string) => from.means?.[kind] ?? config.kinds[kind]?.means;
   const entry: Entry = {
     id,
     lang,
@@ -83,8 +86,9 @@ export function translated(from: Entry, lang: string, catalogue: Catalogue, all:
     lead: say(from.lead),
     read: Object.fromEntries(Object.entries(from.read ?? {}).map(([name, url]) => [say(name), url])),
     kinds: Object.fromEntries([...kinds].map((kind) => [kind, say(from.kinds?.[kind] ?? config.kinds[kind]?.name ?? kind)])),
-    tags: Object.fromEntries([...tags].map((tag) => [tag, say(config.tags[tag]!)])),
-    strings: Object.fromEntries(SHOWN.map((key) => [key, say(config.strings[key])])),
+    means: Object.fromEntries([...meant].filter(means).map((kind) => [kind, say(means(kind)!)])),
+    tags: Object.fromEntries([...tags].map((tag) => [tag, say(from.tags?.[tag] ?? config.tags[tag]!)])),
+    strings: Object.fromEntries(SHOWN.map((key) => [key, say(from.strings?.[key] ?? config.strings[key])])),
   };
   for (const key of Object.keys(catalogue)) if (!used.has(key)) problems.add(`nothing says "${key}"`);
   return { entry, items, problems: [...problems] };

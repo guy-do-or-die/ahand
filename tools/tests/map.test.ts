@@ -119,7 +119,7 @@ describe("the map's checks find", () => {
 
 describe("an entry in another language", () => {
   const config = { entries: [{ id: "people", title: "People", lead: "Who." }], kinds: { component: { name: "part" } }, tags: {}, strings: {} } as unknown as Config;
-  const strings = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "language"];
+  const strings = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "language"];
   config.strings = Object.fromEntries(strings.map((name) => [name, "Word"])) as unknown as Config["strings"];
   const view = { _type: "dynamic", id: "v", title: "G / What?", description: { md: "One\n  answer.\n\n- a [b](c.md)\n- d" }, nodes: [{ ...node("n"), title: "Box" }], edges: [{ source: "n", target: "n", label: "goes" }] } as unknown as View;
   const elements = { n: { ...element("n", ""), summary: { txt: "Does it" } } };
@@ -172,6 +172,24 @@ describe("the page", () => {
     const names = [...new Set([...page().matchAll(/href="#([^"]+)"/g)].map(([, name]) => name!))];
     expect(names).toEqual(expect.arrayContaining(["v", "v-ru", "w", "people", "dev"]));
     for (const name of names) expect(page()).toContain(`<noscript><a id="${name}"></a></noscript>`);
+  });
+
+  test("gives each entry a key to the boxes that stand in its pictures, in its own words", () => {
+    const key = (entry: string) => {
+      const section = page().split(`data-page="${entry}"`)[1]!.split("</section>")[0]!;
+      return [...section.split('<ul class="legend">')[1]!.matchAll(/<li>(.*?)<\/li>/g)].map(([, line]) => line!.replace(/<[^>]*>/g, "").trim());
+    };
+    expect(key("people")).toEqual([
+      "person someone who uses aHand, or an agent acting for them",
+      "aHand aHand itself, in a browser",
+      "the contract holds rewards",
+      "what the box at the tail does with the box at the head",
+    ]);
+    expect(key("dev")).toEqual([
+      "web app runs in the browser",
+      "what the box at the tail does with the box at the head",
+      "⤵ opens the picture of what is inside a box; a press on the box itself shows its code and docs",
+    ]);
   });
 });
 

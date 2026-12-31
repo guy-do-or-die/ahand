@@ -66,6 +66,8 @@ export interface Entry {
   details?: boolean;
   strings?: Partial<Strings>;
   kinds?: Record<string, string>;
+  /** What each kind of box means, where the entry says it in its own words. */
+  means?: Record<string, string>;
   tags?: Record<string, string>;
   levels?: Record<string, string>;
 }
@@ -76,7 +78,7 @@ export interface Config {
   entries: Entry[];
   /** metadata key → base URL of the links it makes; `docs` also resolves the pages' own links. */
   linkBases: Record<string, string>;
-  /** What each kind of box is called, and what it means in the key on the start page. */
+  /** What each kind of box is called, and what it means in the key to an entry's pictures. */
   kinds: Record<string, { name: string; means?: string }>;
   tags: Record<string, string>;
   /** A view's C4 level: by tag, or by its type (`dynamic`, `deployment`). */
@@ -565,17 +567,22 @@ class Renderer {
     return `<div data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${groups.join("")}</div>`;
   }
 
-  /** The key to the pictures: a small box of each kind in use, and how to press one. */
-  private legend(): string {
-    const s = this.config.strings;
-    const used = new Set([...this.shownIn.keys()].map((id) => this.model.elements[id]?.kind));
-    const kinds = Object.entries(this.config.kinds).filter(([kind, { means }]) => means && used.has(kind));
+  /** The key to an entry's pictures: a small box of each kind in them, in its words, and how to press one. */
+  private legend(entry: Entry): string {
+    const s = this.strings(entry.id);
+    // A frame round several boxes is no box.
+    const shown = this.of(entry.id).flatMap((item) => ("view" in item ? item.view.nodes.filter((node) => node.children.length === 0).map((node) => this.model.elements[elementOf(node)]) : []));
+    if (!shown.length) return "";
+    const money = (element: Element | undefined) => element?.tags?.includes("money") ?? false;
+    const kinds = new Set(shown.filter((element) => !money(element)).map((element) => element?.kind));
+    const line = (kind: string, means: string, more = "") => `<li><span class="box k-${esc(kind)}${more}">${esc(this.kind(kind, entry.id))}</span> ${esc(means)}</li>`;
     return (
       `<h2>${esc(s.legend)}</h2><ul class="legend">` +
-      kinds.map(([kind, { name, means }]) => `<li><span class="box k-${esc(kind)}">${esc(name)}</span> ${esc(means!)}</li>`).join("") +
-      `<li><span class="box k-contract t-money">${esc(this.config.kinds.contract?.name ?? "")}</span> ${esc(this.config.tags.money ?? "")}</li>` +
+      Object.entries(this.config.kinds).filter(([kind, { means }]) => means && kinds.has(kind)).map(([kind, { means }]) => line(kind, entry.means?.[kind] ?? means!)).join("") +
+      (shown.some(money) ? line("contract", entry.tags?.money ?? this.config.tags.money ?? "", " t-money") : "") +
       `<li><svg viewBox="0 0 92 12" aria-hidden="true"><path d="M2 6h80"/><polygon points="90,6 81,2 81,10"/></svg> ${esc(s.arrow)}</li>` +
-      `<li><span class="in">⤵</span> ${esc(s.press)}</li></ul>`
+      (entry.details ? `<li><span class="in">⤵</span> ${esc(s.press)}</li>` : "") +
+      `</ul>`
     );
   }
 
@@ -588,10 +595,10 @@ class Renderer {
       `${this.heading(this.config.title)}<p class="lead">${esc(this.config.lead)}</p><div class="entries">${entries
         .filter((entry) => !entry.of)
         .map((entry) => `<div class="entry"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${this.other(entry.id)}<h2><a href="#${esc(entry.id)}">${esc(entry.title)}</a></h2><p>${esc(entry.lead)}</p>${this.questions(entry, false)}</div>`)
-        .join("")}</div>${this.legend()}`,
+        .join("")}</div>`,
     );
     const sections = entries.flatMap((entry) => [
-      this.section({ id: entry.id, entry: entry.id }, "digest", `${this.heading(entry.title)}<p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}`),
+      this.section({ id: entry.id, entry: entry.id }, "digest", `${this.heading(entry.title)}<p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}${this.legend(entry)}`),
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (

@@ -11,6 +11,10 @@
         "app": "aHand",
         "contract": "the contract"
       },
+      "means": {
+        "app": "aHand itself, in a browser",
+        "external": "works apart from the site"
+      },
       "read": {
         "How it works, with numbers": "https://github.com/guy-do-or-die/ahand/blob/main/docs/how-it-works.md",
         "What aHand can’t promise": "https://github.com/guy-do-or-die/ahand/blob/main/docs/limits.md",
@@ -108,7 +112,7 @@
     "next": "Next",
     "legend": "How to read the pictures",
     "arrow": "what the box at the tail does with the box at the head",
-    "press": "in the part for developers: opens the picture of what is inside a box; a press on the box itself shows its code and docs",
+    "press": "opens the picture of what is inside a box; a press on the box itself shows its code and docs",
     "skip": "Skip to the text",
     "language": "English"
   },
