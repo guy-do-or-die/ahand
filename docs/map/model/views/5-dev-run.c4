@@ -14,7 +14,7 @@ views 'Run, ship and watch' {
     include ahand.stand, ahand.testrelay, ahand.contracts, ahand.functions.preview, ahand.web, ahand.scenarios, ahand.e2e
     exclude ahand.web -> ahand.contracts
     exclude ahand.functions.preview -> ahand.contracts
-    include ahand.stand -> ahand.contracts with { title 'deploys to' }
+    include ahand.stand -> ahand.contracts with { title 'deploys' }
     include ahand.stand -> ahand.functions.preview with { title 'serves through' }
     autoLayout TopBottom 60 30
   }
