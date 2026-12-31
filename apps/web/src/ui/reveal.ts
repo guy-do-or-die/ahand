@@ -69,11 +69,16 @@ export function band(scroller: Element): Band {
 }
 
 /**
- * How far to move the page down so that what opened ends inside the band, without the head that
- * opened it leaving the band at its top, and no further than the page goes. Zero when it is in
- * view already, or when the head is above the band (the reader has scrolled on).
+ * How far to move the page down (or up, below zero) so that what opened ends inside the band,
+ * without the head that opened it leaving the band at its top, and no further than the page goes.
+ * Zero when it is in view already. A head that stands partly under the band's top (a strip over
+ * the page) comes down to it first.
  */
 export function plan(headTop: number, bodyBottom: number, within: Band, scrollTop: number, maxScroll: number): number {
+  if (headTop < within.top) {
+    const up = Math.round(Math.max(headTop - within.top, -scrollTop));
+    return up < 0 ? up : 0;
+  }
   const need = bodyBottom - within.bottom;
   if (need <= 0) return 0;
   const by = Math.min(need, headTop - within.top, maxScroll - scrollTop);

@@ -29,7 +29,9 @@ describe("plan", () => {
     expect(plan(644, 1122, band, 1000, 1000)).toBe(0);
   });
 
-  test("a head above the band moves nothing", () => {
+  test("a head under the band's top comes down to it, as far as the page goes", () => {
+    expect(plan(4, 900, band, 100, 1000)).toBe(-8);
+    expect(plan(-200, 300, band, 50, 1000)).toBe(-50);
     expect(plan(4, 900, band, 0, 1000)).toBe(0);
   });
 });
