@@ -133,6 +133,9 @@ views 'What you can count on' {
       To those who helped, by the raiser's thanks, or back to the raiser once time is up. Nothing else
       moves it: the contract has no owner. It is in USDC, a digital dollar, and only USDC's issuer can
       freeze an address, the contract's own too.
+
+      For the same reason nobody can fix a mistake in the contract or rescue money from it, and no
+      professional audit of it has been done.
     '''
     link ../../../limits.md 'What aHand can’t promise'
 

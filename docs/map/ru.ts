@@ -151,6 +151,8 @@ const ru: Record<string, string> = {
   "Where can the reward go?": "Куда может уйти награда?",
   "To those who helped, by the raiser's thanks, or back to the raiser once time is up. Nothing else moves it: the contract has no owner. It is in USDC, a digital dollar, and only USDC's issuer can freeze an address, the contract's own too.":
     "Тем, кто помог, после спасибо поднявшего руку, или обратно к нему, когда срок вышел. Больше её ничто не сдвинет: у контракта нет владельца. Награда в USDC, это цифровой доллар, и заморозить чей-то адрес, в том числе адрес самого контракта, может только эмитент USDC.",
+  "For the same reason nobody can fix a mistake in the contract or rescue money from it, and no professional audit of it has been done.":
+    "По той же причине никто не исправит в контракте ошибку и не спасёт из него деньги, а профессионального аудита у него не было.",
   "puts it in when raising a hand, and may add to it": "кладёт её, поднимая руку, и может добавить",
   "on thanks: the rest": "после спасибо: остальное",
   "on thanks: each pass’s share": "после спасибо: доля каждой передачи",
