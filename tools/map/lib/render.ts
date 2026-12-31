@@ -75,6 +75,8 @@ export interface Entry {
 export interface Config {
   title: string;
   lead: string;
+  /** Where aHand itself opens. */
+  site: string;
   entries: Entry[];
   /** metadata key → base URL of the links it makes; `docs` also resolves the pages' own links. */
   linkBases: Record<string, string>;
@@ -118,6 +120,7 @@ export function readConfig(dir: string, extra?: string): Config {
   return {
     title: more.title ?? base.title,
     lead: more.lead ?? base.lead,
+    site: base.site,
     entries: [...base.entries, ...(more.entries ?? [])],
     linkBases: { ...base.linkBases, ...more.linkBases },
     kinds: { ...base.kinds, ...more.kinds },
@@ -602,8 +605,8 @@ class Renderer {
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (
-      `<button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
       `<a class="skip" href="#home">${esc(s.skip)}</a><header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
+      `<a class="site" href="${esc(this.config.site)}" target="_blank" rel="noopener">${esc(new URL(this.config.site).host)}</a><button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
       `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${entries.map((entry) => `<span data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(this.strings(entry.id).contents)}</span>`).join("")}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
     );
@@ -640,6 +643,7 @@ export function render(model: Export, pages: Page[], config: Config, options: Op
   return (
     `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(config.title)}</title>\n` +
     `<meta name="description" content="${esc(config.lead)}">\n<meta name="claude:search" content="${esc(config.lead)}">\n` +
+    `<meta property="og:type" content="website">\n<meta property="og:title" content="${esc(config.title)}">\n<meta property="og:description" content="${esc(config.lead)}">\n<meta property="og:image" content="${esc(config.site)}/og/site.png">\n<meta name="twitter:card" content="summary_large_image">\n` +
     `<link rel="icon" type="image/svg+xml" href="${ICON}">\n` +
     `<style>\n:root{--scale:${SCALE}}\n${options.fonts}\n${options.css}\n</style>\n</head>\n<body>\n${body}\n<script>\n${options.js.replace(/<\/script/g, "<\\/script")}\n</script>\n</body>\n</html>\n`
   );

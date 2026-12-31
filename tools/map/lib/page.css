@@ -154,6 +154,10 @@ header {
   background: var(--ink);
   color: var(--paper);
 }
+.site {
+  font-size: 14px;
+  color: var(--muted);
+}
 .theme {
   flex: none;
   width: 32px;

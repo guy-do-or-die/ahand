@@ -1,6 +1,7 @@
 {
   "title": "The aHand map",
   "lead": "What aHand is, how a hand goes from raise to thanks, and where everything lives.",
+  "site": "https://ahand.in",
   "entries": [
     {
       "id": "people",
@@ -22,7 +23,7 @@
         "How it works, with numbers": "https://github.com/guy-do-or-die/ahand/blob/main/docs/how-it-works.md",
         "What aHand can’t promise": "https://github.com/guy-do-or-die/ahand/blob/main/docs/limits.md",
         "The words aHand uses": "https://github.com/guy-do-or-die/ahand/blob/main/docs/glossary.md",
-        "The whitepaper": "https://www.ahand.in/paper"
+        "The whitepaper": "https://ahand.in/paper"
       }
     },
     {
