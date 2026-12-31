@@ -11,6 +11,8 @@
   // A picture is never shrunk below this: it scrolls sideways instead, and its text stays readable.
   const LEAST = 0.8;
   let current = "home";
+  // A section the browser's own search has found: it scrolls there by itself.
+  let found = false;
 
   const fit = () => {
     for (const stage of pages.get(current).querySelectorAll(".stage")) {
@@ -35,7 +37,11 @@
   const route = () => {
     const name = decodeURIComponent(location.hash.slice(1));
     current = pages.has(name) ? name : "home";
-    for (const [id, el] of pages) el.classList.toggle("on", id === current);
+    for (const [id, el] of pages) {
+      el.classList.toggle("on", id === current);
+      if (id === current) el.removeAttribute("hidden");
+      else el.setAttribute("hidden", "until-found");
+    }
     document.title = current === "home" ? title : `${pages.get(current).querySelector("h1").textContent} · ${title}`;
     const { entry } = pages.get(current).dataset;
     document.querySelector(".layout").classList.toggle("bare", current === "home");
@@ -49,8 +55,15 @@
     if (pop.matches(":popover-open")) pop.hidePopover();
     for (const room of pages.get(current).querySelectorAll("[data-for]")) delete room.dataset.for;
     fit();
-    scrollTo(0, 0);
+    if (!found) scrollTo(0, 0);
+    found = false;
   };
+  for (const [id, el] of pages) {
+    el.addEventListener("beforematch", () => {
+      found = true;
+      location.hash = id;
+    });
+  }
   addEventListener("hashchange", route);
   addEventListener("resize", fit);
   document.fonts?.ready.then(fit);

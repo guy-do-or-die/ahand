@@ -17,6 +17,7 @@ import type { Page } from "./project.ts";
 export interface Strings {
   boxes: string;
   steps: string;
+  ways: string;
   arrows: string;
   code: string;
   docs: string;
@@ -321,6 +322,7 @@ class Renderer {
   private flow(item: Item & { view: View }): string {
     const lanes = this.lanes(item.view);
     const at = new Map(lanes.map((node, index) => [node.id, index]));
+    const numbered = inTurn(item.view);
     const heads = lanes.map((node, index) => this.box(node, item, `grid-column:${index * 2 + 1}/span 2`, " lane"));
     const lives = lanes.map((_, index) => `<i class="life" style="grid-column:${index * 2 + 2};grid-row:2/${item.view.edges.length + 2}"></i>`);
     const steps = item.view.edges.map((edge, index) => {
@@ -330,7 +332,7 @@ class Renderer {
       const column = from === to ? `${from * 2 + 2}/span ${from === lanes.length - 1 ? 1 : 2}` : `${Math.min(from, to) * 2 + 2}/${Math.max(from, to) * 2 + 2}`;
       const files = this.entry(item.entry).details ? stepFiles(text(edge.notes)).map((path) => this.file(path, "code", short(path))).join(" ") : "";
       return (
-        `<div class="step ${way}" style="grid-column:${column};grid-row:${index + 2}"><span class="say"><b>${index + 1}</b> ` +
+        `<div class="step ${way}" style="grid-column:${column};grid-row:${index + 2}"><span class="say">${numbered ? `<b>${index + 1}</b> ` : ""}` +
         `<span class="sr">${esc(`${lanes[from]?.title} → ${lanes[to]?.title}: `)}</span>${esc(edge.label ?? "")}</span>${files ? `<span class="files">${files}</span>` : ""}<i class="line"></i></div>`
       );
     });
@@ -401,7 +403,7 @@ class Renderer {
       `view v-${view._type}`,
       `${this.crumb(item)}<h1>${esc(item.title)}</h1><div class="answer">${this.markdown(text(view.description))}</div>` +
         `<figure aria-label="${esc(item.title)}">${drawing}<figcaption>${esc(s.swipe)}</figcaption></figure>` +
-        (view._type === "dynamic" ? `<div class="words"><h2>${esc(s.steps)}</h2><ol class="steps">${steps.join("")}</ol></div>` : "") +
+        (view._type === "dynamic" ? `<div class="words"><h2>${esc(inTurn(view) ? s.steps : s.ways)}</h2>${inTurn(view) ? `<ol class="steps">${steps.join("")}</ol>` : `<ul class="steps ways">${steps.join("")}</ul>`}</div>` : "") +
         `<div class="words"><h2>${esc(s.boxes)}</h2><ul class="rows">${rows.join("")}</ul></div>` +
         (view._type === "element" && view.edges.length ? `<details class="arrows"><summary>${esc(s.arrows)}</summary><ul>${view.edges.map((edge) => `<li>${said(edge)}</li>`).join("")}</ul></details>` : "") +
         (sources.length ? `<p class="sources">${esc(s.docs)}: ${sources.join(" · ")}</p>` : "") +
@@ -532,6 +534,9 @@ class Renderer {
 
 /** The repository's folders, in the order the table of parts lists them. */
 const FOLDERS = ["apps", "packages", "contracts", "infra", ".github", "tools", "tests", "docs"];
+
+/** Whether a flow's steps follow each other; one tagged `#ways` holds ways to choose from, and numbers would say otherwise. */
+const inTurn = (view: View) => !view.tags?.includes("ways");
 
 /** The site's own icon, as apps/web/index.html has it. */
 const ICON = "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🙌</text></svg>";

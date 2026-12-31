@@ -59,8 +59,9 @@ small {
   font-weight: 400;
   color: var(--muted);
 }
-/* The contents, a filtered row or group: gone, whatever way it is laid out. */
-[hidden] {
+/* The contents, a filtered row or group: gone, whatever way it is laid out. A closed section stays
+   where the browser's own search can find its words and open it (page.js). */
+[hidden]:not([hidden="until-found"]) {
   display: none !important;
 }
 h1,
@@ -192,9 +193,6 @@ header {
 main {
   min-width: 0;
   padding-block: 16px 32px;
-}
-.js .page:not(.on) {
-  display: none;
 }
 .crumb {
   margin: 0;
@@ -700,6 +698,9 @@ svg polygon {
   counter-increment: step;
   content: counter(step);
   margin-right: 6px;
+}
+.ways li::before {
+  content: none;
 }
 .steps .files {
   justify-content: flex-start;

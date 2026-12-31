@@ -61,17 +61,6 @@
       "means": "run by someone else"
     }
   },
-  "legend": {
-    "person": "someone who uses aHand, or an agent acting as one",
-    "system": "aHand as a whole",
-    "app": "runs in the browser",
-    "server": "a service aHand runs",
-    "contract": "a contract on the chain: amber holds money",
-    "library": "a package or set of files in the repository",
-    "component": "a part inside one app or package",
-    "tool": "builds, checks or runs aHand",
-    "external": "run by someone else"
-  },
   "tags": {
     "off": "off",
     "local": "local only",
@@ -80,6 +69,7 @@
   "strings": {
     "boxes": "In this picture",
     "steps": "Step by step",
+    "ways": "Each way on its own",
     "arrows": "The arrows in words",
     "code": "Code",
     "docs": "Read more",
