@@ -78,7 +78,8 @@ test("a Hand opens from its link in the time of one wait, says nothing of the ne
   await page.goto(address);
   await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open", { timeout: 30_000 });
   expect(node.since(), "the page asked the first node nothing").toBeDefined();
-  expect(Date.now() - node.since()!).toBeLessThan(6_000);
+  // One wait is four seconds (chain/clients.ts), two are eight at the least: between them there is room for a busy machine.
+  expect(Date.now() - node.since()!).toBeLessThan(7_500);
   // The watcher reads on: another block, and the silent node is not asked for it.
   const clock = page.getByTestId("kit-hand-clock").first();
   const [block, asked] = [await clock.innerText(), node.asked()];

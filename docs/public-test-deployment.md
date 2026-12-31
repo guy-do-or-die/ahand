@@ -89,7 +89,7 @@ Vercel documents only "Bun 1" in its build image. `bun.lock` carries `configVers
 
 ## Notifications: the notify server as a Vercel Function
 
-With `"notify": true` in the configuration the build bundles `apps/notify` (`src/function-entry.ts`) into `apps/web/notify/handler.mjs` with Bun for Node, and writes `notify.json` beside it: the configuration's relays, chain id, its first RPC and the Cores it trusts on that chain. `apps/web/api/notify.mjs` re-exports it, as `api/view.mjs` does the view server. It has no store. Its one secret is its own key, the variable `NOTIFY_KEY` of the Vercel project: 32 bytes of hex, made once and never written into the repository.
+With `"notify": true` in the configuration the build bundles `apps/notify` (`src/function-entry.ts`) into `apps/web/notify/handler.mjs` with Bun for Node, and writes `notify.json` beside it: the configuration's relays, chain id, its RPCs and the Cores it trusts on that chain. `apps/web/api/notify.mjs` re-exports it, as `api/view.mjs` does the view server. It has no store. Its one secret is its own key, the variable `NOTIFY_KEY` of the Vercel project: 32 bytes of hex, made once and never written into the repository.
 
 ```
 openssl rand -hex 32

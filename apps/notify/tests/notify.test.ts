@@ -127,7 +127,7 @@ describe("thanks in a receipt", () => {
         return next === 429 ? new Response("busy", { status: 429 }) : Response.json({ jsonrpc: "2.0", id, result: next });
       },
     });
-    const read = chainPaid(`http://127.0.0.1:${node.port}`, 84532, [CORE], { address: TIP, core: CORE }, 1);
+    const read = chainPaid([`http://127.0.0.1:${node.port}`], 84532, [CORE], { address: TIP, core: CORE }, 1);
     try {
       answers = [null, receipt];
       expect(await read(tx)).toEqual({ thanks: [], tips: [], at: 0 });
@@ -142,6 +142,10 @@ describe("thanks in a receipt", () => {
       expect(await read(tx)).toBeUndefined();
       answers = [429];
       await expect(read(tx)).rejects.toThrow();
+      // Of several nodes, one that takes the call and never answers is passed over.
+      const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Promise<Response>(() => undefined) });
+      answers = [receipt];
+      expect(await chainPaid([`http://127.0.0.1:${silent.port}`, `http://127.0.0.1:${node.port}`], 84532, [CORE])(tx).finally(() => silent.stop(true))).toEqual({ thanks: [], tips: [], at: 0 });
     } finally {
       await node.stop(true);
     }
@@ -635,7 +639,7 @@ describe("the server", () => {
   });
 
   it("takes its key from NOTIFY_KEY, and one that is no key for none, saying so", () => {
-    const settings = { relays: [relay.url], chainId: 84532, rpc: "http://127.0.0.1:1", cores: [CORE] };
+    const settings = { relays: [relay.url], chainId: 84532, rpcs: ["http://127.0.0.1:1"], cores: [CORE] };
     const lines: string[] = [];
     const key = (value?: string) => configOf(settings, value === undefined ? {} : { NOTIFY_KEY: value }, (line) => lines.push(line)).key;
     expect([key(server.secret.slice(2)), key(`${server.secret}\n`), key()]).toEqual([server.secret, server.secret, undefined]);

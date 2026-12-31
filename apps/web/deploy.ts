@@ -591,12 +591,12 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
   copyResvg(outDir);
 }
 
-/** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, one RPC, trusted Cores and Tip. */
-export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[]; tip?: { address: string; core: string }; lists?: { node: string; community: string; name?: string }[] } {
+/** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, RPCs, trusted Cores and Tip. */
+export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpcs: string[]; cores: string[]; tip?: { address: string; core: string }; lists?: { node: string; community: string; name?: string }[] } {
   const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
   if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
   if (config.relays.length === 0) throw new Error("the notify server reads wraps and watches from relays: the public configuration names none");
-  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores, ...(config.tip && config.cores.canonical ? { tip: { address: config.tip, core: config.cores.canonical } } : {}), ...(config.lists?.length ? { lists: config.lists.map(({ node, community, name }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) };
+  return { relays: config.relays, chainId: config.chain.id, rpcs: config.chain.rpcUrls, cores, ...(config.tip && config.cores.canonical ? { tip: { address: config.tip, core: config.cores.canonical } } : {}), ...(config.lists?.length ? { lists: config.lists.map(({ node, community, name }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) };
 }
 
 /** The notify server's folder (apps/web/notify on Vercel): apps/notify bundled for Node.js by Bun, and notify.json. */

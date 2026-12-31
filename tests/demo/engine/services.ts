@@ -204,7 +204,7 @@ export class SiteServers {
     const tell = notifyFunction({
       relays: [relay],
       key: generatePrivateKey(),
-      readPaid: chainPaid(rpcUrl, chainId, [core]),
+      readPaid: chainPaid([rpcUrl], chainId, [core]),
       // The address a client gives for its notifications, as Farcaster's own answers it.
       fetch: (async (_url: unknown, init?: RequestInit) => {
         const { tokens, title, body, targetUrl } = JSON.parse(String(init?.body)) as { tokens: string[]; title: string; body: string; targetUrl: string };

@@ -814,7 +814,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     const copied = await lambda("lambda-notify");
     const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, tip: { address: config.tip, core: config.cores.canonical }, ...(config.lists ? { lists: config.lists.map(({ node, community, name }: { node: string; community: string; name?: string }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) });
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpcs: config.chain.rpcUrls, cores: trusted, tip: { address: config.tip, core: config.cores.canonical }, ...(config.lists ? { lists: config.lists.map(({ node, community, name }: { node: string; community: string; name?: string }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) });
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
     const script = join(scratch, "call-notify.mjs");
@@ -859,7 +859,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       const copied = await lambda("lambda-notify-again");
       const settings = join(copied, "apps/web", NOTIFY_DIR, "notify.json");
       const read = JSON.parse(readFileSync(settings, "utf8")) as { chainId: number; cores: Address[] };
-      writeFileSync(settings, JSON.stringify({ ...read, relays: [relay.url], rpc: `http://127.0.0.1:${node.port}` }));
+      writeFileSync(settings, JSON.stringify({ ...read, relays: [relay.url], rpcs: [`http://127.0.0.1:${node.port}`] }));
       const server = newChatKey();
       const client = "https://api.farcaster.xyz/v1/frame-notifications";
       const core = read.cores[0]!;

@@ -1,5 +1,5 @@
 import { isRaiserMark, readDescriptionOf, readHand, readHandComment, viewOf } from "@ahand/sdk";
-import { createPublicClient, http, isAddressEqual, type Address, type PublicClient } from "viem";
+import { createPublicClient, fallback, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
 /**
  * Reads a comment under a public Hand from the open list it stands in (docs/app.md "Open Hands").
@@ -34,8 +34,8 @@ export const COMMENT_ID = /^[A-Za-z0-9]{10,128}$/;
 /** How long a list's node has to answer. */
 const NODE_MS = 3_000;
 
-export function saidIn(lists: readonly ListPlace[], rpc: string, chainId: number, cores: readonly Address[], fetchFn: typeof fetch = fetch): ReadSaid {
-  const client = createPublicClient({ transport: http(rpc, { timeout: 2_000, retryCount: 1 }) }) as PublicClient;
+export function saidIn(lists: readonly ListPlace[], rpcs: readonly string[], chainId: number, cores: readonly Address[], fetchFn: typeof fetch = fetch): ReadSaid {
+  const client = createPublicClient({ transport: fallback(rpcs.map((rpc) => http(rpc, { timeout: 2_000, retryCount: 0 })), { retryCount: 1 }) }) as PublicClient;
   const ask = async (url: string): Promise<Record<string, unknown>> => {
     const answer = await fetchFn(url, { signal: AbortSignal.timeout(NODE_MS), redirect: "error" });
     if (!answer.ok) throw new Error(`a list answered ${answer.status}`);

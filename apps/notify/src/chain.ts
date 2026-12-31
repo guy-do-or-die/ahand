@@ -1,5 +1,5 @@
 import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
-import { createPublicClient, http, isAddressEqual, parseEventLogs, TransactionReceiptNotFoundError, type Address, type Hex } from "viem";
+import { createPublicClient, fallback, http, isAddressEqual, parseEventLogs, TransactionReceiptNotFoundError, type Address, type Hex } from "viem";
 
 /**
  * The thanks a transaction holds, read from its own receipt: for each `Thanked` that one of the
@@ -58,12 +58,12 @@ const TRIES = 2;
 const PAUSE_MS = 500;
 
 /**
- * Reads a transaction's receipt over `rpc`: its thanks and its tips (none when it holds none) and its time,
- * undefined when there is no such successful transaction. Throws when the node did not say (a
+ * Reads a transaction's receipt over the first of `rpcs` that answers: its thanks and its tips (none when it holds none) and its time,
+ * undefined when there is no such successful transaction. Throws when no node said (a
  * refusal, a limit, no answer).
  */
-export function chainPaid(rpc: string, chainId: number, cores: readonly Address[], tip?: TipPlace, pauseMs = PAUSE_MS): ReadPaid {
-  const client = createPublicClient({ transport: http(rpc, { timeout: 1500, retryCount: 0 }) });
+export function chainPaid(rpcs: readonly string[], chainId: number, cores: readonly Address[], tip?: TipPlace, pauseMs = PAUSE_MS): ReadPaid {
+  const client = createPublicClient({ transport: fallback(rpcs.map((rpc) => http(rpc, { timeout: 1500, retryCount: 0 })), { retryCount: 0 }) });
   return async (tx) => {
     for (let left = TRIES - 1; ; left--) {
       try {
