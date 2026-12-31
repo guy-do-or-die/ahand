@@ -55,11 +55,12 @@ a {
 h1:focus {
   outline: none;
 }
+/* When the keyboard is on it, it lies over the map's name and covers it whole. */
 .skip {
   position: absolute;
   z-index: 30;
   top: 8px;
-  left: 8px;
+  left: -8px;
   padding: 6px 13px;
   border-radius: 999px;
   background: var(--ink);

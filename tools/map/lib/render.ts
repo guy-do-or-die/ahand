@@ -605,7 +605,7 @@ class Renderer {
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
     return (
-      `<a class="skip" href="#home">${esc(s.skip)}</a><header><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
+      `<header><a class="skip" href="#home">${esc(s.skip)}</a><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
       `<a class="site" href="${esc(this.config.site)}" target="_blank" rel="noopener">${esc(new URL(this.config.site).host)}</a><button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
       `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${entries.map((entry) => `<span data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(this.strings(entry.id).contents)}</span>`).join("")}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`
