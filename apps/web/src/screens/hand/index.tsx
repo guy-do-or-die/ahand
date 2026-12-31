@@ -23,7 +23,8 @@ import { seenAs } from "../shake/seen";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, OPENED, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title, Loading } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
-import { Closed } from "./Closed";
+import { Closed, rewardStands, useReceipt } from "./Closed";
+import { useRefundHeld } from "./useRefundHeld";
 import { Comments } from "./Comments";
 import { keepWhyKeys } from "../down/why";
 import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
@@ -264,6 +265,9 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
   const raiserName = opened ? raiserOf(people) : alone;
   const giveCheck = useGiveCheck(core, opened?.head.kind === "give" ? opened : undefined);
   const there = read.data !== undefined && read.data.state !== "missing";
+  const ended = read.data?.state === "thanked" || read.data?.state === "refunded";
+  const receipt = useReceipt(core, hand.handId, read.data?.coreHand.closedAt ?? 0, ended);
+  const reward = rewardStands(useRefundHeld(config.chain.id, core, read.data?.coreHand, read.data?.state), receipt);
   useEffect(() => {
     if (there) tally("hand-opened");
   }, [there]);
@@ -329,6 +333,7 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
         listed={isListed(read.data?.coreHand.token)}
         expiry={view.expiry}
         {...(closed ? { closedAt: view.closedAt } : {})}
+        back={reward === "back"}
         {...(claimBps !== undefined ? { claimBps } : {})}
         raiser={view.raiser}
         {...(raiserName ? { raiserName } : {})}
@@ -388,7 +393,7 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
         {kind === "addressed" && state === "open" ? <p className="ah-note m-0">{t("hand.addressed")}</p> : null}
         {kind === "give" && !closed ? <GiveArrived raiser={isRaiser} check={giveCheck} /> : null}
         {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} raiser={view.raiser} /> : null}
-        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} {...(opened ? { route: { shakes: opened.signedShakes, hands: people } } : {})} /> : null}
+        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} state={state} decimals={decimals} listed={isListed(view.token)} receipt={receipt} waits={reward === "waits"} sent={opened !== undefined} {...(opened ? { route: { shakes: opened.signedShakes, hands: people } } : {})} /> : null}
         {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more.
             Not inside a Farcaster client, where the cast keeps the link and a reload takes it from there (link-intake.ts), nor for one a reload takes from the open list (from-list.ts). */}
         {opened && state === "open" && !inMiniApp && !fromList ? (

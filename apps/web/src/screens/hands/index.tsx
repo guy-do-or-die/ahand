@@ -179,7 +179,7 @@ function HandRow({ row }: { row: Row }) {
           </span>
         ) : null}
         <span className="ah-hand-row__state">
-          <StateLine state={row.thanked ? "thanked" : "open"} expiry={expiry} closedAt={closedAt} funded={reward > 0n} />
+          <StateLine state={row.thanked ? "thanked" : "open"} hand={{ expiry, closedAt, reward }} at={undefined} />
           {row.comments > 0 ? <span>{t("hands.comments", { n: row.comments })}</span> : null}
         </span>
       </a>

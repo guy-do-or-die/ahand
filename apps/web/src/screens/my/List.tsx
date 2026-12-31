@@ -1,4 +1,4 @@
-import { MATCH_ROOT_MAX_N, matchRoot, openAddress, readDescription, readHand, rootSeedOf } from "@ahand/sdk";
+import { MATCH_ROOT_MAX_N, matchRoot, openAddress, readDescription, readHand, rootSeedOf, type CoreHand } from "@ahand/sdk";
 import { useEffect, useState } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
@@ -14,6 +14,7 @@ import { TID } from "../../testids";
 import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading, daysTo, Chevron } from "../../ui";
 import { LogInButton, resume, useKeysSigner, useWallet } from "../../wallet";
 import { isListed, useDecimals } from "../hand/useHeld";
+import { useRefundHeld, type RefundedHand } from "../hand/useRefundHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { fromCore, listChanged, useAnswers, useInboxSight, useRaised, useSecrets } from "./hooks";
 import { countLine, formatCode, parseCode, parseHandNumber } from "./logic";
@@ -152,10 +153,16 @@ function useSettleStuck(record: HandRecord): "checking" | undefined {
   return stuck && checking ? "checking" : undefined;
 }
 
-/** The state line of a Hand by the network's clock: time left, time's up, or how it closed. */
-export function StateLine({ state, expiry, closedAt, funded }: { state: string | undefined; expiry: number; closedAt: number; funded: boolean }) {
+/**
+ * The state line of a Hand by the network's clock: time left, time's up, or how it closed. `at` is
+ * where a Hand that can have been sent back is kept: its reward is said to have gone back only once
+ * Core is read to hold nothing for its raiser, and until then the line says the Hand is closed.
+ */
+export function StateLine({ state, hand, at }: { state: string | undefined; hand: Pick<CoreHand, "expiry" | "closedAt" | "reward"> & Partial<RefundedHand>; at: { chainId: number; core: Address } | undefined }) {
   const lang = useLang();
   const now = useNow();
+  const { expiry, closedAt } = hand;
+  const held = useRefundHeld(at?.chainId, at?.core, hand, state);
   if (state === "open") {
     if (!now) return null;
     const days = daysTo(now.timestamp, expiry);
@@ -163,7 +170,7 @@ export function StateLine({ state, expiry, closedAt, funded }: { state: string |
   }
   if (state === "expired") return <span>{t("common.state.expired")}</span>;
   if (state === "thanked") return <span>{t("common.state.thanked", { date: day(closedAt, lang) })}</span>;
-  if (state === "refunded") return <span>{funded ? t("common.state.refunded", { date: day(closedAt, lang) }) : t("common.state.closed")}</span>;
+  if (state === "refunded") return <span>{held === 0n ? t("common.state.refunded", { date: day(closedAt, lang) }) : t("common.state.closed")}</span>;
   return <span>{t("common.time.offline")}</span>;
 }
 
@@ -232,7 +239,7 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
               {t("my.comments.new", { n: comments })}
             </span>
           ) : null}
-          {coreHand ? <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}
+          {coreHand ? <StateLine state={state} hand={coreHand} at={{ chainId: record.chainId, core }} /> : null}
         </span>
         <Chevron dir="right" className="ah-hand-row__go" />
       </a>

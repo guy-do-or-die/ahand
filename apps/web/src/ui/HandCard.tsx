@@ -60,6 +60,8 @@ export interface HandCardProps {
   expiry: number;
   /** `hands(id).closedAt`, in seconds, for a thanked or refunded Hand. */
   closedAt?: number;
+  /** A refunded Hand's reward is with its raiser. False while that is not known, or while it waits in Core: the card then says the Hand closed, not that the reward went back. Default true. */
+  back?: boolean;
   /**
    * The claim left at the viewer's place on the route, in basis points. With it the card says
    * "at least $28"; without it (the public view, where there is no place) that row is left out.
@@ -195,7 +197,7 @@ export function HandPicture({ title, content, reward, decimals, shares, classNam
   );
 }
 
-function Card({ state, description, reward, decimals, listed = true, expiry, closedAt, claimBps, viewer = "shaker", short = false, giverNote, thankedYou, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
+function Card({ state, description, reward, decimals, listed = true, expiry, closedAt, back = true, claimBps, viewer = "shaker", short = false, giverNote, thankedYou, raiser, raiserName, onRaiser, handId, block, timeZone, offlineSaid, route, heading = "h2", children, className, picture = false }: HandCardProps & { picture?: boolean }) {
   const lang = useLang();
   const lens = useLens() && !picture;
   const kit = useWords();
@@ -233,7 +235,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
   const figures = handId !== undefined && lens;
 
   const when = picture ? undefined : state === "open" ? around(words.openUntil) : state === undefined ? around(words.until) : state === "expired" ? around(words.wasOpenUntil) : undefined;
-  const closedSentence = state === "thanked" ? around(words.thanked) : state === "refunded" ? around(funded ? words.refunded : words.closed) : undefined;
+  const closedSentence = state === "thanked" ? around(words.thanked) : state === "refunded" ? around(funded && back ? words.refunded : words.closed) : undefined;
   const amount = money(reward, decimals, lang, { listed });
   // The least a giver gets: every digit below a cent (floorAmount), said as the floor the raiser set on their own screens.
   const floorMoney = floor === undefined ? "" : floorAmount(floor, decimals, lang, listed);

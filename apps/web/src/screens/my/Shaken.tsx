@@ -52,7 +52,7 @@ function ShakenItem({ record }: { record: ShakenRecord }) {
       <span className="ah-hand-row__title ah-hand-row__title--words">{t("my.shaken.item", { id: record.handId, place: record.position + 1 })}</span>
       {coreHand ? (
         <span className="ah-hand-row__state">
-          <StateLine state={read.data?.state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} />
+          <StateLine state={read.data?.state} hand={coreHand} at={{ chainId: record.chainId, core: record.core as Address }} />
           {record.payee ? <TipsLine hand={record} place={{ kind: "shaker", payee: record.payee as Address }} /> : null}
         </span>
       ) : null}

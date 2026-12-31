@@ -450,6 +450,7 @@ export const TID = {
     expired: "hand-expired",
     refund: "hand-refund",
     refunded: "hand-refunded",
+    refundWaits: "hand-refund-waits", // a Hand sent back whose reward is in Core still
     statements: "hand-statements",
     evidence: "hand-evidence", // under the lens: the row that opens what the link proved here
     copy: "hand-copy",

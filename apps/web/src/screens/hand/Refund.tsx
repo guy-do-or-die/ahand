@@ -14,7 +14,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
 import { Go } from "../../ui/Sectioned";
-import { pathFor } from "../waiting/logic";
+import { RefundWaits } from "./Closed";
 import { refundOutcome } from "./refunded";
 
 /**
@@ -73,12 +73,7 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
         <p className="m-0 flex flex-wrap items-center gap-2 font-bold" data-testid={TID.hand.refunded} data-value={outcome}>
           {/* "Went back" only for a Paid: a Pending reward is in Core still, for the raiser to take from /waiting. */}
           {outcome === "pending" ? (
-            <>
-              {t("hand.refund.pending")}{" "}
-              <a href={pathFor(raiser)} className="underline underline-offset-4">
-                {t("hand.refund.pending.where")}
-              </a>
-            </>
+            <RefundWaits raiser={raiser} />
           ) : (
             t(funded && outcome === "paid" ? "hand.refund.done" : "hand.refund.doneNoReward")
           )}

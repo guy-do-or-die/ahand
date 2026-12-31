@@ -89,7 +89,7 @@ function AnswerEnding({ hand, giveLink, page = false }: { hand: PlaceOfHand; giv
   if (!give) {
     return (
       <span className="ah-ending" data-testid={TID.my.ending} data-value={state === "thanked" ? "other" : state}>
-        {state === "thanked" ? route.thankedOther : <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} />}
+        {state === "thanked" ? route.thankedOther : <StateLine state={state} hand={coreHand} at={{ chainId: hand.chainId, core: hand.core as Address }} />}
       </span>
     );
   }

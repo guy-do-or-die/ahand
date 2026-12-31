@@ -16,7 +16,9 @@ import { useCardInk } from "../../shell/card-ink";
 import { showPerson } from "../../shell/person";
 import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
+import { RefundWaits, rewardStands, useReceipt } from "../hand/Closed";
 import { Refund } from "../hand/Refund";
+import { useRefundHeld } from "../hand/useRefundHeld";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, OPENED, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
 import { calm, drawIn, reveal } from "../../ui/reveal";
 import { LogInButton, useWallet } from "../../wallet";
@@ -112,6 +114,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const elsewhere = stored.status === "ok" && !record && view !== undefined && account !== undefined && isAddressEqual(view.raiser, account);
   // Core takes neither a top-up nor a later date once a Hand is closed or its time is up: neither is offered then.
   const over = state !== undefined && state !== "open";
+  const held = useRefundHeld(chainId, core, view, state);
+  // Its closing events are read only where Core holds something, and on the app's own chain, as the receipt is.
+  const reward = rewardStands(held, useReceipt(core, handId, view?.closedAt ?? 0, (held ?? 0n) > 0n && chainId === config.chain.id));
   // Read from the token itself when the build does not list it; never a guess.
   const decimals = useDecimals(view?.token, chainId);
   const left = view ? secondsLeft(view.expiry, now?.timestamp) : undefined;
@@ -182,6 +187,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               listed={isListed(view.token)}
               expiry={view.expiry}
               closedAt={view.closedAt}
+              back={reward === "back"}
               claimBps={view.minClaimBps}
               viewer="raiser"
               raiser={view.raiser}
@@ -196,6 +202,11 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         {/* Past its end and still open: the reward goes back only when someone sends it, so the button is here as on the Hand's own page.
             The refund is sent on the app's own chain, so only a Hand on that chain gets it here. */}
         {view && core && state === "expired" && chainId === config.chain.id ? <Refund core={core} handId={handId} funded={view.reward > 0n} raiser={view.raiser} /> : null}
+        {view && reward === "waits" ? (
+          <p className="ah-note m-0" data-testid={TID.hand.refundWaits}>
+            <RefundWaits raiser={view.raiser} />
+          </p>
+        ) : null}
         {/* Who got what, with the names the thanked answer came with. Read on the app's own chain, as on the Hand's own page. */}
         {view && state === "thanked" && decimals !== undefined && chainId === config.chain.id ? (
           <ThankedReceipt core={core} handId={handId} closedAt={view.closedAt} decimals={decimals} listed={isListed(view.token)} giveLinks={answers.map((answer) => answer.record.giveLink)} {...(record?.mode ? { mode: record.mode } : {})} />

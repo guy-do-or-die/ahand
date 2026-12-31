@@ -12,6 +12,7 @@ import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows, type RouteHand, Load
 import { receiptPeople } from "../../ui/receipt-people";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
+import { pathFor } from "../waiting/logic";
 
 /**
  * A closed Hand (the card over it says how and when it closed, so this says it no second time): how it ended, read from Core's own events in the block
@@ -22,11 +23,12 @@ import { handPath } from "../../chain/paths";
 
 export type ReceiptRead = { status: "reading" } | { status: "read"; rows: ReceiptRow[]; endedBlock: bigint } | { status: "failed" };
 
-/** The Hand's closing events: every log of this Hand in the blocks that carry its `closedAt` second. */
-export function useReceipt(core: Address, handId: bigint, closedAt: number): ReceiptRead {
+/** The Hand's closing events: every log of this Hand in the blocks that carry its `closedAt` second. Nothing is read where `asked` is false. */
+export function useReceipt(core: Address | undefined, handId: bigint, closedAt: number, asked = true): ReceiptRead {
   const [read, setRead] = useState<{ key: string; value: ReceiptRead }>();
   const key = `${core}:${handId}:${closedAt}`;
   useEffect(() => {
+    if (!asked || !core) return;
     let live = true;
     const client = clientOf(config.chain.id);
     (async (): Promise<ReceiptRead> => {
@@ -41,30 +43,62 @@ export function useReceipt(core: Address, handId: bigint, closedAt: number): Rec
     return () => {
       live = false;
     };
-  }, [key]); // `key` carries core, hand and time
+  }, [key, asked]); // `key` carries core, hand and time
   return read?.key === key ? read.value : { status: "reading" };
+}
+
+/**
+ * Where the reward of a Hand sent back is: "back" with its raiser, or it "waits" in Core, since the
+ * token refused the raiser's address (the refund logged `Pending`) and Core holds money of that
+ * token for them. Undefined while that is not known, a failed read of the closing events too: the
+ * screen then says only that the Hand closed.
+ */
+export function rewardStands(held: bigint | undefined, receipt: ReceiptRead): "back" | "waits" | undefined {
+  if (held === undefined) return undefined;
+  if (held === 0n) return "back";
+  if (receipt.status !== "read") return undefined;
+  return receipt.rows.some((row) => row.eventName === "Pending") ? "waits" : "back";
+}
+
+/** What is said of a reward that waits, with the way to it. */
+export function RefundWaits({ raiser }: { raiser: Address }) {
+  return (
+    <>
+      {t("hand.refund.pending")}{" "}
+      <a href={pathFor(raiser)} className="underline underline-offset-4">
+        {t("hand.refund.pending.where")}
+      </a>
+    </>
+  );
 }
 
 export interface ClosedProps {
   core: Address;
   handId: bigint;
   raiser: Address;
-  closedAt: number;
   state: "thanked" | "refunded";
   decimals: number;
   /** The token is one the build lists: its amounts are dollars. Default true. */
   listed?: boolean;
+  /** The Hand's closing events (`useReceipt`). */
+  receipt: ReceiptRead;
+  /** The reward sent back is in Core still (`rewardStands`). */
+  waits?: boolean;
   /** The reader holds a link of this Hand (someone sent it to them). */
   sent: boolean;
   /** The route the reader holds and the people on it: the receipt names those it was thanked through. */
   route?: { shakes: readonly SignedShake[]; hands: readonly RouteHand[] };
 }
 
-export function Closed({ core, handId, raiser, closedAt, state, decimals, listed = true, sent, route }: ClosedProps) {
-  const receipt = useReceipt(core, handId, closedAt);
+export function Closed({ core, handId, raiser, state, decimals, listed = true, receipt, waits = false, sent, route }: ClosedProps) {
   return (
     <div className="flex flex-col gap-5" data-testid={TID.hand.closed} data-value={state}>
       <div className="flex flex-col gap-3">
+        {waits ? (
+          <p className="ah-note m-0" data-testid={TID.hand.refundWaits}>
+            <RefundWaits raiser={raiser} />
+          </p>
+        ) : null}
         {receipt.status === "reading" ? <Loading>{t("hand.receipt.reading")}</Loading> : null}
         {receipt.status === "read" ? (
           <>
