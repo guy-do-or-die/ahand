@@ -78,6 +78,9 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   const [found, setFound] = useState<{ listing: Listing; thread: Thread }>();
   const key = refKey(hand);
   const said = useWhys(hand, whys, found?.thread);
+  // Who reads: the raiser on their own page, else the account that is in.
+  const wallet = useWallet();
+  const reader = raiser ? asker?.account : wallet.address;
   const read = useCallback(async () => {
     if (!asked) return undefined;
     for (const listing of LISTINGS) {
@@ -108,7 +111,7 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   // Nothing was said and nothing can be: a closed Hand has no place for it, unless a 👎 was put with words.
   const listed = found && (found.thread.open || found.thread.comments.length > 0) ? found : undefined;
   if (!listed && said.length === 0) return null;
-  const talk = listed ? <Talk key={key} {...listed} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} bare={row} said={said} /> : <Said said={said} bare={row} />;
+  const talk = listed ? <Talk key={key} {...listed} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} bare={row} said={said} /> : <Said said={said} bare={row} reader={reader} />;
   if (!row) return talk;
   const many = (listed?.thread.comments.length ?? 0) + said.length;
   return (
@@ -140,13 +143,14 @@ function useWhys(hand: HandRef, keys: WhyKeys | undefined, thread: Thread | unde
   return said;
 }
 
-/** A why as a line of the conversation: the account that put the 👎 by its name, which opens the person, and 👎 under the words. */
-function whyLine(why: Why, accounts: ReturnType<typeof useNames>, written: (name: { name: string; another?: boolean }) => string): ChatLine {
+/** A why as a line of the conversation: the account that put the 👎 by its name, which opens the person, and 👎 under the words; on the reader's own side when the reader put it. */
+function whyLine(why: Why, accounts: ReturnType<typeof useNames>, written: (name: { name: string; another?: boolean }) => string, reader: Address | undefined): ChatLine {
   const person = why.down.from;
   const name = accounts.get(person.toLowerCase());
   return {
     id: `why:${why.record.tx}:${why.record.log}`,
-    mine: false,
+    mine: reader !== undefined && isAddressEqual(reader, person),
+    ...(why.at === undefined ? {} : { at: why.at }),
     who: (
       <>
         {name && name.source !== "address" ? null : <PersonDisc address={person} size={16} className="ah-route__mark" />}
@@ -160,13 +164,13 @@ function whyLine(why: Why, accounts: ReturnType<typeof useNames>, written: (name
 }
 
 /** The whys alone, where no list carries the Hand: read only, under their own title. */
-function Said({ said, bare }: { said: Why[]; bare: boolean }) {
+function Said({ said, bare, reader }: { said: Why[]; bare: boolean; /** Who reads: their own why stands on their side. */ reader: Address | undefined }) {
   const another = useWords().routeProofs.another;
   const accounts = useNames(useMemo(() => said.map((why) => why.down.from), [said]), true);
   const written = (name: { name: string; another?: boolean }) => (name.another ? another(name.name) : name.name);
   const body = (
     <>
-      <Chat lines={said.map((why) => whyLine(why, accounts, written))} label={t("hand.whys.title")} their="" peer="other" />
+      <Chat lines={said.map((why) => whyLine(why, accounts, written, reader))} label={t("hand.whys.title")} their="" peer="other" />
       <Proof>
         <p className="ah-meta ah-meta--exact m-0 break-all">{said.map((why) => `${shortAddress(why.down.from)} · ${why.record.tx}`).join(" · ")}</p>
       </Proof>
@@ -299,7 +303,7 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
       // One author's comments in a row carry the name once.
       ...(comments[index - 1]?.author === one.author ? {} : whoOf(one)),
     })),
-    ...said.map((why) => whyLine(why, accounts, written)),
+    ...said.map((why) => whyLine(why, accounts, written, speaking)),
   ];
   const writes = thread.open && !silent;
   const body = (

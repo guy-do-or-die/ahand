@@ -151,6 +151,8 @@ export interface Why {
   record: WhyRecord;
   down: DownLog;
   mode: WhyKeys["mode"];
+  /** The time of the 👎's block, seconds; absent where it was not read. */
+  at?: number;
 }
 
 /** How many 👎 a Hand's whys are proven for at most: one on its helper and one a helper on its raiser, so a few dozen, and records that name more are someone's flood. */
@@ -228,6 +230,13 @@ export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly Wh
     );
   }
   tend(held);
+  // Each why is dated by its 👎's block, the one time nobody's clock says.
+  const times = new Map<bigint, number>();
+  await Promise.all([...new Set([...proven.values()].map((why) => why.down.blockNumber))].map(async (block) => client.getBlock({ blockNumber: block }).then((one) => times.set(block, Number(one.timestamp)), () => undefined)));
+  for (const why of proven.values()) {
+    const at = times.get(why.down.blockNumber);
+    if (at !== undefined) why.at = at;
+  }
   return [...proven.values()].sort((a, b) => (a.down.blockNumber === b.down.blockNumber ? a.down.logIndex - b.down.logIndex : a.down.blockNumber < b.down.blockNumber ? -1 : 1));
 }
 
