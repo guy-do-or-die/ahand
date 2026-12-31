@@ -49,7 +49,7 @@ export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSeg
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";
 export { Linked } from "./Linked";
 export { linksIn, type WordsLink, type WordsPart } from "./links";
-export { Chevron, Row, Rows } from "./Rows";
+export { Chevron, OPENED, Row, Rows } from "./Rows";
 export { LinkOut, type ShortOut } from "./LinkOut";
 export { Dots, Loading } from "./Loading";
 export { ActButton } from "./ActButton";

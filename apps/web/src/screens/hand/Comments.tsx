@@ -12,7 +12,7 @@ import { useNames } from "../../names";
 import { showPerson } from "../../shell/person";
 import { deviceClock, get, handKey, put, type VoiceRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { Chat, ChatBox, ChipRow, ErrorBand, Proof, Row, shortAddress, useOpenOne, useWords, type ChatLine } from "../../ui";
+import { Chat, ChatBox, ChipRow, ErrorBand, OPENED, Proof, Row, shortAddress, useOpenOne, useWords, type ChatLine } from "../../ui";
 import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
@@ -118,7 +118,7 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   // What is drawn: the comments and the whys, each once.
   const many = (listed ? drawnComments(listed.thread.comments).length : 0) + said.length;
   return (
-    <div className={opened ? "flex flex-col gap-3 pb-3" : "contents"}>
+    <div className={opened ? `${OPENED} flex flex-col gap-3` : "contents"}>
       <Row ref={fold.headRef} label={t(listed ? "hand.comments.title" : "hand.whys.title")} {...(many > 0 ? { value: String(many) } : {})} expanded={opened} {...(opened ? { controls: fold.id } : {})} onPress={fold.toggle} testId={TID.hand.commentsRow} />
       {opened ? (
         <div {...fold.body} className="flex flex-col gap-3">

@@ -18,7 +18,7 @@ import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
 import { all, forHand, handKey } from "../store/db";
 import { setSync, useCopyState, useRaisedCopies, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots, useOpenOne } from "../ui";
+import { CopyRow, LogIn, OPENED, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots, useOpenOne } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { GlyphSwitch } from "./GlyphSwitch";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -418,8 +418,9 @@ function SyncGlyph({ on }: { on: boolean }) {
  * and brings them into view (ui/open-one.ts), and a second shuts them. They open only on that
  * press, never by themselves, and each opening of the sheet finds them shut. With an account in,
  * "Log out" is the group's last row, after them while they stand open: something this device does
- * at once (it forgets the account), so a row that acts, with no mark (ui/Rows.tsx `acts`).
- * At the right of "Details", before its switch, quiet words name the `?` key that flips the lens,
+ * at once (it forgets the account), so a row that acts, with no mark (ui/Rows.tsx `acts`). The
+ * opened settings end by room (ui/Rows.tsx `OPENED`), so "Log out" reads as after them and not as
+ * one more setting. At the right of "Details", before its switch, quiet words name the `?` key that flips the lens,
  * only where there is a keyboard and a fine pointer (design/talk.css `.ah-key`): a screen reader has
  * it from the switch itself (`aria-keyshortcuts`, shell/LensToggle.tsx).
  */
@@ -429,7 +430,7 @@ function Settings({ address, logOut }: { address: Address | undefined; logOut: {
     <Section heading="h3" className="gap-1.5" label={t("common.person.device")}>
       <Row ref={headRef} label={t("common.person.settings")} expanded={open} {...(open ? { controls: id } : {})} onPress={toggle} testId={TID.shell.personSettings} />
       {open ? (
-        <div {...body} className="flex flex-col gap-1.5">
+        <div {...body} className={`${OPENED} flex flex-col gap-1.5`}>
           <div className="ah-person__row">
             <span>{t("common.language")}</span>
             <LangSwitch testId={TID.shell.personLang} className="ah-person__lang" />

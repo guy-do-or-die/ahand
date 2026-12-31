@@ -17,7 +17,7 @@ import { showPerson } from "../../shell/person";
 import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
-import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
+import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, OPENED, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
 import { calm, drawIn, reveal } from "../../ui/reveal";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
@@ -448,7 +448,7 @@ function ShowLink({
     else void show();
   };
   return (
-    <div className={!open && shown.status !== "no" && !secrets.fromCopy ? "contents" : "flex flex-col gap-3 pb-3"}>
+    <div className={!open && shown.status !== "no" && !secrets.fromCopy ? "contents" : `${OPENED} flex flex-col gap-3`}>
       {secrets.fromCopy ? (
         <p className="ah-note m-0" data-testid={TID.my.lockedCopy}>
           {t("my.link.lockedHere")}

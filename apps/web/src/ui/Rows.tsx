@@ -91,6 +91,13 @@ export function Row({
   );
 }
 
+/**
+ * The class of what a row with `expanded` opened, while it stands (design/components.css
+ * `.ah-opened`): the part, or the block that holds the row and its part. Whatever follows it in
+ * the same list stands further off than one row from the next, so the opened part ends by room.
+ */
+export const OPENED = "ah-opened";
+
 /** A short list of rows, named for a screen reader. */
 export function Rows({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (

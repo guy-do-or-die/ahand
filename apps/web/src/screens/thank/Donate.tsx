@@ -12,7 +12,7 @@ import { SendNote } from "../../shell/SendNote";
 import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
+import { ActButton, addrsIn, Carried, CostLine, ErrorBand, OPENED, Proof, Row, StepList, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
 import { calm, follow, reveal } from "../../ui/reveal";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useKeptSend, useWallet, type SendResult } from "../../wallet";
@@ -288,19 +288,19 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const broke = short && !sending && !busy.current && !kept.holding && outcome === undefined;
 
   return (
-    <div className="flex flex-col" data-testid={TID.thank.fund} data-value={pays ? "money" : "signals"}>
+    <div className={open ? `${OPENED} flex flex-col` : "flex flex-col"} data-testid={TID.thank.fund} data-value={pays ? "money" : "signals"}>
       <div ref={head} className={pressed ? "ah-rests" : undefined}>
         {/* Why anyone would: the money is counted toward the 👍 in their sheet. Said on the row itself, so the shut row is not a bare request for money. */}
         <Row label={label} {...(pays && half > 0n ? { value: <span data-testid={TID.thank.fundWhy}>{t("thank.fund.toward")}</span> } : {})} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
       </div>
       {open && formed && broke ? (
-        <p className="ah-note m-0 pb-3 pt-2" data-testid={TID.thank.fundError} data-value="none">
+        <p className="ah-note m-0 pt-2" data-testid={TID.thank.fundError} data-value="none">
           {t("thank.fund.none", { have: sum(balance), amount: exact })}
         </p>
       ) : open && !up.current && !sending && !followed ? (
-        <p className="ah-label m-0 pb-3 pt-2">{t(purse.error || money.error ? "common.error.offline" : "common.loading")}</p>
+        <p className="ah-label m-0 pt-2">{t(purse.error || money.error ? "common.error.offline" : "common.loading")}</p>
       ) : open ? (
-        <div className="flex flex-col gap-4 pb-3 pt-2">
+        <div className="flex flex-col gap-4 pt-2">
           {formed ? (
             <>
               <FundPick

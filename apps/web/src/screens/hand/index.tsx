@@ -20,7 +20,7 @@ import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { seenAs } from "../shake/seen";
 import { notShown, SITE_NAME } from "../../not-shown";
-import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title, Loading } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, OPENED, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title, Loading } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { Comments } from "./Comments";
@@ -590,7 +590,7 @@ function Evidence({ opened, left, proof, check }: { opened: OpenedAddress; left:
       <Rows label={t("hand.proofs")}>
         <Row ref={one.headRef} label={t("hand.evidence")} expanded={one.open} {...(one.open ? { controls: one.id } : {})} testId={TID.hand.evidence} onPress={one.toggle} />
         {one.open ? (
-          <Source id={one.id} from="here" name="link">
+          <Source id={one.id} from="here" name="link" className={OPENED}>
             {rows.map((row, index) => (
               <span key={index} className="ah-meta ah-meta--exact">
                 {typeof row === "string" ? addrsIn(row, [opened.hand.raiser, opened.hand.token]) : row}

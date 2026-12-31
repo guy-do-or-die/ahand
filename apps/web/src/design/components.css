@@ -1635,6 +1635,13 @@ dialog.ah-sheet.ah-sheet--corner[data-away] {
     opacity: 1;
   }
 }
+/* What a row opened is a group of its own (ui/Rows.tsx `OPENED`): the part itself, or the row
+   with its part where the two stand in a block of their own. Whatever follows it in the same list
+   (the next row, "Log out" after the settings) stands a step further off than one row from the
+   next, so it reads as after the part and not as one more line of it. Room alone, never a line. */
+.ah-opened:not(:last-child) {
+  margin-bottom: calc(var(--spacing) * 4);
+}
 /* tokens.css stops every animation under less motion, the drawing too; this one fade is kept,
    and wins by weight. */
 @media (prefers-reduced-motion: reduce) {
