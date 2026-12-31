@@ -17,5 +17,5 @@ A hand with no reward can be free: once a day aHand pays for raising one, and fo
 logged in by email, a social account or a passkey, or are in Farcaster's phone app.
 
 Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a
-fund after thanks, and [putting a 👎](people-4-signals.md). A 👎 can be paid from what counts for your 👍 instead,
-and you may then have fewer of them.
+fund after thanks, and [putting a 👎](people-4-signals.md). Both times the money goes to a fund and doesn't come
+back. A 👎 can be paid from what counts for your 👍 instead, and you may then have fewer of them.

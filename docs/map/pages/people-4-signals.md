@@ -30,4 +30,7 @@ A 👎 can be put within 30 days after the hand was thanked or its time ran out.
 replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by
 whoever can read the hand.
 
+The money for a 👎 goes to a fund and doesn't come back. All that helpers put for one hand cost at most 1 % of its
+reward together, so there may be no room left for a late one.
+
 Longer, written for developers: [Signals](../../signals.md).

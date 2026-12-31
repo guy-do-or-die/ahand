@@ -146,8 +146,8 @@ const ru: Record<string, string> = {
     "Аккаунт в криптоприложении, и в Farcaster тоже, платит за это в ETH: держите там немного ETH. Аккаунт, открытый по почте, через соцсеть или passkey, платит в USDC.",
   "A hand with no reward can be free: once a day aHand pays for raising one, and for thanking for it, if you logged in by email, a social account or a passkey, or are in Farcaster's phone app.":
     "Рука без награды может быть бесплатной: раз в день aHand платит за то, чтобы поднять такую руку, и за спасибо по ней, если вы вошли по почте, через соцсеть или passkey или открыли aHand в приложении Farcaster на телефоне.",
-  "Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a fund after thanks, and [putting a 👎](people-4-signals.md). A 👎 can be paid from what counts for your 👍 instead, and you may then have fewer of them.":
-    "Две вещи стоят до 1 % награды, из ваших собственных денег и только если вы сами нажмёте: отправить деньги в фонд после спасибо и [поставить 👎](people-4-signals.md). За 👎 можно вместо денег отдать часть засчитанного для ваших 👍, и тогда их может стать меньше.",
+  "Two things cost up to 1 % of the reward, from your own money and only if you press for them: sending money to a fund after thanks, and [putting a 👎](people-4-signals.md). Both times the money goes to a fund and doesn't come back. A 👎 can be paid from what counts for your 👍 instead, and you may then have fewer of them.":
+    "Две вещи стоят до 1 % награды, из ваших собственных денег и только если вы сами нажмёте: отправить деньги в фонд после спасибо и [поставить 👎](people-4-signals.md). В обоих случаях деньги уходят в фонд и не возвращаются. За 👎 можно вместо денег отдать часть засчитанного для ваших 👍, и тогда их может стать меньше.",
 
   // How do I add money, and take it out?
   "How do I add money, and take it out?": "Как добавить деньги и как их вывести?",
@@ -179,6 +179,8 @@ const ru: Record<string, string> = {
     "Первый появится, когда засчитан целый доллар, а меньшие суммы складываются от руки к руке. 1 % от 40 долларов это 40 центов, поэтому от одной такой руки не появится ни 👍, ни 👎. По руке без награды 👎 поставить нельзя.",
   "A 👎 can be put within 30 days after the hand was thanked or its time ran out. A helper puts it on a raiser who replied to them and then did not thank them, a raiser on the helper they thanked. The line beside it can be read by whoever can read the hand.":
     "Поставить 👎 можно в течение 30 дней после того, как по руке сказали спасибо или вышел её срок. Помощник ставит его поднявшему руку, если тот ему ответил, но его не поблагодарил. Поднявший руку ставит его помощнику, которого поблагодарил. Строку рядом с 👎 прочтёт любой, кто может прочесть руку.",
+  "The money for a 👎 goes to a fund and doesn't come back. All that helpers put for one hand cost at most 1 % of its reward together, so there may be no room left for a late one.":
+    "Деньги за 👎 уходят в фонд и не возвращаются. Все 👎 от помощников по одной руке вместе стоят не больше 1 % её награды, так что опоздавшему места может не хватить.",
   "Longer, written for developers: [Signals](../../signals.md).": "Подробнее, для разработчиков, по-английски: [Сигналы](../../signals.md).",
 
   // Where can the reward go?
@@ -207,15 +209,15 @@ const ru: Record<string, string> = {
 
   // What if I helped and nobody thanks me?
   "What if I helped and nobody thanks me?": "Что, если я помогу, а спасибо не скажут?",
-  "Then you get nothing from the reward. It goes to another answer, if the raiser thanks that one, or back to the raiser once the hand's time is up. Whether to thank, and whom, is for the raiser alone to decide. Nobody can make them, and aHand can't either.":
-    "Тогда вы ничего не получите из награды. Она уйдёт за другой ответ, если поднявший руку поблагодарит за него, или вернётся к поднявшему руку, когда срок выйдет. Благодарить ли и кого, решает только он. Заставить его не может никто, и aHand тоже.",
-  "So before you do much:": "Поэтому, прежде чем браться за большое дело:",
+  "Then you get nothing from the reward. It goes to another answer, if the raiser thanks that one, or back to the raiser once the hand's time is up. Whether to thank, and whom, is for the raiser alone to decide. Nobody can make them, and aHand can't either. They may even thank an answer of their own, sent from another account: the contract can't tell. So a reward is an offer, not a promise.":
+    "Тогда вы ничего не получите из награды. Она уйдёт за другой ответ, если поднявший руку поблагодарит за него, или вернётся к поднявшему руку, когда срок выйдет. Благодарить ли и кого, решает только он. Заставить его не может никто, и aHand тоже. Он может поблагодарить даже за собственный ответ, отправленный с другого аккаунта: контракт этого не отличит. Так что награду предлагают, но не обещают.",
+  "Before you do much:": "Прежде чем браться за большое дело:",
   "Send the first line and wait for a reply. The details of your answer go only after it.": "Отправьте первую строку и дождитесь, что напишет поднявший руку: подробности уйдут только после этого.",
   "Look until when the hand is open. After that it can't be thanked, so if you need longer, ask the raiser to keep it open.":
     "Посмотрите, до какого дня рука открыта. Потом поблагодарить по ней уже нельзя, поэтому, если нужно больше времени, попросите поднявшего руку её продлить.",
   "If you were let down all the same:": "Если вас всё-таки подвели:",
-  "You can put a [👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets the thanks?”.":
-    "В течение 30 дней после того, как поблагодарили другого или вышел срок руки, вы можете поставить поднявшему её [👎](people-4-signals.md), если у руки была награда, вам ответили, а на вопрос «Кого благодарить?» вы выбрали «Меня».",
+  "You can put a [👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets the thanks?”. It costs you up to 1 % of the reward: the money goes to a fund and doesn't come back.":
+    "В течение 30 дней после того, как поблагодарили другого или вышел срок руки, вы можете поставить поднявшему её [👎](people-4-signals.md), если у руки была награда, вам ответили, а на вопрос «Кого благодарить?» вы выбрали «Меня». Это стоит вам до 1 % награды: деньги уходят в фонд и не возвращаются.",
   "They can still send you a tip from their own money, even after the hand's time is up. Those who passed the hand on get their shares of it too.":
     "Поднявший руку и потом, даже когда срок вышел, может дать вам чаевые из своих денег. Те, кто передавал руку, получат из них свои доли.",
   "Longer, written for developers: [what aHand can't promise](../../limits.md).": "Подробнее, для разработчиков, по-английски: [чего aHand не может обещать](../../limits.md).",
