@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { comesAtSum, holdsList, isDowned, landedOf, readFacts, readSignals, readWaiting, rowsOf, thankCallOf } = await import("./signals");
+const { comesAtSum, holdsList, isDowned, landedOf, readFacts, readSignals, readThanks, readWaiting, rowsOf, thankCallOf } = await import("./signals");
 const { dataHashOf, nameOf, signalsListOf, textValue } = await import("@ahand/sdk");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
@@ -302,6 +302,31 @@ describe("the 🙏 one look finds", () => {
     const second = await readWaiting(client, PLACE, ACCOUNT, [], { never, thankOf });
     expect(second.thank.map(({ handId }) => handId)).toEqual([3n, 4n]);
     expect(asked).toEqual([3n, 4n]);
+  });
+
+  test("looked for again alone, it reads no Hand of Core: only Signals' record of who asked, over the thanked Hands the last look kept", async () => {
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 3n;
+      if (name === "hands") return handOf(ACCOUNT);
+      if (name === "raiseMinted") return true;
+      if (name === "thanks") return [THANKED, ZERO];
+      if (name === "minted") return ["0x0000000000000000000000000000000000000000", false];
+      throw new Error(`unexpected call: ${name}`);
+    });
+    // Hand 2's list is not here at first; then a record or an answer brings it.
+    let here = false;
+    const thankOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => (handId === 2n && !here ? undefined : { to: SIGNALS, data: "0x" })) as never;
+    const ways = { never: new Set<bigint>(), own: [] as { handId: bigint; thanked: Hex }[], listless: new Set<bigint>(), thankOf };
+    const first = await readWaiting(client, PLACE, ACCOUNT, [], ways);
+    expect(first.thank.map(({ handId }) => handId)).toEqual([1n, 3n]);
+    expect(ways.own.map(({ handId }) => handId)).toEqual([1n, 2n, 3n]);
+    expect([...ways.listless]).toEqual([2n]);
+    here = true;
+    seen.reads.length = 0;
+    const again = await readThanks(client, PLACE, ways.own, ways);
+    expect(again.map(({ handId }) => handId)).toEqual([1n, 2n, 3n]);
+    expect(seen.reads.map(({ name }) => name)).toEqual(["minted", "minted", "minted"]);
+    expect(ways.listless.size).toBe(0);
   });
 
   test("a Hand with data waits for its whole list from this device, checked against its dataHash, before any log is read; a list that names an author is never offered", async () => {

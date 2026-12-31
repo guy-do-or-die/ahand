@@ -15,7 +15,7 @@ import { resolve, type Resolved } from "../routes";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
-import { all } from "../store/db";
+import { all, forHand, handKey } from "../store/db";
 import { setSync, useCopyState, useRaisedCopies, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
@@ -32,7 +32,7 @@ import { LangSwitch } from "./LangSwitch";
 import { Notifications } from "./TellMe";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonRole, type PersonShown } from "./person";
-import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind, type WaitingWays } from "./signals";
+import { isDowned, readFacts, readSignals, readThanks, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind, type WaitingWays } from "./signals";
 import { keptListOf } from "../screens/thank/thanked";
 import { Section } from "../ui/Sectioned";
 import { keysPlace, useComing } from "../screens/my/parts";
@@ -596,7 +596,8 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
  * list names an author), how often a Hand's route could not be read, and the 🤝 calls made.
  * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
-const KNOWN = new Map<Address, Required<Pick<WaitingWays, "never" | "failed" | "calls">>>();
+type Known = Required<Pick<WaitingWays, "never" | "failed" | "calls" | "own" | "listless">>;
+const KNOWN = new Map<Address, Known>();
 /**
  * The screens over which the own sheet reads the account's shelf of raises: the raiser's own (/raise,
  * /thank, the raised list and a raised Hand's page) and those of neither side. A list, not the
@@ -612,8 +613,8 @@ export function raisersSide({ name, params }: Resolved): boolean {
   if (name === "my") return params.list === "raised" || (params.list === undefined && params.given === undefined);
   return RAISERS.has(name);
 }
-function knownOf(account: Address): Required<Pick<WaitingWays, "never" | "failed" | "calls">> {
-  const known = KNOWN.get(account) ?? { never: new Set<bigint>(), failed: new Map<bigint, number>(), calls: new Map() };
+function knownOf(account: Address): Known {
+  const known = KNOWN.get(account) ?? { never: new Set<bigint>(), failed: new Map<bigint, number>(), calls: new Map(), own: [], listless: new Set<bigint>() };
   KNOWN.set(account, known);
   return known;
 }
@@ -622,40 +623,56 @@ function knownOf(account: Address): Required<Pick<WaitingWays, "never" | "failed
 const RECORDS_SETTLE_MS = 1_000;
 
 /**
- * The account's records of its raises on this chain's Core as one word, which changes only when one
- * comes, goes or opens: read at once, then again a moment after the store last changed. A look for
- * what waits starts on this, not on every change of the store, since only these records change
- * what it finds (a 🙏's list).
+ * What a 🙏's list is taken from here, as one word: the account's records of its raises on this
+ * chain's Core (one comes, goes or opens), the answers kept for the Hands whose 🙏 waited on a list
+ * at the last look (`listless`), and the session's turn, as an unlock opens a record with no secrets
+ * of its own. Read at once, then again a moment after the store or the session last changed. Only
+ * the 🙏 step is looked for again on this (`readThanks`), not on every change of the store.
  */
-function useRaiseRecords(account: Address, on: boolean): string | undefined {
+function useThankSources(account: Address, on: boolean): string | undefined {
   const version = useListVersion();
-  const [records, setRecords] = useState<string>();
+  const session = useSessionVersion();
+  const [sources, setSources] = useState<string>();
   const first = useRef(true);
   useEffect(() => {
-    if (!on) return;
+    const core = CANONICAL_CORE;
+    if (!on || !core) return;
     let live = true;
     const wait = first.current ? 0 : RECORDS_SETTLE_MS;
     first.current = false;
     const timer = setTimeout(() => {
-      all("hands").then(
-        (kept) =>
-          live &&
-          setRecords(
-            kept
-              .filter((record) => record.chainId === config.chain.id && CANONICAL_CORE !== undefined && isAddressEqual(record.core as Address, CANONICAL_CORE) && isAddressEqual(record.raiser as Address, account) && record.handId !== undefined)
-              .map((record) => `${record.handId}${record.sealed ? ":sealed" : ""}`)
-              .sort()
-              .join(","),
-          ),
-        () => live && setRecords((was) => was ?? ""),
+      const listless = [...knownOf(account).listless];
+      Promise.all([all("hands"), Promise.all(listless.map((handId) => forHand("inbox", handKey(config.chain.id, core, handId)).catch(() => [])))]).then(
+        ([kept, answers]) => {
+          if (!live) return;
+          const records = kept
+            .filter((record) => record.chainId === config.chain.id && isAddressEqual(record.core as Address, core) && isAddressEqual(record.raiser as Address, account) && record.handId !== undefined)
+            .map((record) => `${record.handId}${record.sealed ? ":sealed" : ""}`)
+            .sort()
+            .join(",");
+          setSources(`${records}|${answers.flat().map((answer) => answer.id).sort().join(",")}|${session}`);
+        },
+        () => live && setSources((was) => was ?? ""),
       );
     }, wait);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [on, account, version]);
-  return records;
+  }, [on, account, version, session]);
+  return sources;
+}
+
+/** A value as it stands: the first one at once, every later one only once it stood still for `ms`. */
+function useSettled<T>(value: T | undefined, ms: number): T | undefined {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (value === settled) return;
+    if (settled === undefined) return setSettled(value);
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, settled, ms]);
+  return settled;
 }
 
 /**
@@ -699,33 +716,61 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   // an answer just sent, or a pass, a read of the raiser's shelf would tell a relay whose it was.
   const here = raisersSide(resolve(usePlace()));
   useRaisedCopies(own && signals !== undefined && here);
-  // A record of a raise that came later is a reason to look again.
-  const records = useRaiseRecords(address, own && place !== undefined);
-  const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
+  // What a 🙏's list is taken from, come later: a reason to look for the 🙏 again.
+  const sources = useThankSources(address, own && place !== undefined);
+  const sourced = sources !== undefined;
+  // A pass that came from another device starts a whole look, once the copies stood still a moment.
+  const passes = useSettled(shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined, RECORDS_SETTLE_MS);
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);
   // Kept while the sheet stands: what went from here, which a node a block behind would offer again.
   const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>(), thank: new Set<bigint>() });
+  // The sources the 🙏 found now was looked for with, and those as they are now.
+  const thanksFor = useRef<string | undefined>(undefined);
+  const sourcesNow = useRef(sources);
+  sourcesNow.current = sources;
+  const [looked, setLooked] = useState(0);
+  // A 🙏 of a Hand with data takes its whole list: the account's record of the raise holds it, and so does an answer kept here.
+  const listOf = useCallback((handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place!.core, handId, dataHash, thanked), [place]);
   useEffect(() => {
-    if (!own || !place || passes === undefined || records === undefined) return;
+    if (!own || !place || passes === undefined || !sourced) return;
     let live = true;
-    // A 🙏 of a Hand with data takes its whole list: the account's record of the raise holds it, and so does an answer kept here.
-    const listOf = (handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place.core, handId, dataHash, thanked);
+    const from = sourcesNow.current;
     readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), { ...knownOf(address), listOf }).then(
-      (found) =>
-        live &&
+      (found) => {
+        if (!live) return;
         setWaiting({
           raise: found.raise.filter((handId) => !went.current.raise.has(handId)),
           shake: found.shake.filter(({ handId }) => !went.current.shake.has(handId)),
           thank: found.thank.filter(({ handId }) => !went.current.thank.has(handId)),
-        }),
+        });
+        thanksFor.current = from;
+        setLooked((n) => n + 1);
+      },
       // Not read: the counts stand, and nothing is offered.
       () => live && setWaiting(undefined),
     );
     return () => {
       live = false;
     };
-  }, [own, place, address, passes, look, records]);
+  }, [own, place, address, passes, look, sourced, listOf]);
+  // Sources that changed since the 🙏 was looked for: the 🙏 step alone, over the account's thanked Hands the last look found.
+  useEffect(() => {
+    if (!own || !place || sources === undefined || thanksFor.current === undefined || sources === thanksFor.current) return;
+    let live = true;
+    const ways = knownOf(address);
+    readThanks(clientOf(config.chain.id), place, ways.own, { ...ways, listOf }).then(
+      (thank) => {
+        if (!live) return;
+        thanksFor.current = sources;
+        setWaiting((now) => now && { ...now, thank: thank.filter(({ handId }) => !went.current.thank.has(handId)) });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [own, place, address, sources, looked, listOf]);
   const onTaken = useCallback((kind: WaitingKind, hands: bigint[]) => {
     // What went is no longer offered, at once and in the next look, which says what else the chain has.
     for (const handId of hands) went.current[kind].add(handId);

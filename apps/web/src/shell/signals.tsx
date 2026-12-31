@@ -280,8 +280,18 @@ export async function thankCallOf(client: PublicClient, signals: Address, core: 
   return mintThankCall(signals, handId, route.give, list);
 }
 
+/** A Hand the account raised and its raiser thanked, as the 🙏 step needs it: the hash of the Give thanked. */
+export interface OwnThanked {
+  handId: bigint;
+  thanked: Hex;
+}
+
 /** How a look reads what waits: what it keeps between looks, and where it finds what Core does not hold. */
 export interface WaitingWays {
+  /** The account's thanked Hands as the last look found them, kept by the caller: a 🙏 alone is looked for again from them (`readThanks`) with no read of every Hand. */
+  own?: OwnThanked[];
+  /** The Hands whose 🙏 waited at the last look on a list this device did not hold, kept by the caller: only what is kept here for them can change that. */
+  listless?: Set<bigint>;
   /** Hands of which nothing will ever wait here: kept by the caller, so each is read once. */
   never?: Set<bigint>;
   /** How many times each Hand's route could not be read: kept by the caller, so a Hand that failed twice stands behind the rest. */
@@ -379,21 +389,37 @@ export async function readWaiting(client: PublicClient, at: SignalsPlace, accoun
     // Signals not read: no 🤝 is offered this look.
   }
 
-  const ownThanked = ownHands.filter((hand) => hand.thanked !== zeroHash && !never.has(hand.handId));
+  const ownThanked = ownHands.filter((hand) => hand.thanked !== zeroHash).map(({ handId, thanked: hash }) => ({ handId, thanked: hash }));
+  if (ways.own) ways.own.splice(0, ways.own.length, ...ownThanked);
+  const thank = await readThanks(client, at, ownThanked, { ...ways, never });
+  return { raise, shake, thank };
+}
+
+/**
+ * The 🙏 step of `readWaiting` alone, over the account's thanked Hands a look found (`own`): those
+ * for which Signals records nobody as having asked (`minted`), in one request, and for what is left
+ * the call (`thankCallOf`), one Hand after another, until a batch is found. A record of the raise or
+ * an answer kept here later changes only this, so it is asked again without reading every Hand.
+ */
+export async function readThanks(client: PublicClient, at: SignalsPlace, own: readonly OwnThanked[], ways: WaitingWays = {}): Promise<Waiting["thank"]> {
+  const { never = new Set<bigint>(), listOf, thankOf = thankCallOf, listless } = ways;
+  const ownThanked = own.filter((hand) => !never.has(hand.handId));
   const minted = await readEach<readonly [Address, boolean]>(client, at.forwarder, ownThanked.map(({ handId }) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId] })));
   const unasked = ownThanked.filter((_, index) => isAddressEqual(minted[index]![0], zeroAddress));
   const thank: Waiting["thank"] = [];
+  listless?.clear();
   for (const { handId, thanked: giveHash } of unasked) {
     if (thank.length === THANK_BATCH) break;
     try {
       const call = await thankOf(client, at.signals, at.core, handId, giveHash, listOf);
       if (call) thank.push({ handId, call });
       else if (call === null) never.add(handId);
+      else listless?.add(handId);
     } catch {
       // Not read: the next look asks again.
     }
   }
-  return { raise, shake, thank };
+  return thank;
 }
 
 type SignalRow = (typeof SIGNAL_ROWS)[number];
