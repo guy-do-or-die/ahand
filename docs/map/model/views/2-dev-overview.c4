@@ -21,7 +21,7 @@ views 'The big picture' {
     include messengers -> ahand with { title 'fetch previews' }
     include farcaster -> ahand with { title 'opens it as a mini app' }
     include ahand -> base with { title 'keeps money on' }
-    include ahand -> relays with { title 'sends sealed notes' }
+    include ahand -> relays with { title 'sends sealed messages' }
     include ahand -> privy with { title 'logs in with' }
     include ahand -> usdcfees with { title 'pays fees in USDC' }
     exclude ahand -> farcaster
@@ -42,11 +42,11 @@ views 'The big picture' {
 
     include ahand.web -> ahand.contracts with { title 'raises, thanks, reads' }
     include ahand.web -> ahand.functions with { title 'asks, reports' }
-    include ahand.web -> relays with { title 'sends sealed notes' }
-    include ahand.web -> ahand.ownrelay with { title 'sealed notes, as one of six' }
+    include ahand.web -> relays with { title 'sends sealed messages' }
+    include ahand.web -> ahand.ownrelay with { title 'sealed messages, as one of six' }
     include ahand.web -> ahand.listnode with { title 'reads, offers' }
     include ahand.functions -> ahand.contracts with { title 'reads, sends free' }
-    include ahand.functions -> relays with { title 'reads wraps' }
+    include ahand.functions -> relays with { title 'reads sealed messages' }
     include ahand.listnode -> ahand.contracts with { title 'checks posts' }
     include ahand.listnode -> ahand.functions with { title 'tells of comments' }
     exclude ahand.functions -> ahand.listnode

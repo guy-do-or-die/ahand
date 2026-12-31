@@ -152,7 +152,7 @@ model {
   ahand.web.login -> privy 'logs in'
   ahand.web.login -> farcaster 'uses its wallet inside it'
   ahand.web.send -> usdcfees 'pays the fee in USDC'
-  ahand.web.messaging -> relays 'sends and reads sealed notes'
+  ahand.web.messaging -> relays 'sends and reads sealed messages'
   ahand.web.alerts -> relays 'leaves watches'
   ahand.web.alerts -> push 'subscribes to'
   ahand.web.lists -> names 'asks names'

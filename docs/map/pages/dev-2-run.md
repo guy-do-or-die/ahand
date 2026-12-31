@@ -7,7 +7,8 @@ after: change
 
 `bun run stand up --slot 3 --dev` runs aHand on this computer, `bun run check` checks it. Once before them: Bun
 and Foundry, for the full check also `jq` and Node, the contract libraries, as
-[what you need](../../../README.md#what-you-need) says, and `bun install --frozen-lockfile`.
+[what you need](../../../README.md#what-you-need) says, and `bun install --frozen-lockfile`. For the tests of one part
+also `bun run build:contracts`, for anything in a browser `bunx playwright install chromium`.
 
 | To | Run |
 |---|---|

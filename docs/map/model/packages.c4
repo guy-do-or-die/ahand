@@ -119,7 +119,7 @@ model {
   ahand.functions.preview -> ahand.card 'draws'
   ahand.functions.preview -> ahand.deliver 'fetches short links with'
   ahand.functions.notify -> ahand.sdk 'checks with'
-  ahand.functions.notify -> ahand.deliver 'fetches wraps, opens watches with'
+  ahand.functions.notify -> ahand.deliver 'fetches sealed messages, opens watches with'
   ahand.functions.notify -> ahand.abi 'reads Core by'
   ahand.functions.sponsor -> ahand.abi 'calls Core by'
   ahand.listnode -> ahand.deliver 'reads relays with'

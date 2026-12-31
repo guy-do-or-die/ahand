@@ -24,12 +24,13 @@ hash in `vercel.json` moves with it, and without that `test:web` fails and Verce
 | Who is told, and in what words | [`apps/notify/src`](../../../apps/notify/src), its words in [`words.ts`](../../../apps/notify/src/words.ts) | `bun run test:notify` |
 | A link's title and picture in a chat | [`apps/view/src`](../../../apps/view/src), the card in [`packages/card/src`](../../../packages/card/src) | `bun run test:view`, `bun run test:card` |
 | What is counted | [`count.ts`](../../../apps/web/src/count.ts) and [`apps/count/src`](../../../apps/count/src); first [what is not counted](../../count.md) | `bun run test:count`, `bun run test:web` |
-| Tip or Signals | [`contracts/src`](../../../contracts/src) and its [tests](../../../contracts/test), then a new deployment | `bun run test:contracts` |
+| Tip or Signals | [`contracts/src`](../../../contracts/src) and its [tests](../../../contracts/test), then a new deployment | `BASE_RPC_URL=https://mainnet.base.org bun run test:contracts`; without that address the tests on a copy of Base, the swaps among them, are skipped and it still says ok |
 | Core | nothing: it is [frozen byte for byte](../../../CONTRIBUTING.md#core-is-frozen), so a change is a new Core | `bun run check:core` |
 | The address of Core or Tip | [the deployment records](../../../contracts/deployments), then [`addresses.ts`](../../../tools/addresses.ts) with `write`, and the three steps its header names | `bun run check:abi`, `bun run check:addresses` |
 | The address of Signals | its [record](../../../contracts/deployments/README.md), then `signals` in [the site's configuration](../../../apps/web/src/config), and the table in both languages of [the whitepaper](../../whitepaper/whitepaper.en.md), then `bun apps/web/paper/build.ts` | `bun run test:web`, and the whitepaper's by eye |
 | What the site is told: chain, relays, services | [`apps/web/src/config`](../../../apps/web/src/config), one JSON a site | `bun run test:web` |
-| The open list's rules | [`infra/bitsocial-node`](../../../infra/bitsocial-node) | `bun run test:bitsocial-node` |
+| The open list's rules | [`infra/bitsocial-node`](../../../infra/bitsocial-node), then [a release by hand](../../../infra/bitsocial-node/README.md#putting-it-on-a-server): `deploy.sh` for the test site's list, `beside.sh` for the one on Base | `bun run test:bitsocial-node` |
+| The ways out without the site | the exit page in [`apps/web/exit`](../../../apps/web/exit), the exit script in [`contracts/exit`](../../../contracts/exit), the command line in [`ahand.ts`](../../../tools/ahand.ts) | `bun run test:web`, `bun run test:exit`, `bun run test:tools` |
 | What the watcher looks at | [`infra/watch`](../../../infra/watch) | `bun run test:watch` |
 | The gate, or what CI runs | [`gate.ts`](../../../infra/gate/gate.ts), [`check.yml`](../../../.github/workflows/check.yml) | `bun run test:gate` |
 | A use case or its video | [`tests/demo/scenarios`](../../../tests/demo/scenarios) | `bun run check:catalogue`, `bun run show` |

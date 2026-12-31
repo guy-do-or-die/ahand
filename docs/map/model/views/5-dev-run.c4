@@ -26,9 +26,13 @@ views 'Run, ship and watch' {
       Run the gate before pushing: Vercel deploys `main` whether or not CI passes. To take a bad build
       back, revert it on `main`: the next build replaces it. A branch gets its own address under ahand.in,
       built for Base, with no keys to pay for free hands or to count.
+
+      A push does not release the open list or our relay: whoever holds their server runs the scripts by hand.
     '''
     link ../../../public-test-deployment.md 'The two sites'
     link ../../../runbook.md#a-bad-build-was-served 'A bad build was served'
+    link ../../../../infra/bitsocial-node/README.md#putting-it-on-a-server 'Releasing the open list'
+    link ../../../../infra/own-relay/README.md#deploying 'Releasing the relay'
 
     maintainer -> ahand.gate 'bun run check' {
       notes 'infra/gate/gate.ts'
@@ -37,10 +41,10 @@ views 'Run, ship and watch' {
     github -> ahand.ci 'runs check and the videos' {
       notes '.github/workflows/check.yml .github/workflows/gallery.yml'
     }
-    github -> vercel 'starts a build of main' {
-      notes 'apps/web/vercel.json'
+    github -> vercel 'starts two builds of main: the site and the test site' {
+      notes 'apps/web/vercel.json apps/test-site/vercel.json'
     }
-    vercel -> ahand.web 'serves it on ahand.in'
+    vercel -> ahand.web 'serves them on ahand.in and test.ahand.in'
     ahand.watcher -> ahand.web 'compares build.json with main' {
       notes 'infra/watch/watch.ts .github/workflows/watch.yml'
     }
@@ -67,6 +71,9 @@ views 'Run, ship and watch' {
       It looks from outside, on GitHub's schedule: asked for every quarter of an hour, started only a few
       times a day. It also asks each RPC, and Privy whether the site may log people in. The open list,
       the counters and Handy are not watched.
+
+      The test site is looked at the same way, with issues of its own. Once a day the watcher counts the day
+      before and, if it was given a key for that, plays a whole round on the test site.
     '''
     link ../../../watch.md 'What it checks'
 
@@ -125,8 +132,9 @@ views 'Run, ship and watch' {
     title 'What checks a change?'
     description '''
       `bun run check`, the gate, runs the typechecks, the guards and the tests that need no browser. CI
-      runs the same on GitHub, and adds the scenarios on a stand, both public builds and this map. The
-      end-to-end suites are run by hand.
+      runs the same on GitHub, and adds the contracts' tests on a copy of Base, Core's records against Base
+      Sepolia, the scenarios on a stand, both public builds and this map. The end-to-end suites are run by
+      hand.
     '''
     link ../../../evidence.md 'Which check shows what'
     link ../../../50-implementation/testing.md 'The test suites'

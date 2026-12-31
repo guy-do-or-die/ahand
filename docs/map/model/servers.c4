@@ -73,7 +73,8 @@ model {
         docs 'docs/public-test-deployment.md'
       }
       description '''
-        No notifications, no counters and no Signals there, and hands do not move between the two sites.
+        It has an open list of its own. No notifications, no counters and no Signals there, and hands do not
+        move between the two sites.
         Free hands need a sponsor key and a store of its own.
       '''
     }
@@ -85,7 +86,7 @@ model {
 
   messengers -> ahand.functions.preview 'asks for a preview'
   ahand.functions.preview -> relays 'reads short links'
-  ahand.functions.notify -> relays 'reads wraps and watches'
+  ahand.functions.notify -> relays 'reads sealed messages and wishes to be told'
   ahand.functions.notify -> push 'sends Web Push'
   ahand.functions.notify -> farcaster 'sends notifications'
   ahand.functions.sponsor -> privy 'checks who asks'

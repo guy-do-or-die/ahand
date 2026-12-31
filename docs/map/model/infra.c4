@@ -12,6 +12,10 @@ model {
     listnode = server 'Open list node' {
       summary 'The open list of public hands and their comments, checked against Core'
       technology 'Bitsocial, Docker'
+      description '''
+        Two run side by side on one server, each with a key of its own: list.ahand.in for Base and
+        list-test.ahand.in for the test site. Scripts put a new version there by hand, no push does.
+      '''
       metadata {
         code 'infra/bitsocial-node'
         down 'The list and comments are missing; hands are not affected.'
