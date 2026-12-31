@@ -62,7 +62,7 @@ Two chain fields set how the site meets the network (a stand sets neither):
 
 | Field | Value here | What it changes |
 |---|---|---|
-| `chain.pollMs` | `2000` | how often the app asks for news: the block watcher, viem's and wagmi's polling, `exit.html`'s refresh (four times this). Absent, it is the block time but at least a second; here it keeps the public RPC from being asked five times a second |
+| `chain.pollMs` | `2000` | how often the app asks for news: the block watcher, viem's and wagmi's polling, `exit.html`'s refresh (four times this). Absent, it is the block time but at least a second; here it keeps the public RPC from being asked five times a second. A hidden tab asks nothing until it is shown, unless an action is on its way |
 | `chain.logWindow` | `200` | the widest `eth_getLogs` range the public RPC takes (wider: HTTP 413, `{"code":-32614,"message":"eth_getLogs is limited to a 200 range"}`). Every log read starts at it. Absent, reads start at 2 000 blocks and a refused window shrinks by itself |
 
 A build whose Core is not on its network says so on every screen that reads Core ("This contract is not on Base Sepolia (test network) yet", in Russian too) with a Check again button; `/core` shows the derivation and the empty `eth_getCode`. A network that does not answer still says "Can't reach the network right now."

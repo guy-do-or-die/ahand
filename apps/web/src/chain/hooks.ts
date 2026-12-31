@@ -34,7 +34,7 @@ export function watcherOf(chainId: number = app.chain.id): BlockWatcher {
   if (!watcher) {
     const client = chainId === app.chain.id ? watchClientOf(app.chain) : clientOf(chainId);
     const intervalMs = chainId === app.chain.id ? pollMsOf(app.chain) : 2000;
-    watcher = new BlockWatcher(latestTip(client), { intervalMs });
+    watcher = new BlockWatcher(latestTip(client), { intervalMs, ...(typeof document === "undefined" ? {} : { page: document }) });
     watchers.set(chainId, watcher);
   }
   return watcher;
@@ -138,6 +138,10 @@ export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => P
       },
     );
   }, [key, tip]);
+
+  // A tab opened in the background and refused by the node has nothing to show yet: it goes on asking until it has.
+  const missing = key !== undefined && (state.key !== key || state.data === undefined);
+  useEffect(() => (missing ? watcherOf(chainId).keep() : undefined), [missing, chainId]);
 
   if (key === undefined) return { loading: false };
   if (state.key !== key) return { loading: true };

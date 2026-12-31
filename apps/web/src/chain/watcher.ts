@@ -13,6 +13,11 @@ import type { Hex, PublicClient } from "viem";
  * that hangs must not keep a Hand "open"). The last tip read stays, so a screen can say which
  * block it last saw. Before the first block there is no tip at all, and the screens claim nothing
  * that depends on "now".
+ *
+ * A tab nobody looks at asks nothing: once it has a tip, the polls stop while the page is hidden,
+ * and one goes out the moment it is shown again. They go on in a hidden page while someone waits
+ * for a block (`nextTip`): an action on its way is followed behind a wallet's own window. So they
+ * do while a read of the page has had no answer yet (`keep`): a node that refused it is asked again.
  */
 
 /** The latest block as last read. */
@@ -46,9 +51,18 @@ export function latestTip(client: PublicClient): () => Promise<Tip> {
   };
 }
 
+/** As much of `document` as the watcher needs. */
+export interface WatchedPage {
+  visibilityState: string;
+  addEventListener(type: "visibilitychange", listener: () => void): void;
+  removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
+
 export interface BlockWatcherOptions {
   /** How often to poll, in milliseconds: the chain's block time. */
   intervalMs: number;
+  /** The page whose being hidden stops the polls. Without one they never stop. */
+  page?: WatchedPage;
   staleAfter?: number;
   /** A read with no answer by then counts as failed: the chain is marked offline. Default 5 s. */
   readTimeoutMs?: number;
@@ -90,9 +104,12 @@ export class BlockWatcher {
   private readonly intervalMs: number;
   private readonly staleAfter: number;
   private readonly readTimeoutMs: number;
+  private readonly page: WatchedPage | undefined;
   private readonly listeners = new Set<() => void>();
   private current: ChainStatus = { stale: false, offline: false };
   private quiet = 0;
+  /** How many wait for a block (`nextTip`) or for a first answer (`keep`). */
+  private awaited = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private polling: Promise<void> | undefined;
 
@@ -101,6 +118,7 @@ export class BlockWatcher {
     this.intervalMs = options.intervalMs;
     this.staleAfter = options.staleAfter ?? staleAfterPolls(options.intervalMs);
     this.readTimeoutMs = options.readTimeoutMs ?? READ_TIMEOUT_MS;
+    this.page = options.page;
   }
 
   /** The status now. The same object until it changes. */
@@ -109,10 +127,14 @@ export class BlockWatcher {
   /** Listens for changes; the first listener starts polling, the last one to leave stops it. */
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
-    if (this.listeners.size === 1) void this.poll();
+    if (this.listeners.size === 1) {
+      this.page?.addEventListener("visibilitychange", this.turned);
+      void this.poll();
+    }
     return () => {
-      this.listeners.delete(listener);
-      if (this.listeners.size === 0) this.halt();
+      if (!this.listeners.delete(listener) || this.listeners.size > 0) return;
+      this.page?.removeEventListener("visibilitychange", this.turned);
+      this.halt();
     };
   };
 
@@ -132,9 +154,37 @@ export class BlockWatcher {
           resolve(tip);
         }
       };
-      const stop = this.subscribe(check);
+      const unsubscribe = this.subscribe(check);
+      const stop = () => {
+        this.awaited -= 1;
+        unsubscribe();
+      };
+      this.awaited += 1;
+      // The polls of a hidden page may stand still: they go on for whoever waits.
+      if (this.timer === undefined) void this.poll();
       check();
     });
+  }
+
+  /** Keeps the polls of a hidden page going, at their own pace, until the returned function is called: something is still without its first answer. */
+  readonly keep = (): (() => void) => {
+    this.awaited += 1;
+    if (this.listeners.size > 0 && this.timer === undefined && !this.polling) this.timer = setTimeout(() => void this.poll(), this.intervalMs);
+    return () => {
+      this.awaited -= 1;
+      if (!this.asks()) this.halt();
+    };
+  };
+
+  /** The page was hidden or shown: hidden, nothing more is asked; shown, the latest block is asked for at once. */
+  private readonly turned = (): void => {
+    if (!this.asks()) this.halt();
+    else if (this.page?.visibilityState !== "hidden") void this.poll();
+  };
+
+  /** Whether the polls go on: someone looks at the page, waits for a block or a first answer, or has had no block yet. */
+  private asks(): boolean {
+    return this.page?.visibilityState !== "hidden" || this.awaited > 0 || this.current.tip === undefined;
   }
 
   private halt(): void {
@@ -165,7 +215,7 @@ export class BlockWatcher {
         this.set({ ...this.current, stale: this.quiet >= this.staleAfter, offline: true });
       } finally {
         this.polling = undefined;
-        if (this.listeners.size > 0) this.timer = setTimeout(() => void this.poll(), this.intervalMs);
+        if (this.listeners.size > 0 && this.asks()) this.timer = setTimeout(() => void this.poll(), this.intervalMs);
       }
     })();
     return this.polling;

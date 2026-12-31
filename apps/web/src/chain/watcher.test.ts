@@ -127,6 +127,74 @@ describe("BlockWatcher with a scripted chain", () => {
     }
   });
 
+  /** A page a test hides and shows, a watcher over it that polls every 10 ms, and how often it asked. */
+  function hideable(shown = "visible") {
+    const heard = new Set<() => void>();
+    const page = { visibilityState: shown, addEventListener: (_: string, run: () => void) => void heard.add(run), removeEventListener: (_: string, run: () => void) => void heard.delete(run) };
+    const seen = { asked: 0, down: false };
+    const watcher = new BlockWatcher(
+      async () => {
+        seen.asked += 1;
+        if (seen.down) throw new Error("down");
+        return tip(seen.asked);
+      },
+      { intervalMs: 10, page },
+    );
+    const turn = (to: "hidden" | "visible") => {
+      page.visibilityState = to;
+      for (const run of [...heard]) run();
+    };
+    return { watcher, seen, turn, heard };
+  }
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  test("a hidden page asks nothing, and a shown one asks at once", async () => {
+    const { watcher, seen, turn, heard } = hideable();
+    const stop = watcher.subscribe(() => undefined);
+    await wait(60);
+    expect(seen.asked).toBeGreaterThan(2);
+    turn("hidden");
+    await settle();
+    const then = seen.asked;
+    await wait(60);
+    expect(seen.asked).toBe(then);
+    turn("visible");
+    expect(seen.asked).toBe(then + 1);
+    await wait(60);
+    expect(seen.asked).toBeGreaterThan(then + 2);
+    stop();
+    expect(heard.size).toBe(0);
+  });
+
+  test("a hidden page goes on asking while someone waits for a block, and stops when it has come", async () => {
+    const { watcher, seen, turn } = hideable();
+    const stop = watcher.subscribe(() => undefined);
+    await settle();
+    turn("hidden");
+    await wait(30);
+    const then = seen.asked;
+    // Five blocks on: several polls, each made in the hidden page.
+    expect((await watcher.nextTip(BigInt(then + 5))).number).toBe(BigInt(then + 5));
+    await wait(40);
+    expect(seen.asked).toBe(then + 5);
+    stop();
+  });
+
+  test("a page opened in a hidden tab asks until it has a first block, and then no more", async () => {
+    const { watcher, seen } = hideable("hidden");
+    seen.down = true;
+    const stop = watcher.subscribe(() => undefined);
+    await wait(40);
+    expect(seen.asked).toBeGreaterThan(1);
+    seen.down = false;
+    await wait(40);
+    expect(watcher.status()).toMatchObject({ offline: false, tip: { number: BigInt(seen.asked) } });
+    const then = seen.asked;
+    await wait(40);
+    expect(seen.asked).toBe(then);
+    stop();
+  });
+
   test("stale counts polls, at least five and ten seconds' worth", () => {
     expect(staleAfterPolls(1000)).toBe(10);
     expect(staleAfterPolls(200)).toBe(50);
