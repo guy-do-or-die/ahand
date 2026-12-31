@@ -122,7 +122,8 @@ function pageOf(address: Address): string {
  */
 function Head({ address, title, sub, page, link, onName, onNameSays }: { address?: Address | undefined; title: string; sub?: ReactNode; page?: string | undefined; link?: string | undefined; onName?: () => void; onNameSays?: { label: string; testId: string } }) {
   const lens = useLens();
-  const [code, setCode] = useState(false);
+  // The code opens under the head on a press, drawn in and brought into view (ui/open-one.ts).
+  const code = useOpenOne("person-qr", { local: true });
   return (
     <>
     <div className="ah-person__head">
@@ -167,7 +168,7 @@ function Head({ address, title, sub, page, link, onName, onNameSays }: { address
             <div className="min-w-0" data-testid={TID.shell.personAddress} data-value={address}>
               <CopyRow value={address} compact {...(lens ? {} : { display: shortAddress(address) })} />
             </div>
-            <button type="button" className="ah-person__qr" aria-label={t("common.word.showQr")} aria-expanded={code} data-testid={TID.shell.personQr} onClick={() => setCode((open) => !open)}>
+            <button ref={code.headRef} type="button" className="ah-person__qr" aria-label={t("common.word.showQr")} aria-expanded={code.open} aria-controls={code.open ? code.id : undefined} data-testid={TID.shell.personQr} onClick={code.toggle}>
               <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
                 <path d="M2 2h7v7H2zM13 2h7v7h-7zM2 13h7v7H2z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
                 <path d="M4.5 4.5h2v2h-2zM15.5 4.5h2v2h-2zM4.5 15.5h2v2h-2zM13 13h2.5v2.5H13zM17.5 13H20v2.5h-2.5zM15.25 15.25h2.5v2.5h-2.5zM13 17.5h2.5V20H13zM17.5 17.5H20V20h-2.5z" fill="currentColor" />
@@ -178,7 +179,7 @@ function Head({ address, title, sub, page, link, onName, onNameSays }: { address
         {sub}
       </div>
     </div>
-    {address && code ? <Qr value={address} label={t("common.person.address")} className="self-start" /> : null}
+    {address && code.open ? <Qr id={code.id} value={address} label={t("common.person.address")} className="self-start" /> : null}
     </>
   );
 }

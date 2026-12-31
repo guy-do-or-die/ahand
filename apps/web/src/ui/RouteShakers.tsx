@@ -1,10 +1,10 @@
-import { useId, useState } from "react";
 
 import { clsx } from "../lib/clsx";
 import { TID } from "../testids";
 import { useLens } from "./ambient";
 import { Flip, useTwistWords } from "./Flip";
 import { Addr } from "./Addr";
+import { useOpenOne } from "./open-one";
 import { GestureEmoji } from "./Gesture";
 import { PersonDisc } from "./PersonDisc";
 import type { RouteHand } from "./route-hands";
@@ -55,8 +55,9 @@ export function RouteShakers({
   const words = useWords();
   const twist = useTwistWords();
   const lens = useLens();
-  const [open, setOpen] = useState(false);
-  const id = useId();
+  // The people open under the line on a press, drawn in and brought into view (ui/open-one.ts).
+  const people = useOpenOne("route-shakers", { local: true });
+  const open = people.open;
   const flagged = hands.some((hand) => hand.flag === "raiser");
   const from = Math.max(0, hands.length - NEAREST);
   // An open list that stands first is no person, so it is named and not counted among them.
@@ -76,7 +77,7 @@ export function RouteShakers({
             {fold}
           </p>
         ) : (
-          <button type="button" className="ah-route__fold" aria-expanded={open} aria-controls={open ? id : undefined} data-testid={TID.kit.routeFold} data-value={hands.length} onClick={() => setOpen(!open)}>
+          <button ref={people.headRef} type="button" className="ah-route__fold" aria-expanded={open} aria-controls={open ? people.id : undefined} data-testid={TID.kit.routeFold} data-value={hands.length} onClick={people.toggle}>
             {fold}
           </button>
         )}
@@ -94,7 +95,7 @@ export function RouteShakers({
           </p>
         ) : null}
         {open ? (
-          <ol id={id} className="ah-route__shakes">
+          <ol {...people.body} className="ah-route__shakes">
             {from > 0 ? <li className="ah-route__earlier">{words.route.earlier(from)}</li> : null}
             {hands.slice(from).map((hand, offset) => {
               const index = from + offset;

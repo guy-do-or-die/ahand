@@ -38,6 +38,7 @@ import {
   type HandDescription,
   type PayeeChoice,
   useLens,
+  useOpenOne,
   useWords,
   Title as ScreenTitle, Loading } from "../../ui";
 import { Poster } from "../raise/parts";
@@ -769,7 +770,8 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
   const { result } = phase;
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);
-  const [showQr, setShowQr] = useState(false);
+  // The code opens under its words on a press, drawn in and brought into view (ui/open-one.ts).
+  const qr = useOpenOne("give-qr", { local: true });
   const thanked = useThankedMe(opened, result.giveHash);
   const give = result.signedGive.give;
   const sig = signatureKind(result.signedGive.giverSig);
@@ -798,11 +800,11 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
         <p className="ah-label ah-label--dim m-0">{t("give.answer.copyHint")}</p>
       </Proof>
       <div className="flex flex-wrap gap-3">
-        <QuietButton compact discloses data-testid={TID.give.qr} aria-expanded={showQr} onClick={() => setShowQr((open) => !open)}>
+        <QuietButton ref={qr.headRef} compact discloses data-testid={TID.give.qr} aria-expanded={qr.open} aria-controls={qr.open ? qr.id : undefined} onClick={qr.toggle}>
           {t("common.word.showQr")}
         </QuietButton>
       </div>
-      {showQr ? <Qr value={result.digits} /> : null}
+      {qr.open ? <Qr id={qr.id} value={result.digits} /> : null}
     </>
   );
 

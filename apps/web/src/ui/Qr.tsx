@@ -13,6 +13,8 @@ export interface QrProps {
   /** What the code is, for a screen reader; the link itself is never read out. */
   label?: string;
   className?: string;
+  /** For a code a press opens in place: the part its control names (`aria-controls`, ui/open-one.ts). */
+  id?: string;
 }
 
 /**
@@ -21,14 +23,14 @@ export interface QrProps {
  * the component says "Too long for a code. Send it as text." and names the version it would
  * have needed. The same reading is exported as `qrOf` for a screen that decides about print.
  */
-export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className }: QrProps) {
+export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className, id }: QrProps) {
   const words = useWords().qr;
   const lens = useLens();
   const code = useMemo(() => qrOf(value, maxVersion), [value, maxVersion]);
 
   if (code.dense) {
     return (
-      <div className={clsx("ah-qr", className)} data-qr-dense="true" data-qr-version={code.version}>
+      <div id={id} className={clsx("ah-qr", className)} data-qr-dense="true" data-qr-version={code.version}>
         <p className="ah-note" style={{ margin: 0 }}>
           {words.tooDense}
         </p>
@@ -37,7 +39,7 @@ export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className }: QrP
     );
   }
   return (
-    <div className={clsx("ah-qr", className)} data-qr-dense="false" data-qr-version={code.version}>
+    <div id={id} className={clsx("ah-qr", className)} data-qr-dense="false" data-qr-version={code.version}>
       {/* On a screen too narrow for that size the code is drawn smaller, and stays whole. */}
       <div className="ah-qr__tile" style={{ minWidth: `min(100%, ${code.side * QR_MIN_PIXELS_PER_MODULE}px)` }}>
         <svg viewBox={`0 0 ${code.side} ${code.side}`} role="img" aria-label={label ?? words.alt} shapeRendering="crispEdges">
