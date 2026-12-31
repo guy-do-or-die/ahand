@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ContractFunctionZeroDataError,
   createWalletClient,
   decodeFunctionData,
   encodeAbiParameters,
@@ -85,6 +86,30 @@ import { startChain, type Chain } from "./helpers/index.js";
 
 const SIGNALS: Address = "0x5160000000000000000000000000000000000001";
 const USD: Address = "0x5160000000000000000000000000000000000002";
+
+describe("the Downs on an account where a node answers with no data", () => {
+  const signals: Address = "0x5160000000000000000000000000000000000001";
+  const account: Address = "0x5160000000000000000000000000000000000003";
+  /** A node whose `downed` is 3 from block 100 on, and that answers nothing at the blocks in `blank`. */
+  const nodeOf = (blank: (block: bigint) => boolean) =>
+    ({
+      getBlockNumber: async () => 200n,
+      readContract: async ({ blockNumber }: { blockNumber: bigint }) => {
+        if (blank(blockNumber)) throw new ContractFunctionZeroDataError({ functionName: "downed" });
+        return blockNumber >= 100n ? 3n : 0n;
+      },
+      getContractEvents: async () => [],
+    }) as never;
+
+  it("counts no data as nothing before Signals' deployment, and throws after it", async () => {
+    // Deployed at 50: a node with nothing before it is right, and the halving reads on.
+    await expect(findDownsOn(nodeOf((block) => block < 50n), signals, account, { fromBlock: 50n })).resolves.toEqual([]);
+    // A node that keeps no state past some blocks answers nothing there: that is not "nothing downed yet".
+    await expect(findDownsOn(nodeOf((block) => block > 50n && block < 100n), signals, account, { fromBlock: 50n })).rejects.toThrow();
+    // Where the deployment is not known, no data counts as nothing anywhere.
+    await expect(findDownsOn(nodeOf((block) => block < 100n), signals, account)).resolves.toEqual([]);
+  });
+});
 
 describe("a Hand's end and its window", () => {
   it("is the thank when it came before the expiry, else the expiry, and lasts 30 days", () => {

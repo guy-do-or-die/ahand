@@ -447,16 +447,18 @@ export function downLogOf(log: {
  * a weight of nothing), so the blocks where it grew are found by halving the range wherever its two
  * ends differ, reading `downed` at past blocks, about k·log2(N/k) reads for k Downs over N blocks.
  * Each such block's logs are then read alone. Past state needs a node that keeps it: one that
- * refuses a block makes this throw. `fromBlock` is Signals' deployment, or 0 where none is known
- * (a read before the contract stands counts as nothing).
+ * refuses a block, or answers it with no data, makes this throw. `fromBlock` is Signals'
+ * deployment, or 0 where none is known: a read with no data counts as nothing before it, and
+ * anywhere where it is not known.
  */
 export async function findDownsOn(client: PublicClient, signals: Address, account: Address, range: { fromBlock?: bigint; toBlock?: bigint } = {}): Promise<DownLog[]> {
   const toBlock = range.toBlock ?? (await client.getBlockNumber({ cacheTime: 0 }));
   const fromBlock = range.fromBlock ?? 0n;
-  // Before Signals stands there is no code to read, and nothing was downed.
+  // Before Signals stands there is no code to read, and nothing was downed. After it, no answer is an answer: a node that keeps no such state makes this throw.
   const at = (blockNumber: bigint) =>
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [account], blockNumber }).catch((error: unknown) => {
-      if (error instanceof BaseError && error.walk((cause) => cause instanceof ContractFunctionZeroDataError)) return 0n;
+      const before = range.fromBlock === undefined || blockNumber < fromBlock;
+      if (before && error instanceof BaseError && error.walk((cause) => cause instanceof ContractFunctionZeroDataError)) return 0n;
       throw error;
     });
   const low = fromBlock === 0n ? 0n : await at(fromBlock - 1n);
