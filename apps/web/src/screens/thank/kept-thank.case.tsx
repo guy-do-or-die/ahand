@@ -71,9 +71,14 @@ beforeAll(async () => {
   i18n.load("en", compileCatalogue({ ...common, ...thank }));
   i18n.activate("en");
 });
-afterAll(() => GlobalRegistrator.unregister());
+afterAll(async () => {
+  // A screen that was closed still hears the end of its last look.
+  await Bun.sleep(200);
+  await GlobalRegistrator.unregister();
+});
 
 const db = await import("../../store/db");
+const { STORE_WAIT_MS } = await import("../../store/answered");
 let named = 0;
 beforeEach(() => {
   db.configureDb({ name: `ahand-kept-thank-${process.pid}-${named++}` });
@@ -244,28 +249,33 @@ test("a thank the wallet took and the network has not seen: the page is not cove
   await thank.close();
 });
 
+/** What Core logs of the thank for the answer on the screen. */
+function thankedLogs() {
+  const terms = [{ type: "uint256" }, { type: "uint16" }, { type: "bytes32" }, { type: "bytes32" }] as const;
+  const { reward, token } = coreHand;
+  const log = (eventName: "Thanked" | "Given" | "Paid", args: Record<string, unknown>, data: Hex) => ({ address: CORE, topics: encodeEventTopics({ abi: CORE_ABI, eventName, args: { handId: 7n, ...args } } as never) as Hex[], data });
+  return {
+    logs: [
+      log("Thanked", { token }, encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [reward, zero as Hex])),
+      log("Given", { signer: at("d1"), payee: at("d2") }, encodeAbiParameters(terms, [reward, 10_000, `0x${"1".repeat(64)}`, zero as Hex])),
+      log("Paid", { token, payee: at("d2") }, encodeAbiParameters([{ type: "uint256" }], [reward])),
+    ],
+  };
+}
+
 /** A thank is let go of, and lands for the answer `answered` as the second one goes, which Core then refuses. */
 async function landsBeside(answered: Hex) {
   const thank = await screen({ thank: asked() });
   await thank.wait(200);
   await thank.click(STOP);
   await thank.wait(50);
-  const terms = [{ type: "uint256" }, { type: "uint16" }, { type: "bytes32" }, { type: "bytes32" }] as const;
-  const { reward, token } = coreHand;
-  const log = (eventName: "Thanked" | "Given" | "Paid", args: Record<string, unknown>, data: Hex) => ({ address: CORE, topics: encodeEventTopics({ abi: CORE_ABI, eventName, args: { handId: 7n, ...args } } as never) as Hex[], data });
   let went = false;
   before = () => {
     before = undefined;
     chain.effect = () =>
       went
         ? { reverted: true }
-        : {
-            logs: [
-              log("Thanked", { token }, encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [reward, zero as Hex])),
-              log("Given", { signer: at("d1"), payee: at("d2") }, encodeAbiParameters(terms, [reward, 10_000, `0x${"1".repeat(64)}`, zero as Hex])),
-              log("Paid", { token, payee: at("d2") }, encodeAbiParameters([{ type: "uint256" }], [reward])),
-            ],
-          };
+        : thankedLogs();
     chain.broadcast({ from: RAISER, to: CORE, data: "0x" });
     went = true;
     closed = 1_800_000_000 + chain.tip() * 15;
@@ -304,3 +314,53 @@ test("a browser that keeps nothing (its storage is refused): the wallet is asked
   expect(wallet.sends()).toBe(1);
   await thank.close();
 });
+
+const { transaction } = IDBDatabase.prototype;
+/** From here on the device's store takes what it is asked and never answers. */
+const silence = () => {
+  const silent = { objectStore: () => ({ put: () => ({}), get: () => ({}) }) } as unknown as IDBTransaction;
+  IDBDatabase.prototype.transaction = () => silent;
+};
+
+test("the device's store says nothing any more once the thank has left: its receipt comes all the same, and the wallet was asked once", async () => {
+  chain.effect = thankedLogs;
+  wallet = testWallet(chain, RAISER, { afterBroadcast: silence });
+  const thank = await screen();
+  try {
+    await thank.press();
+    // One wait for the store, for the hash; what the receipt says waits for nothing.
+    await thank.wait(STORE_WAIT_MS + 500);
+    expect(thank.find("thank-done") === null).toBe(false);
+    expect(document.querySelector('[data-covered="true"]') === null).toBe(true);
+    expect(wallet.sends()).toBe(1);
+  } finally {
+    IDBDatabase.prototype.transaction = transaction;
+  }
+  // The record still names the thank from before the silence, so the next visit finds it on the chain.
+  expect((await stored())?.thank).toMatchObject({ kind: "tx", action: "thank" });
+  await thank.close();
+}, 15_000);
+
+test("Stop waiting for a thank whose answer was lost, in a browser whose store went silent: it is looked for in a node's pool first, and no second one is offered beside it", async () => {
+  chain.automine = false;
+  chain.mine = () => undefined;
+  wallet = testWallet(chain, RAISER, {
+    afterBroadcast: () => {
+      throw Object.assign(new Error("Internal JSON-RPC error."), { code: -32603 });
+    },
+  });
+  const thank = await screen();
+  await stored(); // opened while it still answers
+  silence();
+  try {
+    await thank.press();
+    await thank.wait(STORE_WAIT_MS + 500);
+    await thank.click(STOP);
+    await thank.wait(50);
+    expect(thank.button().disabled).toBe(true);
+    expect(wallet.sends()).toBe(1);
+  } finally {
+    IDBDatabase.prototype.transaction = transaction;
+  }
+  await thank.close();
+}, 15_000);

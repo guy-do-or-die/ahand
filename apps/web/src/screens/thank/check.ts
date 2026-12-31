@@ -29,6 +29,7 @@ import { otherNetwork } from "../hand/useHeld";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
 import { answerOf, isNetworkError } from "../../chain/errors";
 import { LINK_OPTIONS } from "../../chain/paths";
+import { answered } from "../../store/answered";
 import { deviceClock, forHand, get, handKey, put, type InboxRecord } from "../../store/db";
 import type { Intent } from "../../wallet";
 import { failureOf, type CheckFailure } from "./failure";
@@ -250,16 +251,29 @@ export async function checkThank(text: string, origin: string, client: PublicCli
 }
 
 /**
- * Keeps the thank's intent beside the Give before anything is waited for (and clears it). The
- * record is read again first, so its first-seen time and anything the relay filled in since stay.
+ * Keeps the thank's intent beside the Give before anything is waited for (and clears it): on this
+ * page at once, and on the device, which is waited for as any send waits for it (store/answered.ts).
+ * Without storage the thank still goes; a reload just won't find it.
  */
 export async function keepIntent(record: ThankRecord, intent: Intent | undefined): Promise<void> {
+  setIntent(record, intent);
+  await answered(storeIntent(record, intent));
+}
+
+function setIntent(record: ThankRecord, intent: Intent | undefined): void {
+  if (intent) record.thank = intent;
+  else delete record.thank;
+}
+
+/** The record is read again first, so its first-seen time and anything the relay filled in since stay. */
+async function storeIntent(record: ThankRecord, intent: Intent | undefined): Promise<void> {
   const stored = (await get("inbox", record.id).catch(() => undefined)) as ThankRecord | undefined;
   const next: ThankRecord = { ...record, ...stored };
-  if (intent) next.thank = intent;
-  else delete next.thank;
-  await put("inbox", next).catch(() => undefined); // without storage the thank still goes; a reload just won't find it
-  Object.assign(record, next);
+  setIntent(next, intent);
+  await put("inbox", next);
+  // A store slower than the wait ends after the thank has moved on: what this page knows of the thank stands.
+  const { thank: _, ...rest } = next;
+  Object.assign(record, rest);
 }
 
 /**

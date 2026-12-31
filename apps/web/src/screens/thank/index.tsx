@@ -185,9 +185,9 @@ function OnItsWay({ record, onOpen }: { record: ThankRecord; onOpen: (link: stri
     if (!record.thank || !place) return;
     let live = true;
     const probe = thankedProbe(place.core, place.handId);
-    void send.resume(record.thank, { probe, onIntent: (intent) => keepIntent(record, intent) }).then(async (settled) => {
+    void send.resume(record.thank, { probe, onIntent: (intent) => keepIntent(record, intent) }).then((settled) => {
       if (!settled.ok && settled.reason === "stopped") return;
-      await keepIntent(record, undefined).catch(() => undefined);
+      void keepIntent(record, undefined);
       if (live) setResult(settled);
     });
     return () => {

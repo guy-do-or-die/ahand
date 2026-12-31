@@ -190,19 +190,20 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         if (result.reason === "stopped" && result.intent) return false;
         if (calls.length > 1 && result.step > 0 && result.sent.length > 0) setSetupDone(true);
         setOutcome(failureOf(result, calls.length));
-        await keepIntent(checked.record, result.reason === "dropped" || result.reason === "reverted" ? undefined : waitedFor.current).catch(() => undefined);
+        void keepIntent(checked.record, result.reason === "dropped" || result.reason === "reverted" ? undefined : waitedFor.current);
         return false;
       }
       if (result.step < result.of - 1) {
         // Only the setup step landed (resumed after a reload): the thanks itself was not sent, and
         // the next swipe sends it alone.
         setSetupDone(true);
-        await keepIntent(checked.record, undefined).catch(() => undefined);
+        void keepIntent(checked.record, undefined);
         return false;
       }
       const logs = handLogsOf(result.receipt.logs, core, hand.handId);
       const verdict = verifyThanked(logs, { signedShakes, give: signedGive.give });
-      await keepIntent(checked.record, undefined).catch(() => undefined);
+      // How it ended is said at once: the record's clearing may wait for the device's store.
+      void keepIntent(checked.record, undefined);
       if (!verdict.ok) {
         setOutcome({ kind: "unconfirmed", hash: result.receipt.transactionHash, why: verdict.why });
         return false;
