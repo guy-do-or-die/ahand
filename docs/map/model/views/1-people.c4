@@ -28,7 +28,7 @@ views 'From raise to thanks' {
       technology ''
     }
     include raiser -> ahand.web with { title 'raises a hand, says thanks' }
-    include helper -> ahand.web with { title 'answers “I can help”' }
+    include helper -> ahand.web with { title 'answers' }
     include passer -> ahand.web with { title 'passes it on' }
     include raiser -> passer with { title 'sends' }
     include passer -> helper with { title 'passes on' }
@@ -68,7 +68,7 @@ views 'From raise to thanks' {
     raiser -> passer 'sends the link'
     passer -> passer 'may pass it on again, keeping a share'
     passer -> helper 'sends it to someone who knows'
-    helper -> ahand.web 'answers “Who could help?” with “Me”'
+    helper -> ahand.web 'under “Who could help?” presses “Me” and answers'
 
     include ahand.web with { title 'The aHand site' }
   }

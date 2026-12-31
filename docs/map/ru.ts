@@ -56,7 +56,7 @@ const ru: Record<string, string> = {
   "passes on": "передаёт",
   "passes it on": "передаёт дальше",
   "raises a hand, says thanks": "поднимает руку, говорит спасибо",
-  "answers “I can help”": "отвечает «Могу помочь»",
+  answers: "отвечает",
   "keeps the reward there": "хранит там награду",
   "sends sealed answers": "шлёт запечатанные ответы",
 
@@ -90,7 +90,19 @@ const ru: Record<string, string> = {
   "sends the link": "отправляет ссылку",
   "may pass it on again, keeping a share": "может передать ещё дальше и взять долю",
   "sends it to someone who knows": "отправляет тому, кто знает, как помочь",
-  "answers “Who could help?” with “Me”": "на «Кто мог бы помочь?» отвечает «Я»",
+  "under “Who could help?” presses “Me” and answers": "под «Кто мог бы помочь?» нажимает «Я» и отвечает",
+
+  // What does the person I send it to see?
+  "What does the person I send it to see?": "Что увидит тот, кому я отправлю ссылку?",
+  "The hand itself, in the browser, with nothing to install and no account: who raised it, what they need, the reward, until when it stays open, and how much would go to the one who helps, if thanked.":
+    "Саму руку, прямо в браузере, без аккаунта и без установки: кто её поднял, что ему нужно, какая награда, до какого дня рука открыта и сколько достанется тому, кто поможет, если его поблагодарят.",
+  "Under it stands one question, “Who could help?”, with two answers:": "Под ней один вопрос, «Кто мог бы помочь?», и два ответа:",
+  "**Someone I know**: the page makes them a link of their own to send on. They may keep a share of the reward, and then say where it goes.":
+    "**Кто-то из знакомых**: страница сделает ему собственную ссылку, чтобы отправить дальше. Он может взять долю награды и тогда указывает, куда ей прийти.",
+  "**Me**: they write how they can help and choose who gets the thanks, and the reward with them: their own account, or an address in another app or at an exchange that accepts Base.":
+    "**Я**: он пишет, чем поможет, и выбирает, кого благодарить, а с благодарностью придёт и награда: на его аккаунт или на адрес в другом приложении или на бирже, которая принимает Base.",
+  "They can answer without an account, but then they can't put a [👎](people-4-signals.md) later. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
+    "Ответить можно и без аккаунта, но тогда потом не получится поставить [👎](people-4-signals.md). Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
