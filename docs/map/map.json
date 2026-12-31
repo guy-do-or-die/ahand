@@ -111,6 +111,6 @@
     "containers": "C4 containers",
     "components": "C4 components",
     "dynamic": "step by step",
-    "deployment": "where it runs"
+    "deployment": "C4 deployment"
   }
 }

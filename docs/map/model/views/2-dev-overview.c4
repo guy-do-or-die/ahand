@@ -5,7 +5,7 @@ views 'The big picture' {
     title 'What does aHand talk to?'
     description '''
       A static web app and a few optional functions over contracts on Base. Everything else is run by
-      others; each card says what stops without it.
+      others: [what stops without each](#down).
     '''
     link ../../../README.md 'The repository'
 
@@ -25,7 +25,7 @@ views 'The big picture' {
 
   view dev-containers {
     #dev #containers
-    title 'What runs when someone uses aHand?'
+    title 'What is aHand made of?'
     description '''
       The web app does the work and talks to the contracts itself. The site functions beside it only
       add previews, notifications, free sends and counters; the open list and relay run apart.

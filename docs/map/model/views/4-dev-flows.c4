@@ -37,7 +37,7 @@ views 'How things happen' {
 
   dynamic view dev-answer {
     #dev
-    title 'How does an answer reach the raiser?'
+    title 'How does an answer arrive?'
     description '''
       No server of ours stores answers: they live on relays and on both devices. With no relay, the
       answer goes back by hand as a link with no secret.
@@ -182,7 +182,7 @@ views 'How things happen' {
 
   dynamic view dev-preview {
     #dev
-    title 'How does a link get its title and picture?'
+    title 'How is a link\'s preview made?'
     description '''
       Hosting rewrites a hand's address to the view server, which answers robots and browsers alike.
       A link's secret stays after `#` and never reaches it.
@@ -208,7 +208,7 @@ views 'How things happen' {
 
   dynamic view dev-lists {
     #dev
-    title 'How does a public hand reach the open list?'
+    title 'How does a hand get listed?'
     description '''
       The list is a Bitsocial community run by a node of ours. It takes a post only after checking the
       hand against Core; hands themselves need no list.
@@ -227,14 +227,14 @@ views 'How things happen' {
     ahand.listnode -> ahand.functions.notify 'tells of a new comment' {
       notes 'infra/bitsocial-node/tell.ts'
     }
-    ahand.listnode -> ahand.contracts.core 'closes posts of ended hands' {
+    ahand.listnode -> ahand.contracts.core 'sees a hand end, closes its post' {
       notes 'infra/bitsocial-node/watch.ts'
     }
   }
 
   view dev-alone {
     #dev #containers
-    title 'How does money move without the site?'
+    title 'What works without the site?'
     description '''
       Every money action can be done with any RPC and no server of ours: a saved copy of the app, the
       exit page, a script, or a block explorer.

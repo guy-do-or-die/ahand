@@ -153,6 +153,7 @@ export function stepFiles(notes: string): string[] {
 /** The last names of a path: enough to know the file, short enough for a picture. */
 function short(path: string): string {
   const names = path.split("/");
+  if (path.endsWith(".sol")) return names.at(-1)!;
   return names.slice(names.at(-2) === "src" ? -3 : -2).join("/");
 }
 
@@ -374,7 +375,8 @@ class Renderer {
     const { view } = item;
     const s = this.strings(item.entry);
     const title = new Map(view.nodes.map((node) => [node.id, node.title]));
-    const said = (edge: View["edges"][number]) => `<b>${esc(title.get(edge.source) ?? edge.source)} → ${esc(title.get(edge.target) ?? edge.target)}</b> ${esc(edge.label ?? "")}`;
+    const ends = (edge: View["edges"][number]) => (edge.source === edge.target ? [edge.source] : [edge.source, edge.target]).map((id) => title.get(id) ?? id).join(" → ");
+    const said = (edge: View["edges"][number]) => `<b>${esc(ends(edge))}</b> ${esc(edge.label ?? "")}`;
     const details = this.entry(item.entry).details ?? false;
     const drawing = view._type === "dynamic" ? this.flow(item) : view._type === "deployment" ? this.places(item) : this.boxes(item);
     const steps = view.edges.map((edge) => {
@@ -470,7 +472,7 @@ class Renderer {
   /** An entry's questions; with their first sentence of answer, a digest of it. */
   private questions(entry: Entry, answers: boolean): string {
     const first = (item: Item) => {
-      const words = "view" in item ? text(item.view.description) : item.page.body;
+      const words = ("view" in item ? text(item.view.description) : item.page.body).split(/\n\s*\n/)[0]!.replace(/:\s*$/, ".");
       return words.replace(/\s+/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/`/g, "").match(/^.*?[.!?](?=\s|$)/)?.[0] ?? "";
     };
     return this.groups(entry.id)

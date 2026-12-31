@@ -67,7 +67,7 @@ model {
       }
     }
     deploy = tool 'Deploy scripts' {
-      summary 'Put the contracts at the same address on every chain and check them'
+      summary 'Put the contracts on a chain at addresses known beforehand, and check them'
       technology 'Foundry, CREATE2'
       metadata {
         code 'contracts/script'

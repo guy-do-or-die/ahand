@@ -2,7 +2,7 @@
 views 'Inside the parts' {
   view dev-web of ahand.web {
     #dev #components
-    title 'How does the web app act on a hand?'
+    title 'How does the app act on a hand?'
     description '''
       Screens read the chain and send actions through one sending path, which keeps each intent on the
       device before asking the account.
@@ -20,7 +20,7 @@ views 'Inside the parts' {
 
   view dev-web-ui of ahand.web {
     #dev #components
-    title 'How is the web app put together?'
+    title 'How is the app put together?'
     description '''
       The entry reads a link once, takes its secret out of the address bar and opens the screen for
       the path inside the shared frame. The keeper stores the build so it opens without the site.
@@ -35,7 +35,7 @@ views 'Inside the parts' {
 
   view dev-web-talk of ahand.web {
     #dev #components
-    title 'How does the web app talk to others?'
+    title 'Who does the app talk to?'
     description '''
       Answers travel on public relays; the functions of the site only ring and count, and the open
       list and names are extras the app can do without.
@@ -70,7 +70,7 @@ views 'Inside the parts' {
 
   view dev-contracts of ahand.contracts {
     #dev #components
-    title 'Which contracts are there, and who calls whom?'
+    title 'Which contracts are there?'
     description '''
       Only Core holds rewards, and it calls none of the others. Tip and Signals move the payer's own
       money and read Core to check it.

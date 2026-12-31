@@ -50,7 +50,7 @@ A view asks one question and answers it in a sentence or two:
 ```
 dynamic view dev-lists {
   #dev                                                  // the entry; an element view also has its level
-  title 'How does a public hand reach the open list?'
+  title 'How does a hand get listed?'
   description 'The list is a Bitsocial community run by a node of ours.'
   ahand.web -> ahand.listnode 'offers a public hand' {
     notes 'apps/web/src/lists.ts'                       // the files of this step

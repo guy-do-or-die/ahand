@@ -19,7 +19,7 @@ views 'Run, ship and watch' {
 
   dynamic view dev-ship {
     #dev
-    title 'How does a change reach ahand.in?'
+    title 'How does a change go live?'
     description '''
       Run the gate before pushing: Vercel deploys `main` whether or not CI passes. A branch gets its
       own address under ahand.in, built for Base.
@@ -68,7 +68,7 @@ views 'Run, ship and watch' {
     ahand.watcher -> ahand.web 'pages, files, card, served commit' {
       notes 'infra/watch/services.ts'
     }
-    ahand.watcher -> ahand.functions.notify 'is it ready; can the sponsor pay' {
+    ahand.watcher -> ahand.functions 'is notify ready, can the sponsor pay' {
       notes 'infra/watch/services.ts'
     }
     ahand.watcher -> relays 'does each relay answer' {
@@ -87,17 +87,17 @@ views 'Run, ship and watch' {
 
   dynamic view dev-deploy {
     #dev
-    title 'How do the contracts reach a chain?'
+    title 'How are contracts deployed?'
     description '''
-      CREATE2 puts each contract at one address on every chain. The script writes the record of what
-      it put there, and the packages and the site take addresses from those records.
+      CREATE2 gives Core and Tip one address on every chain; Signals is built with addresses of its
+      chain, so its own differs. The site and the packages take them from the records the script writes.
     '''
     link ../../../deploy.md 'Deploy and how to check it'
 
     maintainer -> ahand.deploy 'runs it for a network' {
       notes 'contracts/script/deploy.sh'
     }
-    ahand.deploy -> ahand.contracts 'CREATE2: the same address everywhere' {
+    ahand.deploy -> ahand.contracts 'puts each at its CREATE2 address' {
       notes 'contracts/script/Deploy.s.sol contracts/script/DeploySignals.s.sol'
     }
     ahand.deploy -> ahand.records 'writes address, commit, hashes' {

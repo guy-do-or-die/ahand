@@ -164,14 +164,15 @@ export function unknownAddresses(root: string, dir: string): string[] {
   return out;
 }
 
-/** A page's turns inside the map (`[words](#id)`), and the page it says it follows. */
+/** The turns inside the map (`[words](#id)`) of pages and views, and the page a page says it follows. */
 export function brokenTurns(model: Export, written: readonly Page[], entries: readonly string[]): string[] {
   const ids = new Set([...entries, ...Object.keys(model.views), ...written.map((page) => page.id)]);
+  const lost = (where: string, words: string) => [...words.matchAll(/\]\(#([^)]*)\)/g)].filter(([, id]) => !ids.has(id!)).map(([, id]) => `${where}: #${id} is no picture or page of the map`);
   return written.flatMap((page) => [
-    ...[...page.body.matchAll(/\]\(#([^)]*)\)/g)].filter(([, id]) => !ids.has(id!)).map(([, id]) => `${page.id}: #${id} is no picture or page of the map`),
+    ...lost(page.id, page.body),
     ...(page.after && !ids.has(page.after) ? [`${page.id}: it comes after ${page.after}, which does not exist`] : []),
     ...(entries.includes(page.entry) ? [] : [`${page.id}: ${page.entry} is no entry`]),
-  ]);
+  ]).concat(Object.values(model.views).flatMap((view) => lost(view.id, text(view.description))));
 }
 
 /** The words of the people's pages, held to the same list as their pictures. */

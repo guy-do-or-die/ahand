@@ -1,7 +1,7 @@
 ---
 id: down
 entry: dev
-title: What stops when a part is down?
+title: What if a part is down?
 after: dev-alone
 table: down
 ---
