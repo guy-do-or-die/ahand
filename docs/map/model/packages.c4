@@ -52,7 +52,7 @@ model {
         }
       }
       passport = component 'Passport' {
-        summary 'Proves what happened with a hand: against Core, or from a saved file'
+        summary 'Checks what happened with a hand against Core; a file alone, only its signatures and sums'
         metadata {
           code 'packages/sdk/src/proof.ts'
         }

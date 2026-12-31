@@ -16,7 +16,7 @@ hash in `vercel.json` moves with it, and without that `test:web` fails and Verce
 |---|---|---|
 | A word on a screen | the screen's [`en.ts` and `ru.ts`](../../../apps/web/src/screens/raise), or the shared ones in [`i18n/common`](../../../apps/web/src/i18n/common); what things are called: [the glossary](../../glossary.md) | `bun run test:web` |
 | What a screen does | [`apps/web/src/screens`](../../../apps/web/src/screens), a folder a screen; controls in [`src/ui`](../../../apps/web/src/ui) | `bun run test:web`, then [the browser suites](../../../README.md#browser-suites) |
-| A colour or a space | [`tokens.css`](../../../apps/web/src/design/tokens.css), and [`tokens.ts`](../../../apps/web/src/design/tokens.ts), which repeats it for pictures | `bun run test:web` |
+| A colour or a space | [`tokens.css`](../../../apps/web/src/design/tokens.css). A colour is repeated by hand: in [`tokens.ts`](../../../apps/web/src/design/tokens.ts) for Privy's window, in [`Card.tsx`](../../../packages/card/src/Card.tsx) for link previews and in a few more, so search for its value | `bun run test:web`, and the copies by eye |
 | A new screen or address | [`routes.ts`](../../../apps/web/src/routes.ts), a folder in `src/screens`, its states in [`tests/demo/atlas.ts`](../../../tests/demo/atlas.ts) | `bun run check:atlas` |
 | How the app sends, and who pays the cost | [`send.ts`](../../../apps/web/src/wallet/send.ts), [`free.ts`](../../../apps/web/src/wallet/free.ts); what aHand pays: [`rules.ts`](../../../apps/sponsor/src/rules.ts) | `bun run test:web`, `bun run test:sponsor` |
 | The link, or what the words commit to | [`link.ts`](../../../packages/sdk/src/link.ts), [`describe.ts`](../../../packages/sdk/src/describe.ts), and [links](../../links.md). Links already sent must go on opening | `bun run test:sdk` |
@@ -27,7 +27,7 @@ hash in `vercel.json` moves with it, and without that `test:web` fails and Verce
 | Tip or Signals | [`contracts/src`](../../../contracts/src) and its [tests](../../../contracts/test), then a new deployment | `bun run test:contracts` |
 | Core | nothing: it is [frozen byte for byte](../../../CONTRIBUTING.md#core-is-frozen), so a change is a new Core | `bun run check:core` |
 | The address of Core or Tip | [the deployment records](../../../contracts/deployments), then [`addresses.ts`](../../../tools/addresses.ts) with `write`, and the three steps its header names | `bun run check:abi`, `bun run check:addresses` |
-| The address of Signals | its [record](../../../contracts/deployments/README.md), then `signals` in [the site's configuration](../../../apps/web/src/config) | `bun run test:web` |
+| The address of Signals | its [record](../../../contracts/deployments/README.md), then `signals` in [the site's configuration](../../../apps/web/src/config), and the table in both languages of [the whitepaper](../../whitepaper/whitepaper.en.md), then `bun apps/web/paper/build.ts` | `bun run test:web`, and the whitepaper's by eye |
 | What the site is told: chain, relays, services | [`apps/web/src/config`](../../../apps/web/src/config), one JSON a site | `bun run test:web` |
 | The open list's rules | [`infra/bitsocial-node`](../../../infra/bitsocial-node) | `bun run test:bitsocial-node` |
 | What the watcher looks at | [`infra/watch`](../../../infra/watch) | `bun run test:watch` |

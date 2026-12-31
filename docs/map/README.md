@@ -79,8 +79,8 @@ bun tools/map/check.ts --shots    # also every section at 1400 and 400 px, and w
 
 `bun run test:docs` runs the part that needs no LikeC4: every path and command named here exists, each app,
 package, piece of infrastructure, contract and workflow is on a box or in `excluded.txt` with a reason, an
-address is one of the deployment records, the people's part keeps to the words of the screens in both
-languages, and `ru.ts` holds no sentence that is said nowhere.
+address is one of the deployment records, the people's pages and all the Russian keep to the words of the
+screens, and `ru.ts` holds no sentence that is said nowhere.
 
 ## Why it is made so
 

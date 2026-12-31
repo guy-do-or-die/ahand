@@ -94,8 +94,8 @@ views 'Run, ship and watch' {
     title 'How are contracts deployed?'
     description '''
       CREATE2 gives Core and Tip one address on every chain; Signals is built with addresses of its
-      chain, so its own differs. After a new Core or Tip `bun tools/addresses.ts write` renews what repeats
-      them; a new Signals is named in the site's configuration by hand.
+      chain, so its own differs. After a new Core or Tip `bun tools/addresses.ts write` renews most of what
+      repeats them, and its header names the rest; a new Signals is named by hand.
     '''
     link ../../../deploy.md 'Deploy and how to check it'
 
