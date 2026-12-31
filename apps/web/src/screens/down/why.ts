@@ -1,4 +1,4 @@
-import { BLOB_LIFETIME, fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
+import { BLOB_LIFETIME, WRAP_BACKDATE, fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
 import { decodeWhy, downInLogs, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, textCommitOf, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
 import { getAddress, type Address, type Hex, type TransactionReceipt } from "viem";
 import { generatePrivateKey } from "viem/accounts";
@@ -313,7 +313,7 @@ export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly Wh
  * hiding its words and no link of it being here, or the Hand being public and its record gone: the
  * two are not told apart, as a reader without the link cannot tell them. "lost": the reader holds
  * the link, a relay answered, and no record came. "unread": no relay answered. "gone": the relays
- * keep words 180 days, and these are older.
+ * keep words 180 days, and these may be older (`wordsGone`).
  */
 export interface DownOn {
   down: DownLog;
@@ -324,6 +324,15 @@ export interface DownOn {
 }
 
 const ZERO = /^0x0{64}$/;
+
+/**
+ * Whether the relays may have let a 👎's words go by now, both in seconds of the chain: a record
+ * ends 180 days after its `created_at`, which is back-dated up to two days before it was sealed, so
+ * its end may come two days before 180 days from the 👎's block.
+ */
+export function wordsGone(at: number, now: number): boolean {
+  return at > 0 && now > at + BLOB_LIFETIME - WRAP_BACKDATE;
+}
 
 /**
  * The Downs put on `account`, the newest first, each with its words as this device can read them
@@ -375,7 +384,7 @@ export async function downsOn(account: Address): Promise<DownOn[]> {
     const at = blocks.get(down.blockNumber) ?? 0;
     if (said) return { down, at, words: said };
     if (ZERO.test(down.textHash)) return { down, at, quiet: "none" };
-    if (at > 0 && now !== undefined && now > at + BLOB_LIFETIME) return { down, at, quiet: "gone" };
+    if (now !== undefined && wordsGone(at, now)) return { down, at, quiet: "gone" };
     if (!answered.has(down.handId)) return { down, at, quiet: "unread" };
     return { down, at, quiet: sealed.has(down.handId) ? "sealed" : "lost" };
   });

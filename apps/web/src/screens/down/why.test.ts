@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { BLOB_LIFETIME, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver";
+import { BLOB_LIFETIME, WRAP_BACKDATE, newBlobSigner, openBlob, sealBlob } from "@ahand/deliver";
 import { decodeWhy, encodeWhy, publicWhyKeys, textCommitOf, whyFits, whyHandOf, whyKeysOf, WHY_BUCKET, type DownLog } from "@ahand/sdk";
 import { getAddress, keccak256, pad, stringToBytes, type Hex } from "viem";
 
-import { drawnComments, recordOfComment, saysDown, sealWhy, WHY_MARK } from "./why";
+import { drawnComments, recordOfComment, saysDown, sealWhy, WHY_MARK, wordsGone } from "./why";
 
 const HAND = { chainId: 31337, core: getAddress(pad("0xc0", { size: 20 })), handId: 7n };
 const TX: Hex = `0x${"ab".repeat(32)}`;
@@ -33,6 +33,14 @@ describe("a 👎's words on the relays", () => {
       const end = Number(event.tags.find(([name]) => name === "expiration")?.[1]);
       expect(end - event.created_at).toBe(BLOB_LIFETIME);
     }
+  });
+
+  test("may be gone from the relays from 180 days after their 👎 less the two days a record is back-dated", () => {
+    const at = 1_000_000;
+    expect(wordsGone(at, at + BLOB_LIFETIME - WRAP_BACKDATE)).toBe(false);
+    expect(wordsGone(at, at + BLOB_LIFETIME - WRAP_BACKDATE + 1)).toBe(true);
+    // A block whose time was not read says nothing.
+    expect(wordsGone(0, at + BLOB_LIFETIME)).toBe(false);
   });
 
   test("a short why and a long one look the same on a relay", () => {
