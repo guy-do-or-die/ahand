@@ -141,12 +141,22 @@ export function items(model: Export, pages: Page[], config: Config): Item[] {
     .filter(({ view }) => entryOf(view, config) !== undefined)
     .sort((a, b) => (a.view.sourcePath ?? "").localeCompare(b.view.sourcePath ?? "") || a.index - b.index)
     .map(({ view }): Item => ({ id: view.id, entry: entryOf(view, config)!, ...heading(view), view }));
-  for (const page of pages) {
-    const after = page.after ? all.findIndex((other) => other.id === page.after) : -1;
-    if (page.after && after < 0) throw new Error(`${page.source}: after: ${page.after} names no view or page`);
-    const item: Item = { id: page.id, entry: page.entry, group: page.group ?? (after >= 0 ? all[after]!.group : ""), title: page.title, page };
-    if (after >= 0) all.splice(after + 1, 0, item);
-    else all.push(item);
+  // A page may follow one whose file comes later: it waits until that one has its place.
+  let waiting = pages;
+  while (waiting.length > 0) {
+    const late: Page[] = [];
+    for (const page of waiting) {
+      const after = page.after ? all.findIndex((other) => other.id === page.after) : -1;
+      if (page.after && after < 0) {
+        late.push(page);
+        continue;
+      }
+      const item: Item = { id: page.id, entry: page.entry, group: page.group ?? (after >= 0 ? all[after]!.group : ""), title: page.title, page };
+      if (after >= 0) all.splice(after + 1, 0, item);
+      else all.push(item);
+    }
+    if (late.length === waiting.length) throw new Error(`${late[0]!.source}: after: ${late[0]!.after} names no view or page`);
+    waiting = late;
   }
   const seen = new Map<string, number>();
   for (const item of all) if (!seen.has(`${item.entry}/${item.group}`)) seen.set(`${item.entry}/${item.group}`, seen.size);
@@ -537,7 +547,7 @@ class Renderer {
 
   private contents(entry: Entry): string {
     const groups = this.groups(entry.id).map(([group, found]) => `${group ? `<h3>${esc(group)}</h3>` : ""}<ol>${found.map((item) => `<li><a href="#${esc(item.id)}" data-link="${esc(item.id)}">${esc(item.title)}</a></li>`).join("")}</ol>`);
-    return `<div data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}><h2><a href="#${esc(entry.id)}" data-link="${esc(entry.id)}">${esc(entry.title)}</a></h2>${groups.join("")}</div>`;
+    return `<div data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${groups.join("")}</div>`;
   }
 
   /** The key to the pictures: a small box of each kind in use, and how to press one. */

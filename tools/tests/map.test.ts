@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
-import { type Config, ending, type Item, labelled, pageAt, readConfig, render } from "../map/lib/render.ts";
+import { type Config, ending, type Item, items, labelled, pageAt, readConfig, render } from "../map/lib/render.ts";
 import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 import { translated } from "../map/lib/words.ts";
 
@@ -137,6 +137,21 @@ describe("an entry in another language", () => {
   test("names a sentence with no words, one that nothing says, and one that lost its link", () => {
     const { goes: _, ...rest } = book;
     expect(read({ ...rest, went: "шёл", "a [b](c.md)": "а б" }).problems).toEqual(['other links than in "a [b](c.md)"', 'no words for "goes"', 'nothing says "went"']);
+  });
+});
+
+describe("the contents", () => {
+  const config = { entries: [{ id: "dev", title: "", lead: "" }] } as unknown as Config;
+  const views = { v: { id: "v", title: "G / What?", tags: ["dev"], nodes: [], edges: [] } as unknown as View };
+  const page = (id: string, after: string) => ({ id, after, entry: "dev", title: id, source: `${id}.md`, body: "" });
+
+  test("place a page after the one it names, whichever file comes first", () => {
+    expect(items(model({ views }), [page("last", "middle"), page("middle", "v")], config).map(({ id, group }) => `${group} ${id}`)).toEqual(["G v", "G middle", "G last"]);
+  });
+
+  test("refuse a page that names nothing, or two that name each other", () => {
+    expect(() => items(model({ views }), [page("a", "gone")], config)).toThrow("a.md: after: gone names no view or page");
+    expect(() => items(model({ views }), [page("a", "b"), page("b", "a")], config)).toThrow("names no view or page");
   });
 });
 
