@@ -178,9 +178,10 @@ views 'What you can count on' {
     title 'What if the site is gone?'
     description '''
       The money stays in the contract, which needs no site. With an account in your own crypto app you can
-      still thank while the hand is open, send the reward back and take out what waits for you: from a saved
-      copy of aHand, an exit page or a block explorer. An account opened by email, a social account or a
-      passkey works only on the site. Once time is up, anyone can send the reward back.
+      still thank while the hand is open, send the reward back and take out what waits for you there: from a
+      copy of aHand or an exit page saved before, or through a block explorer. An account opened by email, a
+      social account or a passkey works only on the site, and the money in it can be moved only there. Once
+      time is up, anyone can send the reward back.
 
       Save the copy now, from [ahand.in/without-us](https://ahand.in/without-us), and try it once. Opened as
       a file it shows everything, but a crypto app in the browser may not see it: the copy says what to do then.
