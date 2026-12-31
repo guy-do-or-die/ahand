@@ -1,8 +1,8 @@
 /**
  * Pictures of every section of a built map, at a desktop and a phone width, and what the browser
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
- * each other or a box, a picture shrunk on a desktop, contents that a window made wider does not show,
- * a way Back that loses the reader's place, a link that leaves the keyboard behind.
+ * each other, a box or a drawing, a picture shrunk on a desktop, contents that a window made wider does
+ * not show, a way Back that loses the reader's place, a link that leaves the keyboard behind.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -181,6 +181,14 @@ function look(name: string): Omit<Measure, "page" | "width"> {
     for (const other of words.slice(i + 1)) if (cross(rect(label), rect(other))) crossings.push(`"${label.textContent}" crosses "${other.textContent}"`);
     for (const box of boxes) if (box.closest(".stage") && cross(rect(label), rect(box))) crossings.push(`"${label.textContent}" lies on ${box.dataset.el}`);
   });
+  // A drawing beside words, as in a key: Safari gives one with no size of its own the whole row.
+  for (const drawing of [...section.querySelectorAll("svg")].filter(shown)) {
+    for (const node of drawing.parentElement!.childNodes) {
+      const beside = document.createRange();
+      beside.selectNodeContents(node);
+      if (node instanceof Text && node.data.trim() && cross(rect(drawing), beside.getBoundingClientRect())) crossings.push(`a drawing lies on "${node.data.trim()}"`);
+    }
+  }
   return { scale, pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, clipped, crossings };
 }
 

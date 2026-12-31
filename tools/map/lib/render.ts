@@ -583,7 +583,7 @@ class Renderer {
       `<h2>${esc(s.legend)}</h2><ul class="legend">` +
       Object.entries(this.config.kinds).filter(([kind, { means }]) => means && kinds.has(kind)).map(([kind, { means }]) => line(kind, entry.means?.[kind] ?? means!)).join("") +
       (shown.some(money) ? line("contract", entry.tags?.money ?? this.config.tags.money ?? "", " t-money") : "") +
-      `<li><svg viewBox="0 0 92 12" aria-hidden="true"><path d="M2 6h80"/><polygon points="90,6 81,2 81,10"/></svg> ${esc(s.arrow)}</li>` +
+      `<li><svg width="92" height="12" aria-hidden="true"><path d="M2 6h80"/><polygon points="90,6 81,2 81,10"/></svg> ${esc(s.arrow)}</li>` +
       (entry.details ? `<li><span class="in">⤵</span> ${esc(s.press)}</li>` : "") +
       `</ul>`
     );
