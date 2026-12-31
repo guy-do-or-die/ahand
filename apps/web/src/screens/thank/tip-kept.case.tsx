@@ -119,11 +119,13 @@ function begin(startBlock?: number) {
   });
   wallet = testWallet(chain, ME);
   const { sendTransaction } = wallet.wallet;
-  wallet.wallet.sendTransaction = ((args) => (asking ? (windows++, (confirm = () => sendTransaction(args)), new Promise(() => undefined)) : sendTransaction(args))) as typeof sendTransaction;
+  wallet.wallet.sendTransaction = ((args) => (asking ? (windows++, (confirm = () => sendTransaction(args)), new Promise((_, no) => (refuse = () => no(Object.assign(new Error("User rejected the request."), { code: 4001 }))))) : sendTransaction(args))) as typeof sendTransaction;
 }
 
 /** What the open window sends once the person confirms in it. */
 let confirm: () => Promise<unknown> = async () => undefined;
+/** The person closes the open window without confirming. */
+let refuse: () => void = () => undefined;
 
 /** /tip with the same answer opened. */
 async function screen(giveHash = GIVE) {
@@ -163,6 +165,7 @@ async function screen(giveHash = GIVE) {
     wait,
     until,
     text,
+    type: (value: string) => act(async () => props('[data-testid="thank-tip-amount"] input').onChange!({ target: { value } })),
     /** Types 5 and presses twice, as an assistive tool confirms (ui/hold.ts); a held button takes no press. */
     tip: async () => {
       if (!document.querySelector('[data-testid="thank-tip-amount"] input')) return;
@@ -311,4 +314,35 @@ test("a tip the wallet sent and the network never saw: before a new press the pe
   expect(again.text()).toContain("Already sent from this device and on its way.");
   expect(again.text()).toContain("look at your balance before you press again");
   await again.close();
+});
+
+test("a sum typed and not sent goes as its person logs out or another account comes in, not with one that fell away and is back; one being sent stands till its end", async () => {
+  const { loggedOut, setWho } = await import("../../wallet/who");
+  const { act } = await import("react");
+  const field = () => document.querySelector<HTMLInputElement>('[data-testid="thank-tip-amount"] input')?.value;
+  const logOut = () => act(async () => (loggedOut(ME), setWho(undefined)));
+  const OTHER = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+  setWho(ME);
+  const page = await screen();
+  await page.type("7");
+  await act(async () => setWho(undefined));
+  await act(async () => setWho(ME));
+  expect(field()).toBe("7");
+  await act(async () => setWho(OTHER));
+  expect(field()).toBe("");
+  await act(async () => setWho(ME));
+  await page.type("7");
+  await logOut();
+  expect(field()).toBe("");
+
+  await act(async () => setWho(ME));
+  asking = true;
+  await page.tip();
+  expect(windows).toBe(1);
+  await logOut();
+  expect(field()).toBe("5");
+  await act(async () => refuse());
+  await page.until(() => field() === "");
+  expect(field()).toBe("");
+  await page.close();
 });

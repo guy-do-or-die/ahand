@@ -1,5 +1,5 @@
 import { approveCall, readDescription, setupCall, tipCall, type Call } from "@ahand/sdk";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
@@ -10,6 +10,7 @@ import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton, Loading } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult, type Intent } from "../../wallet";
+import { onPersonGone } from "../../wallet/who";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
@@ -61,6 +62,11 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
   const amount = reading.status === "ok" && reading.amount > 0n ? reading.amount : undefined;
+  // A sum not sent goes with its person: a new box for the next one. While it is being sent it stands, for the steps name it, and goes after.
+  const [box, setBox] = useState(0);
+  const personGone = useRef(false);
+  const newBox = () => ((personGone.current = false), setBox((n) => n + 1));
+  useEffect(() => onPersonGone(() => (busy.current ? void (personGone.current = true) : newBox())), []);
   const [asking, setAsking] = useState(false);
   const lens = useLens();
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
@@ -132,6 +138,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     const probes = { setup: undefined, approve: approvalProbe(view!.token, tip), tip: tippedProbe(tip, hand.handId, answer) };
     settle(await kept.send(calls, { steps: steps.map((step) => ({ action: step.action, ...(probes[step.action] ? { probe: probes[step.action]! } : {}) })) }));
     busy.current = false;
+    if (personGone.current) newBox();
   };
 
   const done = outcome?.kind === "done";
@@ -276,6 +283,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
         {decimals !== undefined && !done ? (
           <div data-testid={TID.thank.tipAmount}>
             <MoneyInput
+              key={box}
               label={t("thank.tip.amount")}
               decimals={decimals}
               listed={listed}
