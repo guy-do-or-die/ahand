@@ -17,6 +17,7 @@ import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
 import { ownWindow, signText, useWallet } from "../../wallet";
+import { onWhoChange, whoNow } from "../../wallet/who";
 import { drawnComments, readWhys, recordOfComment, type Why } from "../down/why";
 
 /**
@@ -217,6 +218,16 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
   const ownPlace = account && `${place}#${account.toLowerCase()}`;
   const named = account !== undefined && (chosen ?? before);
   const busy = useRef(false);
+  // Words not said go with the account that leaves, and so does its choice of a name; those typed before anyone is in stay.
+  useEffect(
+    () =>
+      onWhoChange((left) => {
+        if (!left) return;
+        setDraft("");
+        setChosen(undefined);
+      }),
+    [],
+  );
   useEffect(() => {
     let live = true;
     setBefore(false);
@@ -279,6 +290,7 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
   async function send() {
     const text = draft.trim();
     if (!text || busy.current) return;
+    const writer = whoNow();
     busy.current = true;
     setDraft("");
     setFailed(undefined);
@@ -293,8 +305,8 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
       setMe((mine) => [...new Set([...mine, said.author])]);
       await again().catch(() => undefined);
     } catch {
-      // Not said: the words go back to the field.
-      setDraft((now) => now || text);
+      // Not said: the words go back to the field, unless their writer left meanwhile.
+      if (!writer || whoNow() === writer) setDraft((now) => now || text);
       setFailed((why) => why ?? "hand.comments.failed");
     }
     setGoing(undefined);
