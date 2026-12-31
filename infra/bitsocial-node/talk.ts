@@ -57,8 +57,12 @@ export interface DownPlace {
 
 /** A 👎's why, as a comment says it: 👎, a space, the words (the site's screens/down/why.ts). */
 export const WHY_MARK = "👎 ";
-/** Marks of format and spaces of every kind before the words: none of them hides a 👎 from this check. */
-const LEAD = /^[\p{Cf}\p{Zs}\s]+/u;
+/**
+ * Whatever draws as nothing before the words, none of which hides a 👎 from this check: every
+ * character that is not a letter, a number, a symbol or a punctuation mark (format and control
+ * marks, spaces, combining marks and variation selectors), and the letters and the symbol drawn blank.
+ */
+const LEAD = /^(?:[^\p{L}\p{N}\p{S}\p{P}]|[\u115F\u1160\u3164\uFFA0\u2800])+/u;
 const isWhy = (content: unknown) => typeof content === "string" && content.replace(LEAD, "").startsWith("👎");
 
 /** A 👎 as its `Down` names it, where it was found. */

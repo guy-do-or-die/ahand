@@ -55,7 +55,7 @@ describe("a 👎's words said in a list", () => {
 
 describe("a comment that says a 👎", () => {
   test("is told by its 👎 whatever marks of format or spaces stand before it", () => {
-    for (const lead of ["", " ", "\u200B", "\u200E", "\u2060", "\uFEFF", "\u00A0", "\u3000"]) expect(saysDown(`${lead}👎 ghosted`)).toBe(true);
+    for (const lead of ["", " ", "\u200B", "\u200E", "\u2060", "\uFEFF", "\u00A0", "\u3000", "\uFE0F", "\uFE0E", "\u{E0100}", "\u034F", "\u0301", "\u3164", "\uFFA0", "\u115F", "\u1160", "\u2800", "\u0085", "\u0007"]) expect(saysDown(`${lead}👎 ghosted`)).toBe(true);
     expect(saysDown("ghosted 👎")).toBe(false);
     expect(saysDown("👍 fine")).toBe(false);
   });

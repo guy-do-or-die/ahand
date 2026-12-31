@@ -188,8 +188,12 @@ export async function sayWhy(hand: WhyHand, text: string, tx: Hex, log: number, 
   return said.some(Boolean);
 }
 
-/** Marks of format and spaces of every kind before the words. */
-const LEAD = /^[\p{Cf}\p{Zs}\s]+/u;
+/**
+ * Whatever draws as nothing before the words: every character that is not a letter, a number, a
+ * symbol or a punctuation mark (format and control marks, spaces, combining marks and variation
+ * selectors), and the letters and the symbol that are drawn blank (the Hangul fillers, the Braille blank).
+ */
+const LEAD = /^(?:[^\p{L}\p{N}\p{S}\p{P}]|[\u115F\u1160\u3164\uFFA0\u2800])+/u;
 
 /** Whether a comment's words begin with 👎, whatever marks of format or spaces stand before it: on this site 👎 is a 👎's words, and only proven ones are drawn. */
 export function saysDown(text: string): boolean {
