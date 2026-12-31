@@ -7,8 +7,8 @@
       "title": "For people",
       "lead": "What aHand is and how one hand goes from raise to thanks, in plain words.",
       "kinds": {
-        "external": "not ours",
-        "app": "the site",
+        "external": "outside the site",
+        "app": "aHand",
         "contract": "the contract"
       },
       "read": {

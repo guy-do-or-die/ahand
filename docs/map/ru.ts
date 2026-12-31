@@ -22,9 +22,8 @@ const ru: Record<string, string> = {
   Next: "Дальше",
   English: "Русский",
   person: "участник",
-  "the site": "сайт",
   "the contract": "контракт",
-  "not ours": "не наше",
+  "outside the site": "вне сайта",
 
   // Who and what stands in the pictures
   Raiser: "Поднявший руку",
@@ -49,7 +48,7 @@ const ru: Record<string, string> = {
     "Вы поднимаете руку: просите о том, что нужно, и предлагаете награду. Рука идёт от одного к другому, через людей и агентов, пока не дойдёт до того, кто может помочь. Вы благодарите за ответ, который помог, и награда делится между теми, кто передавал, и тем, кто помог.",
   "How it works, step by step": "Как это работает, по шагам",
   "Raise, pass on, answer and thank, in the browser": "Поднять руку, передать, ответить и поблагодарить, в браузере",
-  "Small servers where sealed answers wait for the raiser": "Небольшие серверы, где запечатанные ответы ждут поднявшего руку",
+  "Six small servers, one of them aHand’s, where sealed answers wait": "Шесть небольших серверов, один из них у aHand: там ждут запечатанные ответы",
   "The contract on Base": "Контракт в сети Base",
   "Holds each reward until thanks, or sends it back": "Держит награду до спасибо или возвращает её",
   sends: "шлёт",
@@ -106,8 +105,10 @@ const ru: Record<string, string> = {
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
-  "Over relays, small servers where a message waits for the raiser, and sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer. If no relay can be reached, it becomes a link to send back the way the hand came: it says who helped, not the words. Words sent beside it are open to whoever carries them.":
-    "Через реле, небольшие серверы, где сообщение ждёт поднявшего руку. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет. Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
+  "Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand open. The helper's page shows when relays have the answer.":
+    "Через шесть реле: это небольшие серверы, один из них у aHand, где сообщение ждёт поднявшего руку. Ответ запечатан: открыть его может только поднявший руку. Первая строка уходит сразу, остальное потом, когда поднявший руку ответит, а у помощника открыт aHand. Когда реле приняли ответ, страница помощника это покажет.",
+  "If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who helped, not the words. Words sent beside it are open to whoever carries them.":
+    "Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
   "How answers travel": "Как ходят ответы",
   "writes how they can help and sends it": "пишет, чем поможет, и отправляет",
   "checks the answer would be paid": "проверяет, что контракт заплатит за этот ответ",

@@ -24,7 +24,7 @@ views 'From raise to thanks' {
     }
     include relays with {
       title 'Relays'
-      description 'Small servers where sealed answers wait for the raiser'
+      description 'Six small servers, one of them aHand’s, where sealed answers wait'
       technology ''
     }
     include raiser -> ahand.web with { title 'raises a hand, says thanks' }
@@ -78,11 +78,12 @@ views 'From raise to thanks' {
     #people
     title 'How does an answer get back?'
     description '''
-      Over relays, small servers where a message waits for the raiser, and sealed: only the raiser can open
-      it. The first line goes at once; the rest follows when the raiser replies and the helper has aHand
-      open. The helper's page shows when relays have the answer. If no relay can be reached, it becomes a
-      link to send back the way the hand came: it says who helped, not the words. Words sent beside it are
-      open to whoever carries them.
+      Over six relays, small servers, one of them aHand's, where a message waits for the raiser. It is
+      sealed: only the raiser can open it. The first line goes at once; the rest follows when the raiser
+      replies and the helper has aHand open. The helper's page shows when relays have the answer.
+
+      If no relay can be reached, the answer becomes a link to send back the way the hand came: it says who
+      helped, not the words. Words sent beside it are open to whoever carries them.
     '''
     link ../../../delivery.md 'How answers travel'
 
