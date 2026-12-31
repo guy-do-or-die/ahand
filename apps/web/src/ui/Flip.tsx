@@ -4,6 +4,7 @@ import enCommon from "../i18n/common/en";
 import ruCommon from "../i18n/common/ru";
 import { clsx } from "../lib/clsx";
 import { useLang, type Lang } from "./ambient";
+import { follow, reveal } from "./reveal";
 import { TID } from "../testids";
 import { TWIST_WORDS, type TwistWords } from "./twist-words";
 
@@ -56,27 +57,6 @@ export function useReducedMotion(): boolean {
   );
 }
 
-/** Room kept between a turned card and the edge of the screen, in CSS pixels. */
-const REVEAL_MARGIN = 12;
-
-/** What a reader does to move the page themselves; after any of these the page is theirs. */
-const READER_INPUTS = ["pointerdown", "wheel", "touchmove", "keydown"] as const;
-
-/**
- * Brings a card that has just turned into view: all of its back when the front and the back fit
- * on the screen together; otherwise the front at the top, so the reader sees which hand the back
- * belongs to and reads on from its first line. `scrollIntoView` keeps clear of whatever the page
- * declares as covered (`scroll-padding` on the root), and the fit is judged by the same measure.
- */
-function reveal(front: HTMLElement, back: HTMLElement, smooth: boolean): void {
-  const behavior = smooth ? "smooth" : "auto";
-  const root = getComputedStyle(document.documentElement);
-  const covered = (parseFloat(root.scrollPaddingTop) || 0) + (parseFloat(root.scrollPaddingBottom) || 0);
-  const span = back.getBoundingClientRect().bottom - front.getBoundingClientRect().top;
-  if (span <= window.innerHeight - covered - 2 * REVEAL_MARGIN) back.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior });
-  else front.scrollIntoView?.({ block: "start", inline: "nearest", behavior });
-}
-
 export function Flip({ front, back, backLabel, className, flipped: held, onTurn }: FlipProps) {
   const words = useTwistWords();
   const reduced = useReducedMotion();
@@ -99,22 +79,10 @@ export function Flip({ front, back, backLabel, className, flipped: held, onTurn 
       const face = frontRef.current;
       const sheet = backRef.current;
       if (!turned || !face || !sheet) return;
-      reveal(face, sheet, !reduced);
+      reveal(face, sheet, { smooth: !reduced });
       // The back grows as its checks come in. Until the reader touches the page again, the
-      // page keeps the grown back in view.
-      if (typeof ResizeObserver === "undefined") return;
-      let height = sheet.offsetHeight;
-      const watch = new ResizeObserver(() => {
-        if (sheet.offsetHeight > height) reveal(face, sheet, !reduced);
-        height = sheet.offsetHeight;
-      });
-      watch.observe(sheet);
-      const stop = () => watch.disconnect();
-      for (const input of READER_INPUTS) window.addEventListener(input, stop, { capture: true, once: true, passive: true });
-      return () => {
-        stop();
-        for (const input of READER_INPUTS) window.removeEventListener(input, stop, { capture: true });
-      };
+      // page keeps the grown back in view (ui/reveal.ts `follow`).
+      return follow(face, sheet, !reduced);
     }
     if (reduced) {
       setLingers(false);
