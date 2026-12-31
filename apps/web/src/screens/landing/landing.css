@@ -416,11 +416,35 @@
 .lp-why__habit[aria-expanded="true"] {
   color: var(--ink);
 }
-/* What a habit means here opens under its line as every part that opens in place does
-   (design/components.css `[data-unfolding]`): it takes its height at once and is drawn in from the
-   top, its words coming a moment after. Shut, it is not in the page. */
+/* What a habit means here unfolds under its line: the row grows from nothing to its content's
+   height and the words come in a moment after, so the lines under it move once and smoothly.
+   Shut, it is hidden outright (the link in it takes no focus). A browser that cannot animate a
+   grid row opens it at once. */
+.lp-why__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-tone-out) var(--ease-tone),
+    visibility 0s linear var(--dur-tone-out);
+}
+li[data-open="true"] > .lp-why__fold {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-tone-out) var(--ease-tone),
+    visibility 0s;
+}
 .lp-why__more {
+  min-height: 0;
+  overflow: hidden;
   max-width: 30em;
+  opacity: 0;
+  transition: opacity var(--dur-tone) ease;
+}
+li[data-open="true"] > .lp-why__fold > .lp-why__more {
+  opacity: 1;
+  transition: opacity var(--dur-tone-out) ease 80ms;
 }
 /* A lead under its title, not a footnote: a step under the line's own size, in a tone between
    the quiet lines and the full one. */
