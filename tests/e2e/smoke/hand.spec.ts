@@ -469,8 +469,8 @@ test("a refunded hand looks for a newer one by the same raiser by hand numbers, 
   await expect(found).toBeVisible();
   // Found Hands show after any batch, so the count waits for the look to be done.
   await expect(found).toHaveAttribute("data-look", "done");
-  // Each request is one eth_call to the forwarder's aggregate3, and no log is read.
-  expect(aggregateCount(seen, stand.forwarder!)).toBe(announced);
+  // Each request is one eth_call to the forwarder's aggregate3, beside the page's own read of this Hand at each block, and no log is read.
+  expect(aggregateCount(seen, stand.forwarder!, BigInt(refunded.handId))).toBe(announced);
   expect(getLogsCount(seen)).toBe(0);
 
   const ids = ((await found.getAttribute("data-value")) ?? "").split(",");

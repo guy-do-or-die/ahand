@@ -2,7 +2,7 @@ import { readDescriptionOf, readHand, viewOf, type CoreHand, type HandState } fr
 import { useCallback, useEffect, useState } from "react";
 import type { Address } from "viem";
 
-import { clientOf, trusts } from "../../chain";
+import { readerOf, trusts } from "../../chain";
 import { LINK_OPTIONS } from "../../chain/paths";
 import { config } from "../../config";
 import { originHere } from "../../here";
@@ -45,7 +45,7 @@ async function proved(listed: ListedHand): Promise<Row | undefined> {
     async (named) => {
       // The address must be this very Hand's, not another's whose words would then stand on this row.
       if (named.chainId !== chainId || named.core?.toLowerCase() !== core.toLowerCase() || named.handId !== at.handId) throw new Error("the address names another Hand");
-      const read = await readHand(clientOf(chainId), at.core, at.handId);
+      const read = await readHand(readerOf(chainId), at.core, at.handId);
       coreHand = read.coreHand;
       // How a Hand ended does not depend on the time.
       state = read.stateAt(0);

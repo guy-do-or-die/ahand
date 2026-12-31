@@ -2,11 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { logWindowOf, LOG_WINDOW } from "@ahand/sdk";
 
+import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, toFunctionSelector, type Hex } from "viem";
 import { base, baseSepolia, mainnet } from "viem/chains";
 
 import { chainConfigOf } from "../config/chains";
 import { pollMsOf } from "../config/schema";
-import { chainOf, publicClientOf, WATCH_TIMING, watchClientOf } from "./clients";
+import { chainOf, gatheredClientOf, publicClientOf, WATCH_TIMING, watchClientOf } from "./clients";
 import { BlockWatcher, latestTip } from "./watcher";
 
 /**
@@ -156,5 +157,45 @@ describe("a node that does not answer", () => {
     expect(await client.request(LOGS)).toEqual([] as never);
     expect(first.asked).toEqual(["eth_getLogs"]);
     expect(await client.getGasPrice()).toBe(1n);
+  });
+});
+
+/** A list of Hands asks one question for each block, however many rows it has. */
+describe("the client that gathers reads", () => {
+  const abi = parseAbi(["function hands(uint256) view returns (uint256)", "error NotRaised()"]);
+  const [CORE, FORWARDER] = [`0x${"01".repeat(20)}`, `0x${"02".repeat(20)}`] as const;
+  /** `hands(id)` is twice the number, and Hand 3 is refused. */
+  const one = (data: Hex): { success: boolean; returnData: Hex } => {
+    const [id] = decodeFunctionData({ abi, data }).args as [bigint];
+    return id === 3n ? { success: false, returnData: toFunctionSelector("NotRaised()") } : { success: true, returnData: encodeFunctionResult({ abi, functionName: "hands", result: id * 2n }) };
+  };
+
+  test("reads of one moment are one call through the forwarder, and one that is refused leaves the others their answers; without a forwarder each goes alone", async () => {
+    const asked: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: async (request) => {
+        const { id, params } = (await request.json()) as { id: number; params: [{ to: string; data: Hex }] };
+        const { to, data } = params[0];
+        asked.push(to);
+        if (to !== FORWARDER) return Response.json({ jsonrpc: "2.0", id, result: one(data).returnData });
+        const [calls] = decodeFunctionData({ abi: multicall3Abi, data }).args as unknown as [{ callData: Hex }[]];
+        return Response.json({ jsonrpc: "2.0", id, result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: calls.map((call) => one(call.callData)) }) });
+      },
+    });
+    try {
+      const chain = chainConfigOf({ id: 31337, rpcUrls: [`http://127.0.0.1:${server.port}`], local: true });
+      const read = (client: ReturnType<typeof gatheredClientOf>, ids: bigint[]) => Promise.allSettled(ids.map((id) => client.readContract({ address: CORE, abi, functionName: "hands", args: [id] })));
+      const fifty = Array.from({ length: 50 }, (_, i) => BigInt(i));
+      const answers = await read(gatheredClientOf(chain, FORWARDER), fifty);
+      expect(asked).toEqual([FORWARDER]);
+      expect(answers.map((answer) => (answer.status === "fulfilled" ? answer.value : String(answer.reason).includes("NotRaised")))).toEqual(fifty.map((id) => (id === 3n ? true : id * 2n)));
+      asked.length = 0;
+      await read(gatheredClientOf(chain, null), [1n, 2n, 4n]);
+      expect(asked).toEqual([CORE, CORE, CORE]);
+    } finally {
+      void server.stop(true);
+    }
   });
 });

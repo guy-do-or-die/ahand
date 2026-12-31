@@ -1,5 +1,5 @@
 import { setLogWindow } from "@ahand/sdk";
-import { createPublicClient, createTransport, defineChain, http, shouldThrow, type Chain, type PublicClient, type Transport } from "viem";
+import { createPublicClient, createTransport, defineChain, http, shouldThrow, type Address, type Chain, type PublicClient, type Transport } from "viem";
 
 import { knownChain } from "../config/chains";
 import { pollMsOf, type ChainConfig } from "../config/schema";
@@ -159,6 +159,27 @@ export function publicClientOf(chain: ChainConfig, timing: TransportTiming = {})
 /** The block watcher's own client: the same RPC, with WATCH_TIMING, so a dead network shows within seconds. */
 export function watchClientOf(chain: ChainConfig): PublicClient {
   return publicClientOf(chain, WATCH_TIMING);
+}
+
+/** How long a read waits for the others of its moment: rows that open their addresses first ask a few milliseconds apart. */
+const GATHER_MS = 10;
+
+/**
+ * A client whose contract reads of one moment go to the node as one call, through Multicall3 (the
+ * configuration's `forwarder`): a list of fifty Hands is one question for each block, not fifty. It is for
+ * Core's own plain reads. Nothing that calls an account goes this way (`checkGive`, a payee): a
+ * contract that burns its gas would take its neighbours' answers with it. Without a forwarder
+ * each read goes alone.
+ */
+export function gatheredClientOf(chain: ChainConfig, forwarder: Address | null | undefined): PublicClient {
+  if (!forwarder) return publicClientOf(chain);
+  const described = chainOf(chain);
+  return createPublicClient({
+    chain: { ...described, contracts: { ...described.contracts, multicall3: { address: forwarder } } },
+    transport: transportOf(chain),
+    batch: { multicall: { wait: GATHER_MS, batchSize: 4_096 } },
+    ...(ccipReadIsHere ? {} : { ccipRead: false }),
+  }) as PublicClient;
 }
 
 /** One client per chain id, for the SDK's `getHandFor`. */

@@ -4,7 +4,7 @@ import { isAddressEqual, serializeTransaction, type Address, type Hex, type Publ
 
 import { config as app } from "../config";
 import { pollMsOf } from "../config/schema";
-import { clientsOf, watchClientOf } from "./clients";
+import { clientsOf, gatheredClientOf, watchClientOf } from "./clients";
 import { standingOf, type Reached } from "./finality";
 import { l1FeeOfCalls } from "./l1";
 import { presenceOf, PresenceStore, type PresenceState } from "./presence";
@@ -22,6 +22,15 @@ import { BlockWatcher, latestTip, type ChainStatus, type Tip } from "./watcher";
 /** One viem public client per configured chain. */
 export const CLIENTS: Record<number, PublicClient> = clientsOf([app.chain]);
 
+/** The same chain for Core's plain reads: those of one moment go as one call (clients.ts). */
+const GATHERED: Record<number, PublicClient> = { [app.chain.id]: gatheredClientOf(app.chain, app.forwarder) };
+
+/**
+ * A Hand closed this long ago, by the chain's clock, is read no more: Core never opens one again,
+ * and its close is in the chain's safe block by then (two to three minutes behind on Base).
+ */
+const CLOSED_FOR_GOOD_S = 300;
+
 const watchers = new Map<number, BlockWatcher>();
 
 /**
@@ -38,6 +47,11 @@ export function watcherOf(chainId: number = app.chain.id): BlockWatcher {
     watchers.set(chainId, watcher);
   }
   return watcher;
+}
+
+/** The client Core's plain reads go through: `hands`, `thanks`, `pending`, and nothing that calls an account. */
+export function readerOf(chainId: number = app.chain.id): PublicClient {
+  return GATHERED[chainId] ?? clientOf(chainId);
 }
 
 /** The public client of a configured chain; throws for any other. */
@@ -116,22 +130,27 @@ export interface BlockRead<T> {
 /**
  * Runs `read` when `key` changes and again on every new block, keeping the last answer while a
  * new one is on its way. Answers that come back out of order are dropped. `key` undefined, or a
- * chain this build does not read: idle.
+ * chain this build does not read: idle. `over` says of an answer that no later block can change
+ * it: it is kept and not asked for again.
  */
-export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id): BlockRead<T> {
+export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id, over?: (data: T, tip: Tip) => boolean): BlockRead<T> {
   const key = CLIENTS[chainId] ? asked : undefined;
   const { tip } = useChainStatus(chainId);
   const [state, setState] = useState<BlockRead<T> & { key?: string }>({ loading: key !== undefined });
   const ask = useRef(0);
   const reader = useRef(read);
   reader.current = read;
+  const last = useRef<{ key: string; data: T } | undefined>(undefined);
 
   useEffect(() => {
     if (key === undefined || !tip) return;
+    if (over && last.current?.key === key && over(last.current.data, tip)) return;
     const mine = ++ask.current;
     reader.current(tip).then(
       (data) => {
-        if (mine === ask.current) setState({ key, data, loading: false, atBlock: tip.number });
+        if (mine !== ask.current) return;
+        last.current = { key, data };
+        setState({ key, data, loading: false, atBlock: tip.number });
       },
       (error: unknown) => {
         if (mine === ask.current) setState((before) => ({ ...(before.key === key ? before : {}), key, error, loading: false }));
@@ -155,11 +174,16 @@ export interface HandRead {
   state?: HandState;
 }
 
-/** A Hand from Core's `hands(id)`, read again on every block, with its state at the network's time. */
+/** Whether no later block changes this Hand (`CLOSED_FOR_GOOD_S`). */
+function closedForGood({ coreHand }: { coreHand: CoreHand }, tip: Pick<Tip, "timestamp">): boolean {
+  return coreHand.closedAt > 0 && tip.timestamp - coreHand.closedAt > CLOSED_FOR_GOOD_S;
+}
+
+/** A Hand from Core's `hands(id)`, read again on every block until it is closed for good, with its state at the network's time. */
 export function useHand(core: Address | undefined, handId: bigint | undefined, chainId: number = app.chain.id): BlockRead<HandRead> {
   const now = useNow(chainId);
   const key = core && handId !== undefined ? `${chainId}:${core}:${handId}` : undefined;
-  const read = useBlockRead(key, async () => readHand(clientOf(chainId), core!, handId!), chainId);
+  const read = useBlockRead(key, async () => readHand(readerOf(chainId), core!, handId!), chainId, closedForGood);
   if (!read.data) return read as BlockRead<HandRead>;
   const { coreHand, hand, stateAt } = read.data;
   return { ...read, data: { coreHand, hand, ...(now ? { state: stateAt(now.timestamp) } : {}) } };
@@ -168,7 +192,7 @@ export function useHand(core: Address | undefined, handId: bigint | undefined, c
 /** What Core holds for a payee in a token (`pending`), read again on every block. */
 export function usePending(core: Address | undefined, token: Address | undefined, payee: Address | undefined, chainId: number = app.chain.id): BlockRead<bigint> {
   const key = core && token && payee ? `${chainId}:${core}:${token}:${payee}` : undefined;
-  return useBlockRead(key, () => readPending(clientOf(chainId), core!, token!, payee!), chainId);
+  return useBlockRead(key, () => readPending(readerOf(chainId), core!, token!, payee!), chainId);
 }
 
 /**

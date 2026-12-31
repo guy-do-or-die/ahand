@@ -47,8 +47,8 @@ export interface Seen {
   url: string;
   origin: string;
   methods: string[];
-  /** Each `eth_call` in the body: the contract called and the first four bytes of its data. */
-  calls: { to: string; selector: string }[];
+  /** Each `eth_call` in the body: the contract called, the first four bytes of its data and the data whole. */
+  calls: { to: string; selector: string; data: string }[];
 }
 
 function bodyOf(request: Request): { method?: unknown; params?: unknown }[] {
@@ -71,7 +71,8 @@ function callsOf(request: Request): Seen["calls"] {
     .filter((item) => item.method === "eth_call" && Array.isArray(item.params))
     .map((item) => {
       const [call] = item.params as [{ to?: string; data?: string; input?: string }];
-      return { to: String(call?.to ?? "").toLowerCase(), selector: String(call?.data ?? call?.input ?? "").slice(0, 10).toLowerCase() };
+      const data = String(call?.data ?? call?.input ?? "").toLowerCase();
+      return { to: String(call?.to ?? "").toLowerCase(), selector: data.slice(0, 10), data };
     });
 }
 
@@ -119,9 +120,13 @@ export async function quietDevServer(context: BrowserContext, site: string): Pro
 /** Multicall3's `aggregate3((address,bool,bytes)[])`, which the stand's forwarder answers too. */
 export const AGGREGATE3 = "0x82ad56cb";
 
-/** How many `eth_call`s to `aggregate3` on this contract (the forwarder) the requests carried. */
-export function aggregateCount(seen: readonly Seen[], forwarder: string): number {
-  return seen.reduce((sum, item) => sum + item.calls.filter((call) => call.to === forwarder.toLowerCase() && call.selector === AGGREGATE3).length, 0);
+/** Core's `hands(id)` and `thanks(id)`: what a page reads of its own Hand at each block, through the same `aggregate3`. */
+const OWN_READS = ["8e6afff9", "9aa7d3b3"];
+
+/** How many `eth_call`s to `aggregate3` on this contract (the forwarder) the requests carried, the page's own reads of the Hand it shows (`shown`) left out. */
+export function aggregateCount(seen: readonly Seen[], forwarder: string, shown: bigint): number {
+  const own = OWN_READS.map((selector) => selector + shown.toString(16).padStart(64, "0"));
+  return seen.reduce((sum, item) => sum + item.calls.filter((call) => call.to === forwarder.toLowerCase() && call.selector === AGGREGATE3 && !own.some((read) => call.data.includes(read))).length, 0);
 }
 
 /** How many `eth_getLogs` calls the requests carried. */
