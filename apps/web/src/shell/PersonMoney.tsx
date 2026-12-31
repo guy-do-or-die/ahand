@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useCost } from "../chain";
@@ -8,6 +8,7 @@ import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading, Loading } from "../ui";
 import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet, sentWhere, transferredProbeOfIntent, withdrawnEffect, type SendResult } from "../wallet";
+import { calm, drawIn, follow, reveal } from "../ui/reveal";
 import { Go } from "../ui/Sectioned";
 import { cardLineOf, mostToSend, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
@@ -42,23 +43,45 @@ export function MoneyWays({ address, token, held, sum, under }: { address: Addre
     card = { ...card, back: false };
     return back ? "add" : undefined;
   });
-  const toggle = (way: "add" | "out") => setOpen((now) => (now === way ? undefined : way));
+  // Opened by a press, the way is drawn in and brought into view with the word that opened it, and
+  // kept there while it grows (its cost comes in) until the reader moves the page or takes a field
+  // in it (ui/reveal.ts). Back from the card window it stands open with nothing moved.
+  const heads = { add: useRef<HTMLButtonElement>(null), out: useRef<HTMLButtonElement>(null) };
+  const part = useRef<HTMLDivElement>(null);
+  const partId = useId();
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    const head = open ? heads[open].current : null;
+    if (!head || !pressed.current || !part.current) return;
+    pressed.current = false;
+    drawIn(part.current);
+    reveal(head, part.current, { smooth: !calm() });
+    return follow(head, part.current, !calm());
+  }, [open]);
+  const toggle = (way: "add" | "out") => {
+    pressed.current = open !== way;
+    setOpen((now) => (now === way ? undefined : way));
+  };
+  const word = (way: "add" | "out") => ({ ref: heads[way], "aria-expanded": open === way, "aria-controls": open === way ? partId : undefined, onClick: () => toggle(way) });
   return (
     <>
       <div className="ah-person__money">
         {sum}
         <span role="group" aria-label={t("common.person.money")} className="ah-person__ways">
-          <QuietButton compact variant="text" discloses aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
+          <QuietButton compact variant="text" discloses {...word("add")} data-testid={TID.shell.personAdd}>
             {t("common.person.money.add")}
           </QuietButton>
-          <QuietButton compact variant="text" discloses aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
+          <QuietButton compact variant="text" discloses {...word("out")} data-testid={TID.shell.personOut}>
             {t("common.person.money.out")}
           </QuietButton>
         </span>
       </div>
       {under}
-      {open === "add" ? <AddMoney address={address} token={token} /> : null}
-      {open === "out" ? <TakeOut address={address} token={token} held={held} /> : null}
+      {open ? (
+        <div ref={part} id={partId}>
+          {open === "add" ? <AddMoney address={address} token={token} /> : <TakeOut address={address} token={token} held={held} />}
+        </div>
+      ) : null}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 import { clsx } from "../lib/clsx";
 
@@ -11,6 +11,8 @@ export interface QuietButtonProps extends ButtonHTMLAttributes<HTMLButtonElement
    * dotted, as every word that opens in place, and in full ink while open.
    */
   discloses?: boolean;
+  /** The button itself, for what brings the part it opens into view (ui/reveal.ts). */
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
