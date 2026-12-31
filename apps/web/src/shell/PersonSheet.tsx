@@ -548,7 +548,8 @@ export function Other({ address, name: given, nameFrom: givenFrom, role, page = 
   const name = asks ? indexed?.name : given;
   const nameFrom = asks ? indexed?.source : givenFrom;
   const lens = useLens();
-  const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster");
+  // Over a hidden Hand's screen not either: the number comes from the index.
+  const fid = useFarcasterNumber(address, !quiet && name !== undefined && nameFrom === "farcaster");
   // Not over a hidden Hand's screen: the page would ask the index for this account, which the screen never does.
   const toPage = !quiet;
   return (
