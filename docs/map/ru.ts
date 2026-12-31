@@ -32,7 +32,7 @@ const ru: Record<string, string> = {
   "Whoever passes it on": "Кто передаёт дальше",
   "Sends the hand on to someone who may know, and may keep a share": "Отправляет руку тому, кто может знать нужного человека; может взять долю",
   Helper: "Помощник",
-  "Answers “I can help” and gets the reward when thanked": "Отвечает «Могу помочь» и получает награду, когда скажут спасибо",
+  "Can help: answers, and gets the reward if thanked": "Может помочь: отвечает и получает награду, если скажут спасибо",
   Anyone: "Кто угодно",
   "Reads a hand by its link; once time is up, may send its reward back": "Читает руку по ссылке; когда срок вышел, может вернуть награду",
   aHand: "aHand",
@@ -85,8 +85,8 @@ const ru: Record<string, string> = {
 
   // How does a hand reach someone who can help?
   "How does a hand reach someone who can help?": "Как рука доходит до того, кто поможет?",
-  "People send its link on, from one to the next. A pass is made on the page, with no account and at no cost. Whoever passes it on may keep a share of the reward and says where it goes. The helper still gets at least the part the raiser set: 70 % unless they chose another.":
-    "Ссылку на руку передают от одного к другому. Передача делается прямо на странице, без аккаунта и бесплатно. Кто передаёт, может взять долю награды и тогда указывает, куда ей прийти. Помощнику в любом случае достанется не меньше, чем задал поднявший руку: 70 %, если он не выбрал другое.",
+  "People send its link on, from one to the next. A pass is made on the page, with no account and at no cost. Whoever passes it on may keep a share of the reward and says where it goes. A helper who is thanked still gets at least the part the raiser set: 70 % unless they chose another.":
+    "Ссылку на руку передают от одного к другому. Передача делается прямо на странице, без аккаунта и бесплатно. Кто передаёт, может взять долю награды и тогда указывает, куда ей прийти. Помощнику, которого поблагодарят, достанется не меньше, чем задал поднявший руку: 70 %, если он не выбрал другое.",
   "sends the link": "отправляет ссылку",
   "may pass it on again, keeping a share": "может передать ещё дальше и взять долю",
   "sends it to someone who knows": "отправляет тому, кто знает, как помочь",
@@ -109,6 +109,8 @@ const ru: Record<string, string> = {
   "Who gets the reward?": "Кому достанется награда?",
   "The helper whose answer is thanked, and those who passed the hand to them: each pass keeps the share it chose and the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34. Thanks go to one answer, and the hand closes with them. Another answer that helped can get a tip, from your own money.":
     "Помощнику, которого поблагодарили за ответ, и тем, кто передал ему руку: каждый, кто передавал, получает выбранную им долю, остальное получает помощник. Из 40 долларов при долях 10 % и 5 %: 4, 2 и 34. Спасибо говорят за один ответ, и рука на этом закрывается. За другой ответ, который тоже помог, можно дать чаевые из своих денег.",
+  "Thanks are up to the raiser, and only before the hand's time is up. Nobody can make them: without thanks the whole reward goes back. Someone earlier on the way can also make a shorter way. If the helper answers through it, those who passed the hand on later get nothing.":
+    "Сказать спасибо или нет, решает поднявший руку, и только пока срок не вышел. Заставить его никто не может: без спасибо вся награда вернётся к нему. Тот, кто был на пути раньше, может ещё и сделать путь короче. Если помощник ответит через такой путь, те, кто передавал руку позже, не получат ничего.",
   "The same example with numbers": "Тот же пример с числами",
   "picks the answer and presses Thank": "выбирает ответ и нажимает «Поблагодарить»",
   "shows who gets what": "показывает, кто сколько получит",
@@ -158,12 +160,27 @@ const ru: Record<string, string> = {
 
   // What if nobody helps?
   "What if nobody helps?": "Что будет, если никто не поможет?",
-  "The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may, after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180. Before the end they may keep it open longer, from My hands: each time up to 180 days ahead.":
-    "Вся награда вернётся к поднявшему руку, когда кто-нибудь нажмёт «Вернуть награду»: это может сделать кто угодно, когда срок вышел. Рука открыта 7 дней или столько, сколько выбрал поднявший её, до 180. До конца срока её можно продлить на странице «Мои руки», каждый раз не дальше чем на 180 дней вперёд.",
+  "The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may, after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180.":
+    "Вся награда вернётся к поднявшему руку, когда кто-нибудь нажмёт «Вернуть награду»: это может сделать кто угодно, когда срок вышел. Рука открыта 7 дней или столько, сколько выбрал поднявший её, до 180.",
+  "After that it can't be thanked any more, so a raiser who needs longer keeps it open longer before the end, from My hands: each time up to 180 days ahead.":
+    "После этого поблагодарить по ней уже нельзя. Кому нужно больше времени, продлевает руку до конца срока на странице «Мои руки», каждый раз не дальше чем на 180 дней вперёд.",
   "may keep it open longer, or add to it": "может продлить её или добавить к награде",
   "once time’s up: “Send the reward back”": "когда срок вышел: «Вернуть награду»",
   "asks for the reward back": "просит вернуть награду",
   "returns the whole reward": "возвращает всю награду",
+
+  // What if I helped and nobody thanks me?
+  "What if I helped and nobody thanks me?": "Что, если я помогу, а спасибо не скажут?",
+  "Then you get nothing from the reward: once the hand's time is up, it goes back to the raiser. Whether to thank is for the raiser alone to decide. Nobody can make them, and aHand can't either.":
+    "Тогда вы ничего не получите из награды: когда срок руки выйдет, она вернётся к поднявшему её. Благодарить или нет, решает только он. Заставить его не может никто, и aHand тоже.",
+  "So before you do much:": "Поэтому, прежде чем браться за большое дело:",
+  "Send the first line and wait for a reply. The details of your answer go only after it.": "Отправьте первую строку и дождитесь ответа. Подробности вашего ответа уйдут только после него.",
+  "Look until when the hand is open. After that it can't be thanked, so if you need longer, ask the raiser to keep it open.":
+    "Посмотрите, до какого дня рука открыта. Потом поблагодарить по ней уже нельзя, поэтому, если нужно больше времени, попросите поднявшего руку её продлить.",
+  "If you were let down all the same:": "Если вас всё-таки подвели:",
+  "You can put a [👎](people-4-signals.md) on the raiser within 30 days of the hand's end, if they had replied to you and you had logged in to answer.":
+    "В течение 30 дней после конца руки вы можете поставить поднявшему её [👎](people-4-signals.md), если он вам ответил, а вы отвечали из своего аккаунта.",
+  "They can still send you a tip, from their own money: a tip needs no open hand.": "Он всё ещё может дать вам чаевые из своих денег: для них рука не обязана быть открыта.",
 
   // What is kept about me, and where?
   "What is kept about me, and where?": "Что обо мне хранится и где?",

@@ -7,7 +7,7 @@ model {
     summary 'Sends the hand on to someone who may know, and may keep a share'
   }
   helper = person 'Helper' {
-    summary 'Answers “I can help” and gets the reward when thanked'
+    summary 'Can help: answers, and gets the reward if thanked'
   }
   anyone = person 'Anyone' {
     summary 'Reads a hand by its link; once time is up, may send its reward back'

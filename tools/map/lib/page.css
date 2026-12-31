@@ -212,6 +212,9 @@ main {
 .answer p {
   margin: 0;
 }
+.answer p + p {
+  margin-top: 8px;
+}
 .lead {
   max-width: 62ch;
   margin: 0 0 18px;

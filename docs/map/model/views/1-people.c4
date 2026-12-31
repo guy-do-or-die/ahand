@@ -61,8 +61,8 @@ views 'From raise to thanks' {
     title 'How does a hand reach someone who can help?'
     description '''
       People send its link on, from one to the next. A pass is made on the page, with no account and at
-      no cost. Whoever passes it on may keep a share of the reward and says where it goes. The helper still
-      gets at least the part the raiser set: 70 % unless they chose another.
+      no cost. Whoever passes it on may keep a share of the reward and says where it goes. A helper who is
+      thanked still gets at least the part the raiser set: 70 % unless they chose another.
     '''
 
     raiser -> passer 'sends the link'
@@ -106,6 +106,10 @@ views 'From raise to thanks' {
       it chose and the helper gets the rest. From 40 dollars with passes of 10 % and 5 %: 4, 2 and 34.
       Thanks go to one answer, and the hand closes with them. Another answer that helped can get a tip,
       from your own money.
+
+      Thanks are up to the raiser, and only before the hand's time is up. Nobody can make them: without
+      thanks the whole reward goes back. Someone earlier on the way can also make a shorter way. If the
+      helper answers through it, those who passed the hand on later get nothing.
     '''
     link ../../../how-it-works.md 'The same example with numbers'
 
@@ -147,8 +151,10 @@ views 'What you can count on' {
     title 'What if nobody helps?'
     description '''
       The whole reward goes back to the raiser, once someone presses “Send the reward back”: anyone may,
-      after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180. Before the
-      end they may keep it open longer, from My hands: each time up to 180 days ahead.
+      after time is up. A hand stays open for 7 days or as long as the raiser chose, up to 180.
+
+      After that it can't be thanked any more, so a raiser who needs longer keeps it open longer before the
+      end, from My hands: each time up to 180 days ahead.
     '''
 
     raiser -> ahand.web 'may keep it open longer, or add to it'
