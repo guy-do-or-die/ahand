@@ -52,6 +52,10 @@ model {
       count = server 'Count server' {
         summary 'Adds up nameless daily counters; no cookies, no identities'
         technology 'Vercel Function'
+        description '''
+          It needs a store of its own. Without one it answers 503, nothing is counted, and the app
+          sends nothing more on that visit.
+        '''
         metadata {
           code 'apps/count'
           docs 'docs/count.md'

@@ -69,7 +69,7 @@ model {
     }
   }
   redis = external 'Redis (Upstash)' {
-    summary 'Two stores: the daily counters; the sponsor’s daily cap and its marks'
+    summary 'Keeps the sponsor’s daily cap and marks; the counters need a store of their own'
   }
   usdc = external 'USDC' {
     summary 'The token rewards are in on Base; Core takes any ERC-20 that moves exact sums'
