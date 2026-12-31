@@ -27,7 +27,8 @@ export function Chevron({ dir, className }: { dir: "right" | "down"; className?:
  * - `href` (a link; `onPress` may take the press over, to hand something on before the page
  *   changes) or `layer` (a button that opens a layer with its own close): ›, it leads away.
  * - `expanded` (a button that opens something under itself): ⌄, turning up while that stands open.
- * A row with neither does a thing at once, and that is a quiet word (ui/QuietButton.tsx), not a row.
+ * A row with neither does a thing at once, and that is a quiet word (ui/QuietButton.tsx), not a row:
+ * tests/guards/marks.test.ts holds every screen to it.
  */
 export function Row({
   label,
@@ -57,7 +58,6 @@ export function Row({
   testId?: string;
 }) {
   const leads = href !== undefined || layer === true;
-  if (!leads && expanded === undefined && import.meta.env?.DEV === true) console.error("A Row leads (href, layer) or opens in place (expanded). One that acts at once is a QuietButton.");
   const mark = leads ? <Chevron dir="right" /> : expanded !== undefined ? <Chevron dir="down" /> : null;
   const inside = (
     <>
