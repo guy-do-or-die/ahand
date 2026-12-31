@@ -102,8 +102,8 @@ export const TID = {
     personUnlocksChoice: "shell-person-unlocks-choice", // the switch: aria-checked while kept
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
-    personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
-    personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
+    personAdd: "shell-person-add", // "Add money" under the balance; aria-expanded, and aria-controls naming them, while its ways are open
+    personOut: "shell-person-out", // "Take out" under the balance; aria-expanded, and aria-controls naming it, while its form is open
     personAddWays: "shell-person-add-ways",
     personCard: "shell-person-card", // Privy's funding window (a real network, a wallet Privy keeps)
     personOtherApp: "shell-person-other-app", // the line on sending from another app
