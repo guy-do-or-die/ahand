@@ -414,8 +414,9 @@ export interface VoiceRecord {
  * The words of a 👎 this device put (screens/down/why.ts), from the press until the relays keep
  * them, and after: the sealed event itself, which only its writer and the Hand's readers can
  * open, so the device can give it back to a relay that lost it. `id` is the 👎's own place,
- * `<transaction>:<log>`. The words are the author's own and go to every reader of the Hand: they
- * are kept as they were sent.
+ * `<transaction>:<log>`. On a Hand this device raised the words are sealed for its raiser, as
+ * everything else of it is: whoever uses the device after the account reads none of them. A
+ * helper's words have no account here to seal for and stay as they were sent.
  */
 export interface WhyKept {
   id: string;
@@ -687,8 +688,9 @@ type Keyed = keyof Records;
  * opens nothing by itself: it is taken only when the account confirms its keys again, beside the
  * derived one (`takeDeviceStoreKey`). Only a device that refuses to keep a key writes plain.
  *
- * What is sealed: `hands` title, content, salt; `inbox` words, sent; `heard` text; `outbox` the
- * text of a reply written from a Hand's inbox key (an entry with a wrap and no chat key). Whose it
+ * What is sealed: `hands` title, content, salt; `inbox` words, sent; `heard` text; `whys` the words
+ * of a 👎 put on a Hand this device raised; `outbox` the text of a reply written from a Hand's
+ * inbox key (an entry with a wrap and no chat key). Whose it
  * is: a Hand's record names its raiser; an answer, a message and a reply belong to the raiser of
  * the Hand they are about, found in `hands`. Records of a Hand this device does not hold, and
  * everything a giver's side keeps, have no account to seal for and stay plain.
@@ -708,6 +710,7 @@ const SEALED_FIELDS = {
   hands: ["title", "content", "salt"],
   inbox: ["words", "sent"],
   heard: ["text"],
+  whys: ["text"],
 } as const;
 const fieldsOf = (store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): readonly string[] => (store === "hands" && record.came === true ? [...SEALED_FIELDS.hands, "inboxSecret", "replySecret", "seed"] : SEALED_FIELDS[store]);
 type SealedStore = keyof typeof SEALED_FIELDS | "outbox" | "copies";
@@ -876,11 +879,11 @@ export async function threadOpens(thread: string): Promise<boolean> {
   return by === undefined ? !thread.includes("|") : storeKeys.has(by);
 }
 
-const ID_FIELD = { hands: "intent", inbox: "id", heard: "id" } as const;
+const ID_FIELD = { hands: "intent", inbox: "id", heard: "id", whys: "id" } as const;
 
 function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Promise<string | undefined> {
   if (store === "hands") return Promise.resolve(ownerKey(record.chainId as number, record.core as string, record.raiser as string));
-  if (store === "inbox") return ownerOfHand(record.hand as string);
+  if (store === "inbox" || store === "whys") return ownerOfHand(record.hand as string);
   const thread = record.thread as string;
   // The raiser's side names the Hand before a bar; a giver's conversation has an account only when it came from the account's other device.
   return thread.includes("|") ? ownerOfHand(thread.slice(0, thread.indexOf("|"))) : Promise.resolve(threadOwners.get(thread.toLowerCase()));
@@ -1155,6 +1158,7 @@ export async function sealKept(by: string): Promise<void> {
     for (const record of await single("inbox", "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Record<string, unknown>[]>)) await reseal("inbox", record);
     const threads = IDBKeyRange.bound(`${hand}|`, `${hand}|\uffff`);
     for (const record of await single("heard", "readonly", (s) => s.index("thread").getAll(threads) as IDBRequest<Record<string, unknown>[]>)) await reseal("heard", record);
+    for (const record of await single("whys", "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Record<string, unknown>[]>)) await reseal("whys", record);
   }
   const keys = (await single("outbox", "readonly", (s) => s.getAllKeys())).map(String);
   for (const key of keys) {

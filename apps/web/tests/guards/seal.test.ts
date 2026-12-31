@@ -24,6 +24,7 @@ import {
   type HandRecord,
   type HeardRecord,
   type InboxRecord,
+  type WhyKept,
 } from "../../src/store/db";
 
 /**
@@ -284,6 +285,29 @@ describe("what the device keeps for an account", () => {
     const key = await importStoreKey(await storeKeyOf(`0x${"07".repeat(32)}`));
     expect(key.algorithm).toMatchObject({ name: "AES-GCM", length: 256 });
     expect(key.extractable).toBe(false);
+  });
+
+  test("the words of a 👎 put on a Hand the device raised are sealed for its raiser; a helper's, on a Hand it did not raise, stay as they were sent", async () => {
+    fresh();
+    setStoreKey(BY, await keyOf(1));
+    await put("hands", hand());
+    const event = { id: "e", pubkey: "p", created_at: 1, kind: 1059, tags: [], content: "sealed record", sig: "s" };
+    const why = (id: string, at: string, text: string): WhyKept => ({ id, hand: at, text, mode: "link", event });
+    const other = handKey(CHAIN, CORE, 8n);
+    await put("whys", why("raised", HAND, "Thanked someone else after a day"));
+    await put("whys", why("helped", other, "Never answered the reply"));
+    const raw = await rawText();
+    expect(raw).not.toContain("Thanked someone else after a day");
+    expect(raw).toContain("Never answered the reply");
+    expect((await forHand("whys", HAND))[0]).toEqual(why("raised", HAND, "Thanked someone else after a day"));
+
+    // Without the key the record keeps its sealed event, all a resend needs, and gives no words.
+    dropStoreKeysOf(ASKER);
+    const [locked] = await forHand("whys", HAND);
+    expect(locked).toMatchObject({ text: "", event });
+    await put("whys", { ...locked!, stored: 5 });
+    setStoreKey(BY, await keyOf(1));
+    expect((await forHand("whys", HAND))[0]).toEqual({ ...why("raised", HAND, "Thanked someone else after a day"), stored: 5 });
   });
 
   test("a Hand's inboxSecret and replySecret stay readable without the key: they tell a raise the account cannot rebuild", async () => {
