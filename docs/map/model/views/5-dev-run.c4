@@ -64,8 +64,9 @@ views 'Run, ship and watch' {
     #dev
     title 'What does the watcher check?'
     description '''
-      It looks from outside, on GitHub's schedule, which may run late. It also asks each RPC, and Privy
-      whether the site may log people in. The open list, the counters and Handy are not watched.
+      It looks from outside, on GitHub's schedule: asked for every quarter of an hour, started only a few
+      times a day. It also asks each RPC, and Privy whether the site may log people in. The open list,
+      the counters and Handy are not watched.
     '''
     link ../../../watch.md 'What it checks'
 
