@@ -1,6 +1,6 @@
 import type { Hex } from "viem";
 
-import { addSpareKey, deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwners } from "./db";
+import { deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwners } from "./db";
 
 /**
  * An account's store key carried across a reload of this tab, so that a person who is logged in
@@ -174,8 +174,7 @@ export async function openCarried(keys: [string, Hex][]): Promise<void> {
   for (const [by, key] of keys) {
     try {
       const [now, ...before] = await Promise.all(key.slice(2).match(/.{64}/g)!.map((one) => importStoreKey(`0x${one}`)));
-      setStoreKey(by, now!);
-      for (const one of before) addSpareKey(by, one);
+      setStoreKey(by, now!, before);
       holdKey(by, key);
     } catch {
       // not a key: the confirmation opens the store

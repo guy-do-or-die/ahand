@@ -166,4 +166,18 @@ describe("carrying a store key across a reload", () => {
     expect((await db.get("hands", "raise-7"))?.title).toBe("");
     db.closeDb();
   });
+
+  test("keys carried behind the present one come with it in one moment: what an earlier key sealed is not locked in between", async () => {
+    db.configureDb({ name: `ahand-key-carry-two-${process.pid}` });
+    const hand = db.handKey(84532, "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", 8n);
+    db.setStoreKey(BY, await db.importStoreKey(KEY));
+    await db.put("hands", { intent: "raise-8", raiser: ASKER, chainId: 84532, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", hand, handId: "8" });
+    db.dropStoreKeysOf(ASKER);
+    const told: [string, Promise<string | undefined>][] = [];
+    const off = db.onStoreKeys((change) => told.push([change, db.get("hands", "raise-8").then((one) => one?.title)]));
+    await carry.openCarried([[BY, `0x${"b8".repeat(32)}${KEY.slice(2)}`]]);
+    off();
+    expect(await Promise.all(told.map(async ([change, title]) => [change, await title]))).toEqual([["first", "Who knows a quiet flat?"]]);
+    db.closeDb();
+  });
 });

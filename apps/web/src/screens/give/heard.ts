@@ -26,6 +26,8 @@ const ready = new Set<string>();
 const locked = new Map<string, number>();
 const listeners = new Set<() => void>();
 let version = 0;
+/** Counts what happened to the accounts' store keys: what was read before the last of it is read once more. */
+let keysTurn = 0;
 
 function emit(): void {
   version++;
@@ -53,19 +55,28 @@ function take(thread: string, line: HeardLine): void {
   lines.set(thread, [...before.filter((have) => have.id !== line.id), line]);
 }
 
-async function read(thread: string): Promise<void> {
+/** `anew`: the account's keys are others now, so a message the store has and that does not open is let go of here too. */
+async function read(thread: string, anew = false): Promise<void> {
   let changed = false;
   let sealed = 0;
-  const records = await heardIn(thread);
+  let records: HeardRecord[];
+  let turn: number;
+  do {
+    turn = keysTurn;
+    records = await heardIn(thread);
+  } while (turn !== keysTurn);
   for (const record of records) {
     stored.add(record.id);
+    const have = lines.get(thread)?.find((one) => idOf(thread, one.id) === record.id);
     // Sealed for an account that is not in: counted, and not a line.
     if (record.sealed) {
       sealed++;
+      if (!anew || !have) continue;
+      lines.set(thread, lines.get(thread)!.filter((one) => one !== have));
+      changed = true;
       continue;
     }
     const line = lineOf(record);
-    const have = lines.get(thread)?.find((one) => one.id === line.id);
     // The store's copy stands: it was written first, here or in another tab.
     if (have && have.pos === line.pos) continue;
     take(thread, line);
@@ -169,7 +180,14 @@ export async function keepHeard(thread: string): Promise<void> {
 // what the device keeps is read again, opened or counted as the key allows. A message the device
 // does not hold yet (its write is still going, or its answer has not come) is nowhere else in this
 // tab, so it is put back while the account is in. A giver's conversations have no account and stay as they are.
-onStoreKeys(() => {
+// With one more key of an account that stays in, a conversation is being read by the person: it
+// stands as it is until it has been read again, and changes in place.
+onStoreKeys((change) => {
+  keysTurn++;
+  if (change === "more") {
+    for (const thread of loads.keys()) if (thread.includes("|") || threadOwned(thread)) void read(thread, true).catch(() => undefined);
+    return;
+  }
   let changed = false;
   const only = new Map<string, HeardLine[]>();
   for (const thread of [...lines.keys()]) {

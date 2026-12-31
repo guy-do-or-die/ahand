@@ -6,7 +6,7 @@ import { bytesToHex, getAddress, hexToBytes, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { bookOf, closeDb, configureDb, get, handKey, importStoreKey, keepMark, keepUnlock, keptUnlocksOf, ownerKey, put, setPref, setRepeats, setStoreKey, storeKeyOwners } from "./db";
+import { bookOf, closeDb, configureDb, deviceStoreKey, get, handKey, importStoreKey, keepMark, keepUnlock, keptUnlocksOf, onStoreKeys, ownerKey, put, setPref, setRepeats, setStoreKey, storeKeyOwners, takeDeviceStoreKey } from "./db";
 import { setByClient, setWho } from "../wallet/who";
 import { askTurn, enterTurn, forgetAccount, forgetKeptUnlocks, keptFor, keyFileLineFor, KEYS_HOST, masterFor, provenKeys, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, restoringFor, setAskUnlock, tellOpenings, unlock, unlockRefusedFor, unlockedFor, type KeysSigner, type KeysTyped } from "./keys";
 import type { PasskeyPort } from "./passkey";
@@ -329,6 +329,57 @@ describe("one confirmation, and what was before it", () => {
     await visit(mine);
     expect([(await get("hands", "raise-1"))?.title, (await get("hands", "raise-2"))?.title]).toEqual(["Words 1", "Words 2"]);
     expect(await visit(mine)).not.toHaveProperty("once");
+  });
+
+  test("an account's keys are given to the store in one moment, on every way in: what it opened a moment ago is never locked in between", async () => {
+    fresh();
+    const chain = 31391;
+    const by = ownerKey(chain, core, raiser.address);
+    const changes: string[] = [];
+    const titles: Promise<string | undefined>[] = [];
+    const off = onStoreKeys((change) => {
+      changes.push(change);
+      if (change !== "left") titles.push(get("hands", "one-moment").then((hand) => hand?.title));
+    });
+    try {
+      // Heard once, the account seals with the device's key.
+      const outcome = await unlock(chain, core, raiser.address, keyOf(raiser));
+      expect(outcome.ok && outcome.unlocked.once).toBe(true);
+      expect(changes).toEqual(["first"]);
+      await put("hands", { intent: "one-moment", raiser: raiser.address.toLowerCase(), chainId: chain, core, book: "0x0123456789abcdef", n: 0, mode: "hidden", title: "Who knows a quiet flat?", handId: "7" });
+      titles.length = 0;
+      // Borne out, it goes over to its own key.
+      await provenKeys(by);
+      expect(changes).toEqual(["first", "more"]);
+      expect(await Promise.all(titles)).toEqual(["Who knows a quiet flat?"]);
+      // On the next visit too.
+      forgetAccount(raiser.address);
+      expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+      expect(changes).toEqual(["first", "more", "left", "first"]);
+      expect(await Promise.all(titles)).toEqual(["Who knows a quiet flat?", "Who knows a quiet flat?"]);
+    } finally {
+      off();
+    }
+  });
+
+  test("an account's key that is in the store already, given once more, tells nobody: nothing is read again for it", async () => {
+    fresh();
+    const by = ownerKey(31392, core, raiser.address);
+    const changes: string[] = [];
+    const off = onStoreKeys((change) => changes.push(change));
+    try {
+      // An account with no key of its own to derive has the device's, and a visit gives that one again.
+      setStoreKey(by, await deviceStoreKey(by));
+      expect(await takeDeviceStoreKey(by)).toBe(true);
+      setStoreKey(by, await deviceStoreKey(by));
+      expect(changes).toEqual(["first"]);
+      const earlier = await importStoreKey(`0x${"05".repeat(32)}`);
+      setStoreKey(by, await deviceStoreKey(by), [earlier]);
+      setStoreKey(by, await deviceStoreKey(by), [earlier]);
+      expect(changes).toEqual(["first", "more"]);
+    } finally {
+      off();
+    }
   });
 
   test("a device with Hands from the first form asks for it once, and each Hand has the master it was made from", async () => {

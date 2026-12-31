@@ -8,7 +8,7 @@ import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { inWebClient } from "../miniapp";
 import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { addSpareKey, bookOf, deviceStoreKey, dropKeptUnlocks, dropStoreKeysOf, earlierKept, handsOf, importStoreKey, keepEarlier, keepMark, keepOwnKey, keepOwnSecret, keepTurn, keepUnlock, keptMark, keptUnlocksOf, loadPrefs, openOwnSecret, ownerKey, ownKeyOf, sealKept, setPref, setRepeats, setStoreKey, takeDeviceStoreKey, turnHere, turnName, type Earlier, type KeptUnlock, type OwnKey } from "./db";
+import { bookOf, deviceStoreKey, dropKeptUnlocks, dropStoreKeysOf, earlierKept, handsOf, importStoreKey, keepEarlier, keepMark, keepOwnKey, keepOwnSecret, keepTurn, keepUnlock, keptDeviceKey, keptMark, keptUnlocksOf, loadPrefs, openOwnSecret, ownerKey, ownKeyOf, sealKept, setPref, setRepeats, setStoreKey, takeDeviceStoreKey, turnHere, turnName, type Earlier, type KeptUnlock, type OwnKey } from "./db";
 import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
 
 /**
@@ -146,20 +146,19 @@ async function openStore(by: string, session: Unlocked): Promise<void> {
   try {
     if (session.master && session.once) {
       dropHeldFor(by);
-      setStoreKey(by, await deviceStoreKey(by));
-      for (const one of mastersOf(session)) addSpareKey(by, await importStoreKey(await storeKeyOf(one.master)));
+      const beside = await Promise.all(mastersOf(session).map(async (one) => importStoreKey(await storeKeyOf(one.master))));
+      setStoreKey(by, await deviceStoreKey(by), beside);
     } else if (session.master) {
       const all = await Promise.all(mastersOf(session).map((one) => storeKeyOf(one.master)));
       const bytes: Hex = `0x${all.map((one) => one.slice(2)).join("")}`;
       // Carried into this load already (key-carry.ts): the same keys, so nothing is read again.
       if (heldKey(by) !== bytes) {
         const [now, ...before] = await Promise.all(all.map(importStoreKey));
-        setStoreKey(by, now!);
-        for (const one of before) addSpareKey(by, one);
-      }
+        // What a "changed" visit sealed with the device's key opens beside it.
+        const device = await keptDeviceKey(by).catch(() => undefined);
+        setStoreKey(by, now!, device ? [...before, device] : before);
+      } else await takeDeviceStoreKey(by).catch(() => false);
       holdKey(by, bytes);
-      // What a "changed" visit sealed with the device's key opens beside it.
-      await takeDeviceStoreKey(by).catch(() => false);
     } else {
       // A derived key carried into this load is not this visit's: nothing new is sealed with it.
       dropHeldFor(by);

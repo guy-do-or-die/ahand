@@ -96,30 +96,35 @@ function ownLineThrough(entry: OutboxEntry): void {
   else void giveLines().catch(() => undefined);
 }
 
-// An account's store key arrived or left: the words of its replies open or close with it, so the
-// entries are read from the store again.
-const readAgain = () => {
+/** Counts the readings of the outbox: a later one began with what is true now, and it alone says so. */
+let reading = 0;
+/**
+ * An account's store key arrived or left, and the words of its replies open or close with it; or
+ * records of another device were written here: the entries are read from the store again. With
+ * `waits` a conversation's own side is not all there until then, and a screen waits for it; without,
+ * what is shown stays, and changes once it is read.
+ */
+const readAgain = (waits: boolean) => {
   if (!outbox) return;
-  // Until they are read again a conversation's own side is not all there: a screen waits for it.
-  listed = false;
+  if (waits) listed = false;
   notify();
+  const mine = ++reading;
   const had = [...entries.keys()];
   void outbox
     .then((box) => box.list())
-    .then((again) => {
-      // Let go of meanwhile (an answer a link brought): it is shown no longer.
-      const still = new Set(again.map((entry) => entry.key));
-      for (const key of had) if (!still.has(key)) entries.delete(key);
-      for (const entry of again) entries.set(entry.key, entry);
-    })
     .catch(() => undefined)
-    .then(() => {
+    .then((again) => {
+      if (mine !== reading) return;
+      // Let go of meanwhile (an answer a link brought): it is shown no longer.
+      const still = again && new Set(again.map((entry) => entry.key));
+      for (const key of had) if (still && !still.has(key)) entries.delete(key);
+      for (const entry of again ?? []) entries.set(entry.key, entry);
       listed = true;
       notify();
     });
 };
-onStoreKeys(readAgain);
-onCopies(readAgain);
+onStoreKeys((change) => readAgain(change !== "more"));
+onCopies(() => readAgain(false));
 
 // Another tab wrote or changed an entry: this tab reads it from the store, and tells nobody.
 onTabs((word) => {
@@ -172,8 +177,10 @@ export function giverOutbox(): Promise<Outbox> {
       store = memoryStore();
     }
     const opened = openOutbox(transportOf(), store, { retryMs: RETRY_MS, onChange: changed });
+    const mine = reading;
     for (const entry of await opened.list()) entries.set(entry.key, entry);
-    listed = true;
+    // Asked to read them again meanwhile: that reading says when they are all there.
+    if (mine === reading) listed = true;
     notify(); // a screen that read the entries before they were loaded draws them now
     return opened;
   })();

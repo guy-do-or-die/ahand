@@ -56,3 +56,19 @@ test("the account leaves: none of its messages stay in the tab, written or not",
   await Bun.sleep(50);
   expect(said(thread)).toEqual([]);
 });
+
+test("the account leaves while its messages are being read again: what was opened before that does not come back after it", async () => {
+  const thread = await raised(904n);
+  const key = await deviceStoreKey(by);
+  for (let n = 1; n <= 40; n++) await hear(thread, line(n), true);
+  for (let wait = 0; wait < 30; wait++) {
+    await another(100 + wait);
+    for (let n = 0; n < wait; n++) await new Promise<void>((resolve) => setImmediate(resolve));
+    dropStoreKeysOf(RAISER);
+    await Bun.sleep(20);
+    expect(said(thread), `${wait} moments`).toEqual([]);
+    setStoreKey(by, key);
+    for (let n = 0; n < 400 && said(thread).length < 40; n++) await Bun.sleep(5);
+    expect(said(thread)).toHaveLength(40);
+  }
+}, 30_000);

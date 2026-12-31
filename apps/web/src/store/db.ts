@@ -745,18 +745,33 @@ const storeKeys = new Map<string, CryptoKey>();
 const spareKeys = new Map<string, CryptoKey[]>();
 /** The device-kept keys read in this tab: one object per account, so two reads can be compared. */
 const deviceKeys = new Map<string, CryptoKey>();
-const keyListeners = new Set<() => void>();
+/**
+ * What happened to an account's store keys. "first": it had none here, and what was ciphertext may
+ * open now. "more": it stays in, with one more key or another in the place of the first; what is
+ * shown of it stays shown while it is read again. "left": its keys are gone, and what is shown of it goes at once.
+ */
+export type KeysChange = "first" | "more" | "left";
+const keyListeners = new Set<(change: KeysChange) => void>();
 let keysVersion = 0;
 
-function keysChanged(): void {
+function keysChanged(change: KeysChange): void {
   keysVersion++;
-  for (const listener of [...keyListeners]) listener();
+  for (const listener of [...keyListeners]) listener(change);
 }
 
-/** The account's store key, for as long as this tab may read and write what the device keeps for it. */
-export function setStoreKey(by: string, key: CryptoKey): void {
+/**
+ * The account's store key, for as long as this tab may read and write what the device keeps for it.
+ * `beside`: keys that only open (`addSpareKey`), taken in the same moment, so nothing they open is
+ * read without them in between.
+ */
+export function setStoreKey(by: string, key: CryptoKey, beside: readonly CryptoKey[] = []): void {
+  const had = storeKeys.get(by);
+  const spare = spareKeys.get(by) ?? [];
+  const added = beside.filter((one) => !spare.includes(one));
+  if (had === key && added.length === 0) return;
   storeKeys.set(by, key);
-  keysChanged();
+  if (added.length > 0) spareKeys.set(by, [...spare, ...added]);
+  keysChanged(had ? "more" : "first");
 }
 
 /** Beside the account's store key: one that only opens what was sealed with it before. */
@@ -764,7 +779,7 @@ export function addSpareKey(by: string, key: CryptoKey): void {
   const had = spareKeys.get(by) ?? [];
   if (had.includes(key)) return;
   spareKeys.set(by, [...had, key]);
-  keysChanged();
+  keysChanged("more");
 }
 
 /** Lets go of the store keys of a raiser (on every chain and Core): what is sealed for them is ciphertext again. */
@@ -774,7 +789,7 @@ export function dropStoreKeysOf(raiser: string): void {
   for (const by of [...storeKeys.keys()]) if (by.endsWith(tail)) dropped = storeKeys.delete(by) || dropped;
   for (const by of [...spareKeys.keys()]) if (by.endsWith(tail)) dropped = spareKeys.delete(by) || dropped;
   for (const by of [...deviceKeys.keys()]) if (by.endsWith(tail)) deviceKeys.delete(by);
-  if (dropped) keysChanged();
+  if (dropped) keysChanged("left");
 }
 
 /** The accounts (`ownerKey`) whose store keys this tab holds now. */
@@ -782,8 +797,8 @@ export function storeKeyOwners(): string[] {
   return [...storeKeys.keys()];
 }
 
-/** Calls `listener` whenever a store key arrives or leaves: what a screen read before may open now, or no longer. */
-export function onStoreKeys(listener: () => void): () => void {
+/** Calls `listener` whenever a store key arrives or leaves, with what happened: what a screen read before may open now, or no longer. */
+export function onStoreKeys(listener: (change: KeysChange) => void): () => void {
   keyListeners.add(listener);
   return () => keyListeners.delete(listener);
 }
@@ -820,7 +835,7 @@ export async function deviceStoreKey(by: string): Promise<CryptoKey> {
 }
 
 /** The key this device keeps for an account, if it keeps one: never made here. */
-async function keptDeviceKey(by: string): Promise<CryptoKey | undefined> {
+export async function keptDeviceKey(by: string): Promise<CryptoKey | undefined> {
   const known = deviceKeys.get(by);
   if (known) return known;
   const kept = await single("vault", "readonly", (s) => s.get(`store:${by}`) as IDBRequest<CryptoKey | undefined>);
