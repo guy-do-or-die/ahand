@@ -28,8 +28,24 @@ export const BUDGET = {
   lanes: 7,
 } as const;
 
-/** The words the app never shows people (the words guard), and Core's name, which is for the lens. */
-export const PEOPLE_BANNED = ["wallet", "gas", "transaction", "sign", "escrow", "custody", "donation", "bounty", "fee", "pot", "pocket", "hop", "recipient", "safe", "core"] as const;
+/** The words the app never shows people, form by form as its words guard has them, and Core's name, which is for the lens. */
+export const PEOPLE_BANNED: [string, RegExp][] = [
+  ["wallet", /\bwallets?\b/i],
+  ["gas", /\bgas\b/i],
+  ["transaction", /\btransactions?\b/i],
+  ["sign", /\b(sign|signs|signed|signing|signature|signatures|signer|signers)\b/i],
+  ["escrow", /\bescrows?\b/i],
+  ["custody", /\b(custody|custodial|custodian)\b/i],
+  ["donation", /\b(donations?|donate|donated)\b/i],
+  ["bounty", /\b(bounty|bounties)\b/i],
+  ["fee", /\bfees?\b/i],
+  ["pot", /\bpots?\b/i],
+  ["pocket", /\bpockets?\b/i],
+  ["hop", /\bhops?\b/i],
+  ["recipient", /\brecipients?\b/i],
+  ["safe", /\bsafe(ly|ty)?\b/i],
+  ["core", /\bcore\b/i],
+];
 
 /** `code` and `docs` are shown; `owns` names the rest of a part's files; `notes` are a step's. */
 const PATHS = ["code", "docs", "owns", "notes"] as const;
@@ -199,7 +215,7 @@ export function peoplePages(extra?: string): string[] {
 }
 
 export function bannedWords(value: string): string[] {
-  return PEOPLE_BANNED.filter((word) => new RegExp(`\\b${word}(s|es|ed|ing)?\\b`, "i").test(value));
+  return PEOPLE_BANNED.filter(([, form]) => form.test(value)).map(([word]) => word);
 }
 
 /** Every text people's views show, held to the glossary's words. */
@@ -207,6 +223,7 @@ export function peopleWords(model: Export): string[] {
   const out: string[] = [];
   for (const view of Object.values(model.views).filter((v) => v.tags?.includes("people"))) {
     const shown: [string, string][] = [
+      ["group", heading(view).group],
       ["question", heading(view).title],
       ["answer", text(view.description)],
       ...view.nodes.flatMap((node): [string, string][] => {

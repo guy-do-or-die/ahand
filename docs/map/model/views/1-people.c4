@@ -115,7 +115,7 @@ views 'From raise to thanks' {
   }
 }
 
-views 'Money and safety' {
+views 'What you can count on' {
   dynamic view people-money {
     #people #ways
     title 'Where can the reward go?'

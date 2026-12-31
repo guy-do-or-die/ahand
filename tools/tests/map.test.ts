@@ -87,7 +87,7 @@ describe("the map's checks find", () => {
   });
 
   test("a word people do not see on the screens, as a word", () => {
-    expect(bannedWords("Your wallets and a signal, designed safely")).toEqual(["wallet"]);
+    expect(bannedWords("Your wallets and a signal, designed for safety")).toEqual(["wallet", "safe"]);
   });
 
   test("what a page must not hold, and not in a font's letters", () => {
