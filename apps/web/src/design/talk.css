@@ -253,11 +253,9 @@ dialog.ah-sheet .ah-sheet__panel {
   cursor: pointer;
   transition: background-color var(--dur-tone-out) var(--ease-tone);
 }
-/* The app's one ⌄ (ui/Rows.tsx `Chevron`), at the word's size: it opens a list here and turns up
-   while the list stands, as every ⌄ does. */
+/* The app's one ⌄ (ui/Rows.tsx `Chevron`), at its own size and stroke as everywhere: it opens a
+   list here and turns up while the list stands, as every ⌄ does. */
 .ah-lang__btn .ah-chevron {
-  width: 10px;
-  height: 6px;
   color: var(--ink-a60);
 }
 @media (hover: hover) {
