@@ -2538,7 +2538,7 @@ A `Down` event as `DownLog` says it. (`src/down.ts`)
 findDownsOn(client: PublicClient, signals: Address, account: Address, range?: { fromBlock?: bigint; toBlock?: bigint; }): Promise<DownLog[]>
 ```
 
-The Downs put on `account`, the newest first, found without a search of logs over the range: Signals' `downed` of the account only grows, and every Down makes it grow (`ZeroDown` refuses a weight of nothing), so the blocks where it grew are found by halving the range wherever its two ends differ, reading `downed` at past blocks, about k·log2(N/k) reads for k Downs over N blocks. Each such block's logs are then read alone. Past state needs a node that keeps it: one that refuses a block makes this throw. `fromBlock` is Signals' deployment, or 0 where none is known (a read before the contract stands counts as nothing). (`src/down.ts`)
+The Downs put on `account`, the newest first, found without a search of logs over the range: Signals' `downed` of the account only grows, and every Down makes it grow (`ZeroDown` refuses a weight of nothing), so the blocks where it grew are found by halving the range wherever its two ends differ, reading `downed` at past blocks, about k·log2(N/k) reads for k Downs over N blocks. Each such block's logs are then read alone. Past state needs a node that keeps it: one that refuses a block, or answers it with no data, makes this throw. `fromBlock` is Signals' deployment, or 0 where none is known: a read with no data counts as nothing before it, and anywhere where it is not known. (`src/down.ts`)
 
 ### `downRaiserCall`
 
