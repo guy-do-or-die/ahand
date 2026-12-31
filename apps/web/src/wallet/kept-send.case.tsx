@@ -52,7 +52,7 @@ beforeAll(async () => {
   GlobalRegistrator.register({ url: "http://127.0.0.1:18303/" });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   // The store's own wait is seconds long: a tenth of a second here.
-  const { STORE_WAIT_MS } = await import("./useKeptSend");
+  const { STORE_WAIT_MS } = await import("../store/answered");
   const later = globalThis.setTimeout;
   globalThis.setTimeout = ((run: () => void, ms?: number) => later(run, ms === STORE_WAIT_MS ? 100 : ms)) as typeof setTimeout;
   const { i18n } = await import("@lingui/core");

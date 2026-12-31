@@ -3,6 +3,7 @@ import { messageIdOf, PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
 import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
+import { answered } from "../../store/answered";
 import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
 import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, masterFor, type KeysSigner, type Unlocked, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
@@ -520,9 +521,9 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       if (intent.kind !== "tx" && !handed && !opKept) ports.onStep("raise", 1);
       handed = true;
       record = { ...record, status: "sent", ...(batchId ? { batchId } : {}), ...(intent.hash ? { txHash: intent.hash } : {}) };
-      // Kept before anything is waited for. If the device refuses the write now, this tab still
-      // follows the raise to its receipt; only a reload would lose sight of it.
-      await keepSent(record, seed);
+      // Kept before anything is waited for. If the device refuses the write now or says nothing, this
+      // tab still follows the raise to its receipt; only a reload would lose sight of it.
+      await answered(keepSent(record, seed));
       ports.onSent(record);
     },
   });
@@ -646,7 +647,7 @@ async function landed(
     ...(txHash ? { txHash } : {}),
   };
   const link = made ? await linkOf(ctx, raised, made.seed, made.described) : {};
-  await keepSent(record, made?.seed);
+  await answered(keepSent(record, made?.seed));
   const locked = record.inboxSecret !== undefined;
   return { ok: true, up: { record, raised, ...link, locked, ...(made && Object.keys(made.listSecrets).length > 0 ? { listSecrets: made.listSecrets } : {}) } };
 }
@@ -817,17 +818,24 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
   return fromLockedCopy(up.up.record, up.up.raised, ctx);
 }
 
-async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseContext): Promise<Outcome> {
+/** The locked copy's seed, and the record with its words open. */
+async function openCopy(kept: RaiseRecord): Promise<{ seed?: Hex; record: RaiseRecord }> {
   const seed = await openSeed(kept.intent);
-  if (!seed || kept.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
   // The Hand's words are sealed for its account (store/db.ts). An account with a locked copy has
   // no key of its own to derive: this device keeps its store key beside the copy, and opens the
   // words with it as it opens the seed, with nobody in.
-  let record = kept;
-  if (kept.sealed && (await takeDeviceStoreKey(ownerKey(kept.chainId, kept.core, kept.raiser)).catch(() => false))) {
-    record = ((await get("hands", kept.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? kept;
+  if (seed && kept.sealed && (await takeDeviceStoreKey(ownerKey(kept.chainId, kept.core, kept.raiser)).catch(() => false))) {
+    return { seed, record: ((await get("hands", kept.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? kept };
   }
-  if (record.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
+  return { ...(seed ? { seed } : {}), record: kept };
+}
+
+async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseContext): Promise<Outcome> {
+  const copy = await answered(openCopy(kept));
+  // A store that fails or says nothing does not mean the copy is lost: the Hand is up, and its link can be asked for again.
+  if (!copy) return { ok: true, up: { record: kept, raised, locked: true } };
+  const { seed, record } = copy;
+  if (!seed || record.inboxSecret === undefined) return { ok: false, problem: { id: "raise.error.copyLost" } };
   const described = describedAgain(record, record.inboxSecret, record.replySecret);
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
@@ -850,7 +858,7 @@ export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "rai
   if (!master) return { ok: false, problem: { id: "raise.error.copyLost" } };
   const { raised } = up;
   // The record was read before the confirmation, when its words were still sealed: read it again.
-  const record = ((await get("hands", up.record.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? up.record;
+  const record = ((await answered(get("hands", up.record.intent))) as RaiseRecord | undefined) ?? up.record;
   const seed = await rootSeedOf(master, record.book, record.n);
   let described = describedAgain(record, await inboxSecretOf(master, record.book, record.n), await replySecretOf(master, record.book, record.n));
   // A Hand raised before reply keys names none.

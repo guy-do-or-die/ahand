@@ -470,6 +470,47 @@ describe("the Hand is in the contract, and then something breaks", () => {
     expect(await handsCount()).toBe(count + 1n);
   });
 
+  test.each([
+    ["repeats", true, ANVIL_KEYS[8]!],
+    ["differs", false, ANVIL_KEYS[5]!],
+  ] as const)("the device's store says nothing any more once the raise has left, for an account whose confirmation %s: the Hand and its link come all the same", async (_name, repeats, key) => {
+    const double = batchingWallet(key);
+    const count = await handsCount();
+    const ports = portsOf(double, { repeats });
+    const { transaction } = IDBDatabase.prototype;
+    const silent = { objectStore: () => ({ put: () => ({}), get: () => ({}) }) } as unknown as IDBTransaction;
+    const raiseInSilence = (title: string, on: RaiseContext) =>
+      raise(draft(title, 0n), on, {
+        ...ports,
+        send: (calls, options) =>
+          ports.send(calls, {
+            ...options,
+            onIntent: (intent) => {
+              if ("hash" in intent && intent.hash) IDBDatabase.prototype.transaction = () => silent;
+              return options.onIntent(intent);
+            },
+          }),
+      });
+    try {
+      const outcome = await raiseInSilence("A store gone silent", ctx);
+      expect(outcome.ok && outcome.up.written?.description).toMatchObject({ status: "attached", title: "A store gone silent" });
+      IDBDatabase.prototype.transaction = transaction;
+
+      // The link can't be written either: asked for again, it gets an answer, and never "the copy is lost" for one that is there.
+      const bare = await raiseInSilence("Silent, and no link", { ...ctx, site: NOWHERE });
+      if (!bare.ok) throw new Error(`not raised: ${bare.problem.id}`);
+      const asked = await rebuild(bare.up, { ...ctx, site: NOWHERE }, ports);
+      expect(asked).toMatchObject({ ok: true, up: { locked: !repeats } });
+      expect(asked.ok && asked.up.written).toBeUndefined();
+      IDBDatabase.prototype.transaction = transaction;
+      const again = await rebuild(bare.up, ctx, ports);
+      expect(again.ok && again.up.written?.description).toMatchObject({ status: "attached", title: "Silent, and no link" });
+    } finally {
+      IDBDatabase.prototype.transaction = transaction;
+    }
+    expect(await handsCount()).toBe(count + 2n);
+  }, 40_000);
+
   test("its receipt comes without the contract's record: the raise is still on its way for this device, and the next look finds the Hand", async () => {
     const double = batchingWallet(ANVIL_KEYS[8]!);
     const count = await handsCount();

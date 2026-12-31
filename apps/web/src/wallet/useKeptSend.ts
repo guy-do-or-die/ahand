@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { config as app } from "../config";
 import { clientOf } from "../chain/hooks";
+import { answered } from "../store/answered";
 import { get, put, remove } from "../store/db";
 import { lookAgain, nonceWent, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
 import { useSend, type UseSend } from "./useSend";
@@ -24,14 +25,6 @@ import { useSend, type UseSend } from "./useSend";
  * and a lost answer is settled the same way for as long as the screen is open. A send pressed here
  * is looked for by its own step's probe when it has one, and by the screen's `probes` otherwise.
  */
-
-/** How long the device's store has to answer. Some browsers leave it silent for good, and a send does not wait for that. */
-export const STORE_WAIT_MS = 3_000;
-
-/** What the store answers in that time; nothing when it fails or stays silent. */
-function answered<T>(work: Promise<T>): Promise<T | undefined> {
-  return Promise.race([work.catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), STORE_WAIT_MS))]);
-}
 
 /** Sends this page is still checking or having signed, by place: each ends once its intent is kept, or when it goes nowhere. */
 const checking = new Map<string, Promise<void>>();
