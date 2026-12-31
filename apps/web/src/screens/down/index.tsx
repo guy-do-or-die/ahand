@@ -22,6 +22,7 @@ import { GET_HAND, OPTIONS } from "../my/place";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
 import { baresTitle, downIn, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
+import { onWhoChange } from "../../wallet/who";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
 import { forgetWhy, keepWhy, keptWhyOf, sayWhy, sendKeptWhy } from "./why";
@@ -211,6 +212,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const now = useNow(prepared?.chainId);
   const status = useChainStatus(prepared?.chainId);
   const [text, setText] = useState("");
+  // Words not sent go with the account that leaves; those typed before anyone is in stay.
+  useEffect(() => onWhoChange((left) => left && setText("")), []);
   const [pay, setPay] = useState<"money" | "counted">("money");
   const [asking, setAsking] = useState(false);
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
@@ -481,7 +484,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>
       )}
-      {words && (outcome?.kind === "done" || (said && !sending)) ? <Words {...words} again={() => void settleWords(words.kept)} /> : null}
+      {/* They are of the account that put the 👎, and stand while it is in. */}
+      {words && isSpeaker && (outcome?.kind === "done" || (said && !sending)) ? <Words {...words} again={() => void settleWords(words.kept)} /> : null}
     </Frame>
   );
 }

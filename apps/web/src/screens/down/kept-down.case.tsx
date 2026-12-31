@@ -11,7 +11,8 @@ import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress,
 import { testChain, testWallet, type TestChain } from "../../wallet/testchain";
 
 /**
- * /down where the device's store stops answering while the screen stands. The screen, the sending engine, the store and the words' sealing are the real ones,
+ * /down where the device's store stops answering while the screen stands, and where the account
+ * leaves it. The screen, the sending engine, the store and the words' sealing are the real ones,
  * over a chain in memory (wallet/testchain.ts); what the screen reads of the Hand, the relays and
  * which wallet is in are played here. Run by kept-down.test.ts in a process of its own: the played
  * modules would stand for other files too.
@@ -28,7 +29,7 @@ plugin({
   },
 });
 
-const [ME, HELPER] = [at("a1"), at("d1")];
+const [ME, OTHER, HELPER] = [at("a1"), at("a2"), at("d1")];
 const zero = `0x${"0".repeat(64)}` as Hex;
 const { config } = await import("../../config");
 const { setWho, useWho } = await import("../../wallet/who");
@@ -152,11 +153,13 @@ async function screen() {
     until,
     find,
     text: () => box.textContent ?? "",
+    field: () => (props("down-text") as unknown as { value: string }).value,
     type: (words: string) => act(async () => props("down-text").onChange!({ target: { value: words } })),
     /** Twice, as an assistive tool confirms (ui/hold.ts). */
     press: async () => {
       for (let n = 0; n < 2 && find("down-swipe") && !find("down-swipe")!.disabled; n++) await act(async () => props("down-swipe").onClick!({ preventDefault() {} }));
     },
+    who: (address: Address | undefined) => act(async () => setWho(address)),
   };
 }
 
@@ -194,3 +197,29 @@ test("the store answers nothing any more and the person says no in the wallet: t
   // One window a press.
   expect(wallet.sends()).toBe(2);
 }, 40_000);
+
+test("words typed go with the account that leaves, and words typed before anyone is in stay as they log in", async () => {
+  const down = await screen();
+  await down.type("Never came.");
+  await down.who(undefined);
+  expect(down.field()).toBe("");
+  await down.type("Typed before the login.");
+  await down.who(ME);
+  expect(down.field()).toBe("Typed before the login.");
+  // Another account in its place is another person.
+  await down.who(OTHER);
+  expect(down.field()).toBe("");
+});
+
+test("the words of a 👎 put here leave the screen with the account that put it", async () => {
+  const down = await screen();
+  await down.type("Never came.");
+  await down.press();
+  await down.until(() => down.find("down-words")?.getAttribute("data-state") === "out");
+  expect(down.text()).toContain("Never came.");
+  await down.who(undefined);
+  expect(down.text()).not.toContain("Never came.");
+  await down.who(OTHER);
+  expect(down.text()).not.toContain("Never came.");
+  expect(wallet.sends()).toBe(1);
+});

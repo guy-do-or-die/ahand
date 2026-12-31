@@ -32,9 +32,11 @@ export function setWho(address: Address | undefined): void {
  * Tells `listener` whenever the account that is in changes: logged out, session found gone, or
  * another account in its place. Whatever a tab holds for an account alone (its keys, its open
  * inbox, its words in memory) is let go of there, so "Log out" leaves nothing of it behind.
+ * Returns how to stop, for a screen that goes.
  */
-export function onWhoChange(listener: (left: Address | undefined, now: Address | undefined) => void): void {
+export function onWhoChange(listener: (left: Address | undefined, now: Address | undefined) => void): () => void {
   leavers.add(listener);
+  return () => void leavers.delete(listener);
 }
 
 /** The account that is in now, for code outside a component. */
