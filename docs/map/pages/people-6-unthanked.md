@@ -18,7 +18,7 @@ Before you do much:
 
 If you were let down all the same:
 
-- You can put a [👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the
+- You can [put a 👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the
   hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets
   the thanks?”. It costs you up to 1 % of the reward: the money goes to a fund and doesn't come back.
 - They can still send you a tip from their own money, even after the hand's time is up. Those who passed the hand

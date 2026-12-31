@@ -106,8 +106,8 @@ const ru: Record<string, string> = {
     "**Кто-то из знакомых**: страница сделает тому, кто её открыл, собственную ссылку, чтобы отправить дальше. Открывший может взять долю награды и тогда указывает, куда ей прийти.",
   "**Me**: they write how they can help and choose who gets the thanks, and the reward with them: their own account, or an address in another app or at an exchange that accepts Base.":
     "**Я**: открывший пишет, чем поможет, и выбирает, кого благодарить, а с благодарностью придёт и награда: на его аккаунт или на адрес в другом приложении или на бирже, которая принимает Base.",
-  "They can answer without an account, or name another address, but then they can't put a [👎](people-4-signals.md) later or get a 🙌. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
-    "Ответить можно и без аккаунта или назвав другой адрес, но тогда потом не получится ни поставить [👎](people-4-signals.md), ни получить 🙌. Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
+  "They can answer without an account, or name another address, but then they can't [put a 👎](people-4-signals.md) later or get a 🙌. What a chat shows beside the link depends on [how you raised the hand](people-1-who-sees.md).":
+    "Ответить можно и без аккаунта или назвав другой адрес, но тогда потом не получится ни [поставить 👎](people-4-signals.md), ни получить 🙌. Что покажет чат рядом со ссылкой, зависит от того, [как вы подняли руку](people-1-who-sees.md).",
 
   // How does an answer get back?
   "How does an answer get back?": "Как ответ возвращается?",
@@ -216,8 +216,8 @@ const ru: Record<string, string> = {
   "Look until when the hand is open. After that it can't be thanked, so if you need longer, ask the raiser to keep it open.":
     "Посмотрите, до какого дня рука открыта. Потом поблагодарить по ней уже нельзя, поэтому, если нужно больше времени, попросите поднявшего руку её продлить.",
   "If you were let down all the same:": "Если вас всё-таки подвели:",
-  "You can put a [👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets the thanks?”. It costs you up to 1 % of the reward: the money goes to a fund and doesn't come back.":
-    "В течение 30 дней после того, как поблагодарили другого или вышел срок руки, вы можете поставить поднявшему её [👎](people-4-signals.md), если у руки была награда, вам ответили, а на вопрос «Кого благодарить?» вы выбрали «Меня». Это стоит вам до 1 % награды: деньги уходят в фонд и не возвращаются.",
+  "You can [put a 👎](people-4-signals.md) on the raiser within 30 days after they thanked someone else or the hand's time ran out, if the hand had a reward, they had replied to you, and you had chosen “Me” under “Who gets the thanks?”. It costs you up to 1 % of the reward: the money goes to a fund and doesn't come back.":
+    "В течение 30 дней после того, как поблагодарили другого или вышел срок руки, вы можете [поставить 👎](people-4-signals.md) поднявшему её, если у руки была награда, вам ответили, а на вопрос «Кого благодарить?» вы выбрали «Меня». Это стоит вам до 1 % награды: деньги уходят в фонд и не возвращаются.",
   "They can still send you a tip from their own money, even after the hand's time is up. Those who passed the hand on get their shares of it too.":
     "Поднявший руку и потом, даже когда срок вышел, может дать вам чаевые из своих денег. Те, кто передавал руку, получат из них свои доли.",
   "Longer, written for developers: [what aHand can't promise](../../limits.md).": "Подробнее, для разработчиков, по-английски: [чего aHand не может обещать](../../limits.md).",
