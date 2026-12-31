@@ -53,7 +53,7 @@ views 'The big picture' {
     title 'What do the site functions add?'
     description '''
       Previews, notifications, free sends and counters: four optional functions beside the static app.
-      Money moves without any of them. What each keeps: [What is kept about me?](#kept).
+      Money moves without any of them. [What each of them keeps](#kept).
     '''
     link ../../../view.md 'View server'
     link ../../../notify.md 'Notify'

@@ -17,4 +17,4 @@ With the whole link anyone reads everything, so send it to those you trust with 
 and the account that raised it are open in every mode. An answer is sealed: only the raiser reads it,
 unless it had to go back by hand, as a link.
 
-What stays where, and for how long: [What is kept about me?](people-3-kept.md).
+What stays where, and for how long, is on [a page of its own](people-3-kept.md).
