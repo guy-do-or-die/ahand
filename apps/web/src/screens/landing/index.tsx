@@ -54,20 +54,19 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
   const { id, open, toggle } = useOpenOne("landing-why");
   return (
     <li data-value={idea} data-open={open}>
-      <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={id} onClick={toggle}>
+      <button type="button" className="lp-why__line lp-why__habit" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
         {t(`landing.why.${idea}`)}
       </button>
-      {/* Always in the page, so it can unfold: shut, it is hidden from sight, from the keyboard and
-          from a screen reader alike (`visibility`, in the landing's styles). */}
-      <div id={id} className="lp-why__fold">
-        <div className="lp-why__more">
+      {/* Opened as every part that opens in place is: drawn in under its line and brought into view (ui/open-one.ts). */}
+      {open ? (
+        <div id={id} className="lp-why__more">
           <p className="lp-why__lead">{t(`landing.why.${idea}.more`)}</p>
           {/* The way out to read about the habit itself, named by where it leads. */}
           <a href={WHY_HREF[idea]} target="_blank" rel="noopener noreferrer" className="lp-why__out">
             {t(`landing.why.${idea}.out`)}
           </a>
         </div>
-      </div>
+      ) : null}
     </li>
   );
 }
