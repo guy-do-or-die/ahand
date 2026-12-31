@@ -51,7 +51,7 @@ views 'From raise to thanks' {
     raiser -> ahand.web 'logs in, writes what is needed, sets reward and time'
     ahand.web -> raiser 'asks the account to confirm: only it opens the answers'
     ahand.web -> ahand.contracts.core 'puts the reward in the contract'
-    ahand.web -> raiser 'shows the link to send, and a short one'
+    ahand.web -> raiser 'shows a short link to send, and the long one to keep'
     raiser -> passer 'sends it to someone who may know'
 
     include ahand.web with { title 'The aHand site' }
@@ -90,7 +90,7 @@ views 'From raise to thanks' {
     link ../../../delivery.md 'How answers travel'
 
     helper -> ahand.web 'writes how they can help and sends it'
-    ahand.web -> ahand.contracts.core 'checks the answer would be paid'
+    ahand.web -> ahand.contracts.core 'checks the contract would pay for it, if it is thanked'
     ahand.web -> relays 'sends its first line, sealed for the raiser only'
     relays -> ahand.web 'hands it to the raiser’s page'
     ahand.web -> raiser 'shows it; a notification if asked for'

@@ -72,7 +72,7 @@ const ru: Record<string, string> = {
   "logs in, writes what is needed, sets reward and time": "входит, пишет, что нужно, выбирает награду и срок",
   "asks the account to confirm: only it opens the answers": "просит аккаунт подтвердить: только он откроет ответы",
   "puts the reward in the contract": "кладёт награду в контракт",
-  "shows the link to send, and a short one": "показывает ссылку, которую можно отправить, и короткую",
+  "shows a short link to send, and the long one to keep": "показывает короткую ссылку для отправки и длинную про запас",
   "sends it to someone who may know": "отправляет её тому, кто может знать нужного человека",
 
   // Who can see my hand?
@@ -117,7 +117,7 @@ const ru: Record<string, string> = {
     "Если ни одно реле не отвечает, ответ становится ссылкой, которую передают назад тем же путём: в ней сказано, кто помог, а слов нет. Слова, отправленные рядом с ней, увидит каждый, через кого они пройдут.",
   "How answers travel": "Как ходят ответы",
   "writes how they can help and sends it": "пишет, чем поможет, и отправляет",
-  "checks the answer would be paid": "проверяет, что контракт заплатит за этот ответ",
+  "checks the contract would pay for it, if it is thanked": "проверяет, что контракт заплатит, если скажут спасибо",
   "sends its first line, sealed for the raiser only": "отправляет первую строку: откроет её только поднявший руку",
   "hands it to the raiser’s page": "отдаёт странице поднявшего руку",
   "shows it; a notification if asked for": "показывает; если просили, шлёт уведомление",
