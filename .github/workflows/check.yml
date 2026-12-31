@@ -187,6 +187,28 @@ jobs:
           echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
           git diff --exit-code -- contracts/src/AHandCore.sol
 
+  # The map of the repository (docs/map): its model, the size of every picture, its arrows against the
+  # imports, and what its public page must not hold. LikeC4 comes from docs/map's own lockfile.
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          contracts: "false"
+
+      # LikeC4 needs Node 22.24 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: The map against the tree
+        run: bun tools/map/check.ts
+
   sdk:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
