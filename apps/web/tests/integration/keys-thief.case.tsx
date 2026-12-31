@@ -13,7 +13,7 @@ import { setSignEntropy } from "viem/accounts";
 import { secretsOf } from "../../src/screens/my/session";
 import { tendWord } from "../../src/store/turn";
 
-const { askMoved, changeAccountKeys, latestKeys, ringOf, setSync } = copies;
+const { askMoved, changeAccountKeys, keysChanging, latestKeys, ringOf, setSync } = copies;
 const now = () => Math.floor(Date.now() / 1000);
 const masterAt = async (turn: number) => masterOfText(await me.signMessage({ message: keysText(keys.KEYS_HOST, signed, turn) }), keys.KEYS_HOST, signed, turn);
 const saidAt = async (turn: number) => (await me.signMessage({ message: movedText(keys.KEYS_HOST, signed, turn) })).toLowerCase() as Hex;
@@ -392,6 +392,22 @@ test("a change this device hears of from its own word, while the rest is still b
   not.clear();
   expect(await change).toEqual({ ok: true });
   expect(nowOpen().turn).toBe(2);
+}, 60_000);
+
+test("a change whose window never answered goes with the account: back in, or with another one in, the keys can be changed", async () => {
+  setRelays(relaysUp(2));
+  device("no-answer");
+  await comeIn(true);
+  let opened = false;
+  const silent = { text: () => new Promise(() => void (opened = true)), typed: () => new Promise(() => undefined) } as never;
+  void changeAccountKeys(silent);
+  expect(keysChanging()).toBeDefined();
+  await until("the window", () => opened);
+  device("no-answer");
+  expect(keysChanging()).toBeUndefined();
+  await comeIn(true);
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  expect(keysChanging()).toBeUndefined();
 }, 60_000);
 
 // The last one: a device that went over leaves its word again on whatever relays the next test has.

@@ -781,10 +781,12 @@ export async function askMoved(): Promise<boolean> {
  */
 export function changeAccountKeys(sign: KeysSigner, anyway = false): Promise<ChangeOutcome> {
   // One at a time: a second press, or the control drawn anew while one is under way, waits for that one.
-  changing ??= changeOnce(sign, anyway).finally(() => {
-    changing = undefined;
+  if (changing) return changing;
+  const mine: Promise<ChangeOutcome> = changeOnce(sign, anyway).finally(() => {
+    if (changing === mine) changing = undefined;
   });
-  return changing;
+  changing = mine;
+  return mine;
 }
 
 /** The change under way, if one is: a control drawn while it goes (the person sheet's settings shut and opened again) shows it. */
@@ -906,6 +908,8 @@ function left(raiser: string): void {
   if (!here?.by.endsWith(`:${raiser.toLowerCase()}`)) return;
   here = undefined;
   moved = undefined;
+  // A change it began, whose window may never answer, holds back none begun after.
+  changing = undefined;
   jams.clear();
   closeShelves();
   setState("closed");
