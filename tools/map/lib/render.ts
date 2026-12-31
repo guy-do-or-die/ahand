@@ -531,12 +531,16 @@ class Renderer {
 /** The repository's folders, in the order the table of parts lists them. */
 const FOLDERS = ["apps", "packages", "contracts", "infra", ".github", "tools", "tests", "docs"];
 
+/** The site's own icon, as apps/web/index.html has it. */
+const ICON = "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🙌</text></svg>";
+
 /** The whole document. */
 export function render(model: Export, pages: Page[], config: Config, options: Options): string {
   const body = new Renderer(model, items(model, pages, config), config, options).body();
   return (
     `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(config.title)}</title>\n` +
     `<meta name="description" content="${esc(config.lead)}">\n<meta name="claude:search" content="${esc(config.lead)}">\n` +
+    `<link rel="icon" type="image/svg+xml" href="${ICON}">\n` +
     `<style>\n:root{--scale:${SCALE}}\n${options.fonts}\n${options.css}\n</style>\n</head>\n<body>\n${body}\n<script>\n${options.js.replace(/<\/script/g, "<\\/script")}\n</script>\n</body>\n</html>\n`
   );
 }
