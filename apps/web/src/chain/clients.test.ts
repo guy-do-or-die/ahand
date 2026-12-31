@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import { logWindowOf, LOG_WINDOW } from "@ahand/sdk";
 
@@ -6,7 +6,8 @@ import { base, baseSepolia, mainnet } from "viem/chains";
 
 import { chainConfigOf } from "../config/chains";
 import { pollMsOf } from "../config/schema";
-import { chainOf, publicClientOf } from "./clients";
+import { chainOf, publicClientOf, WATCH_TIMING, watchClientOf } from "./clients";
+import { BlockWatcher, latestTip } from "./watcher";
 
 /**
  * The viem chain a wallet is handed (wallet_addEthereumChain) is viem's own description of the
@@ -69,5 +70,91 @@ describe("pace, polling and the log window", () => {
     expect(logWindowOf(publicClientOf(sepolia))).toBe(200);
     const { logWindow: _, ...unset } = sepolia;
     expect(logWindowOf(publicClientOf(unset))).toBe(LOG_WINDOW);
+  });
+});
+
+/**
+ * Several nodes stand behind one chain, and the first of them is a free public one. Whatever it
+ * does with a request, the page asks it once, goes on to the next and remembers.
+ */
+describe("a node that does not answer", () => {
+  type Answer = { result: unknown } | { error: { code: number; message: string; data?: string } } | { status: number } | "silent";
+  const servers: { stop(force: boolean): unknown }[] = [];
+  afterEach(() => {
+    for (const server of servers.splice(0)) void server.stop(true);
+  });
+
+  /** A node that says `answer` to every method, and the methods it was asked. */
+  function node(answer: (method: string) => Answer | Promise<Answer>) {
+    const asked: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      idleTimeout: 60,
+      fetch: async (request) => {
+        const { id, method } = (await request.json()) as { id: number; method: string };
+        asked.push(method);
+        const said = await answer(method);
+        if (said === "silent") return new Promise<Response>(() => undefined);
+        return "status" in said ? new Response("no", { status: said.status }) : Response.json({ jsonrpc: "2.0", id, ...said });
+      },
+    });
+    servers.push(server);
+    return { url: `http://127.0.0.1:${server.port}`, asked };
+  }
+  const BLOCK = { number: "0x7", hash: `0x${"11".repeat(32)}`, timestamp: "0x1", transactions: [] };
+  const healthy = () => node((method) => ({ result: method === "eth_getBlockByNumber" ? BLOCK : method === "eth_getLogs" ? [] : "0x7" }));
+  const chainOver = (...nodes: { url: string }[]) => chainConfigOf({ id: 8453, rpcUrls: nodes.map(({ url }) => url), local: false });
+  const LOGS = { method: "eth_getLogs", params: [{}] } as never;
+
+  test("the block watcher has the second node's block before it would say the network is away, and what it learnt spares the page's other reads the same wait", async () => {
+    const [silent, second] = [node(() => "silent"), healthy()];
+    const chain = chainOver(silent, second);
+    const watcher = new BlockWatcher(latestTip(watchClientOf(chain)), { intervalMs: 60_000 });
+    await watcher.refresh();
+    expect(watcher.status()).toMatchObject({ offline: false, tip: { number: 7n } });
+    const client = publicClientOf(chain);
+    expect([await client.getGasPrice(), await client.getBlockNumber({ cacheTime: 0 })]).toEqual([7n, 7n]);
+    expect(await client.request(LOGS)).toEqual([] as never);
+    expect(silent.asked).toHaveLength(1);
+  }, 20_000);
+
+  test("a node that turns requests away is asked once too, and is asked again once the others fail", async () => {
+    let up = true;
+    const first = node(() => (up ? { status: 429 } : { result: "0x1" }));
+    const second = node(() => (up ? { result: "0x2" } : { status: 503 }));
+    const client = publicClientOf(chainOver(first, second));
+    expect([await client.getGasPrice(), await client.getGasPrice()]).toEqual([2n, 2n]);
+    expect(first.asked).toHaveLength(1);
+    up = false;
+    expect(await client.getGasPrice()).toBe(1n);
+  });
+
+  test("on a network where every node is slow, the page still has its answer, from the node it turned away from first", async () => {
+    const slow = () => node(async () => (await Bun.sleep(WATCH_TIMING.timeout + 500), { result: "0x7" }));
+    const [first, second, third] = [slow(), slow(), slow()];
+    const client = publicClientOf(chainOver(first, second, third));
+    expect(await client.getGasPrice()).toBe(7n);
+    // The third was not asked, so the answer came before the second one's turn was over.
+    expect([first, second, third].map(({ asked }) => asked.length)).toEqual([1, 1, 0]);
+  }, 60_000);
+
+  test("what the chain refused is an answer: no other node is asked, and the node stays first", async () => {
+    const first = node((method) => (method === "eth_call" ? { error: { code: 3, message: "execution reverted", data: "0x" } } : { result: "0x1" }));
+    const second = healthy();
+    const client = publicClientOf(chainOver(first, second));
+    await expect(client.call({ to: `0x${"22".repeat(20)}` })).rejects.toThrow(/revert/);
+    expect(await client.getGasPrice()).toBe(1n);
+    expect(second.asked).toEqual([]);
+  });
+
+  test("logs have longer than the other reads, and a node that gives none stays first for the rest", async () => {
+    const first = node((method) => (method === "eth_getLogs" ? { status: 429 } : { result: "0x1" }));
+    const slow = node(async () => (await Bun.sleep(400), { result: [] }));
+    const client = publicClientOf(chainOver(first, slow), { timeout: 100, retryCount: 0 });
+    expect(await client.request(LOGS)).toEqual([] as never);
+    expect(await client.request(LOGS)).toEqual([] as never);
+    expect(first.asked).toEqual(["eth_getLogs"]);
+    expect(await client.getGasPrice()).toBe(1n);
   });
 });

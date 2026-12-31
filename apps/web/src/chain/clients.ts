@@ -1,9 +1,10 @@
 import { setLogWindow } from "@ahand/sdk";
-import { createPublicClient, defineChain, fallback, http, type Chain, type PublicClient, type Transport } from "viem";
+import { createPublicClient, createTransport, defineChain, http, shouldThrow, type Chain, type PublicClient, type Transport } from "viem";
 
 import { knownChain } from "../config/chains";
 import { pollMsOf, type ChainConfig } from "../config/schema";
 import { ccipReadIsHere } from "./ccip";
+import { isNetworkError } from "./errors";
 
 /**
  * One viem chain and one public client per configured chain. Pure: the
@@ -30,18 +31,116 @@ export interface TransportTiming {
 }
 
 /**
- * The block watcher's timing: one read of the latest block gets 4 s and one retry.
- * With viem's defaults (10 s, three retries) an RPC that hangs was noticed only after about 40 s,
- * and the Hand view went on saying "open" all that time.
+ * The block watcher's timing: one read of the latest block gets 4 s of a node and, when no node
+ * answered, one retry. It is under the watcher's own patience (watcher.ts READ_TIMEOUT_MS), so the
+ * second node is asked before the watcher gives up. With viem's defaults (10 s, three retries) an
+ * RPC that hangs was noticed only after about 40 s, and the Hand view went on saying "open" all
+ * that time.
  */
 export const WATCH_TIMING: Required<TransportTiming> = { timeout: 4_000, retryCount: 1 };
 
-/** The RPC transport: the first URL, the others as fallbacks in order. */
+/** How long one of several nodes has for the logs: a node scans many blocks for them, and not every public node gives them, so there are fewer to turn to. */
+export const LOGS_TIMEOUT_MS = 10_000;
+
+/** A chain's nodes, each list in the order they are asked now: for the logs, and for everything else. */
+interface Nodes {
+  reads: string[];
+  logs: string[];
+}
+
+/** One memory for all the clients of a chain: what the block watcher learnt of a node, a read before a send does not learn again. */
+const nodesOfChain = new WeakMap<ChainConfig, Nodes>();
+
+function nodesOf(chain: ChainConfig): Nodes {
+  const nodes = nodesOfChain.get(chain) ?? { reads: [...chain.rpcUrls], logs: [...chain.rpcUrls] };
+  nodesOfChain.set(chain, nodes);
+  return nodes;
+}
+
+const behind = (list: string[], url: string) => void list.push(...list.splice(list.indexOf(url), 1));
+
+/**
+ * Asks `urls` in turn. The next one is asked once the last one failed or has said nothing for
+ * `turnMs`, and an earlier one may still answer then: whoever does so first is taken. `passed` is
+ * told of each one that lost its turn, with the error or with none for silence.
+ */
+function askInTurn<T>(urls: readonly string[], turnMs: number, ask: (url: string) => Promise<T>, passed: (url: string, error?: unknown) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const left = [...urls];
+    let waiting = 0;
+    let done = false;
+    const next = () => {
+      const url = left.shift();
+      if (url === undefined) return;
+      waiting += 1;
+      let turn = true;
+      const goOn = (error?: unknown) => {
+        clearTimeout(timer);
+        if (done || !turn) return;
+        turn = false;
+        passed(url, error);
+        next();
+      };
+      const timer = setTimeout(() => goOn(), turnMs);
+      const end = (settle: () => void) => {
+        done = true;
+        clearTimeout(timer);
+        settle();
+      };
+      ask(url).then(
+        (answer) => end(() => resolve(answer)),
+        (error: Error) => {
+          if (shouldThrow(error)) return end(() => reject(error));
+          goOn(error);
+          waiting -= 1;
+          if (waiting === 0) end(() => reject(error));
+        },
+      );
+    };
+    next();
+  });
+}
+
+/**
+ * The RPC transport: the configured nodes in order, each asked once, and the next one after a
+ * short while, so one that takes a request and never answers does not hold the page. One that is
+ * only slow may still answer after its turn. A node that did not answer in its turn, or turned the
+ * request away, goes behind the others until they fail too: its silence is waited for once, not at
+ * every step. A node that only refuses the logs stays where it is for the rest. What the chain
+ * itself refused (a call that reverts) is an answer, and no other node is asked.
+ */
 export function transportOf(chain: ChainConfig, timing: TransportTiming = {}): Transport {
   const [first, ...rest] = chain.rpcUrls;
   if (!first) throw new Error("a chain needs at least one RPC URL");
-  const one = (url: string) => http(url, timing);
-  return rest.length === 0 ? one(first) : fallback([one(first), ...rest.map(one)], timing.retryCount === undefined ? {} : { retryCount: timing.retryCount });
+  if (rest.length === 0) return http(first, timing);
+  const { timeout, retryCount } = timing;
+  const nodes = nodesOf(chain);
+  return ({ chain: viemChain }) => {
+    const once = (url: string, limit?: number) => http(url, { timeout: limit, retryCount: 0 })({ chain: viemChain }).request;
+    const read = new Map(chain.rpcUrls.map((url) => [url, once(url, timeout)]));
+    const logs = new Map(chain.rpcUrls.map((url) => [url, once(url, LOGS_TIMEOUT_MS)]));
+    return createTransport({
+      key: "nodes",
+      name: "RPC nodes",
+      type: "nodes",
+      retryCount,
+      timeout,
+      request(asked, options) {
+        const forLogs = asked.method === "eth_getLogs";
+        const [list, ask, turnMs] = forLogs ? [nodes.logs, logs, LOGS_TIMEOUT_MS] : [nodes.reads, read, timeout ?? WATCH_TIMING.timeout];
+        return askInTurn(
+          list,
+          turnMs,
+          (url) => ask.get(url)!(asked, options) as Promise<never>,
+          (url, error) => {
+            if (error !== undefined && !isNetworkError(error)) return;
+            behind(nodes.logs, url);
+            if (!forLogs) behind(nodes.reads, url);
+          },
+        );
+      },
+    });
+  };
 }
 
 /**
