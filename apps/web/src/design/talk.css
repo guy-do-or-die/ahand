@@ -596,7 +596,11 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum__words > span {
   display: block;
 }
-.ah-sum--press[aria-expanded="true"] .ah-ring__disc {
+/* Inside its ring the tone of a disc, which says it is pressed as a disc is; deeper while its line stands under the row. */
+.ah-sum--press .ah-ring__edge {
+  fill: var(--sunken);
+}
+.ah-sum--press[aria-expanded="true"] .ah-ring__edge {
   fill: var(--ink-a16);
 }
 .ah-sum--press:focus-visible {
