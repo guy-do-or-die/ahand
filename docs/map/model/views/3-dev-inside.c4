@@ -2,7 +2,7 @@
 views 'Inside the parts' {
   view dev-web of ahand.web {
     #dev #components
-    title 'How does the app act on a hand?'
+    title 'How does a press reach Core?'
     description '''
       Screens read the chain and send actions through one sending path, which keeps each intent on the
       device before asking the account.
