@@ -39,7 +39,7 @@ export interface ShareProps {
   chainId: number;
   txHash?: string;
   blockNumber?: bigint;
-  /** For an account that repeats, after a reload: rebuild the link with one confirmation. */
+  /** No link on the screen (after a reload, or it could not be written): it is written again, with one confirmation for an account that repeats, else from the locked copy. */
   onShow?: () => void;
   showing?: boolean;
   /** Why the link did not come after `onShow`, said over its button (ui/Sectioned.tsx `Go`). */
@@ -58,7 +58,8 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const [ticked, setTicked] = useState(false);
   const [gone, setGone] = useState(false);
   const [dropFailed, setDropFailed] = useState(false);
-  const mustSave = locked && !gone;
+  // With no link on the screen there is nothing to save yet: the locked copy waits, and the ways on are open.
+  const mustSave = locked && written !== undefined && !gone;
   const now = useNow(chainId);
   // The short link of the written address, made once it is on screen (short-view.tsx): open for a public Hand.
   const short = useShort(written?.address ?? "", up.record.mode === "public");
@@ -168,7 +169,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         </div>
       ) : onShow ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="ah-label m-0">{t("raise.show.why")}</p>
+          <p className="ah-label m-0">{t(locked ? "my.link.lockedHere" : "raise.show.why")}</p>
           <Go pinned={false} said={why}>
             <QuietButton className="self-start" data-testid={`${TID.raise.copy}-show`} disabled={showing} onClick={onShow}>
               {t("raise.show")}

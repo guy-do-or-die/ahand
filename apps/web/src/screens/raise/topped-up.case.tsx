@@ -13,7 +13,8 @@ import { testChain, testWallet, type TestChain, type TxIn } from "../../wallet/t
 /**
  * /raise inside a Farcaster phone app, a Hand with no reward: aHand puts the ether on the address and the
  * client's own wallet sends (wallet/topup.ts). What becomes of it when the ether came and the send was
- * lost, or the page was closed between the two. The screen, the sending engine and the device's store
+ * lost, or the page was closed between the two; and what the screen says of a Hand that went up when
+ * its link could not be written. The screen, the sending engine and the device's store
  * are the real ones, over a chain in memory (wallet/testchain.ts); the client, its account and the
  * sponsor server are played. Run by topped-up.test.ts in a process of its own: the played modules
  * would stand for other files too.
@@ -42,6 +43,13 @@ let wallet: ReturnType<typeof testWallet>;
 /** Whether the client's wallet answers with an error and sends nothing. */
 let loses = false;
 
+/** Whether no link opens here, as if the writing of one were broken. */
+let noLinks = false;
+const sdk = { ...(await import("@ahand/sdk")) };
+mock.module("@ahand/sdk", () => ({
+  ...sdk,
+  openAddress: (...args: Parameters<typeof sdk.openAddress>) => (noLinks ? Promise.reject(new Error("no link opens here")) : sdk.openAddress(...args)),
+}));
 const hooks = await import("../../chain/hooks");
 mock.module("../../chain/hooks", () => ({
   ...hooks,
@@ -87,6 +95,7 @@ beforeEach(async () => {
   asked = [];
   answers = true;
   loses = false;
+  noLinks = false;
   forgetFree();
   setByClient(true);
   setWho(RAISER);
@@ -163,6 +172,7 @@ async function open() {
       await until(() => find("raise-stop-waiting") !== null);
       await click(find("raise-stop-waiting")!);
     },
+    showLink: () => click(find("raise-copy-show")!),
     close: () => act(async () => (root.unmount(), box.remove())),
   };
 }
@@ -230,4 +240,33 @@ test("the page closed after the ether was sent and before the wallet was asked: 
   expect(wallet.sends()).toBe(1);
   expect(asked).toHaveLength(2);
   await again.close();
+});
+
+/** Last, for it leaves its Hand on the tab's history entry. */
+test("the Hand is up and its link can't be written: the screen says it is up and offers the link, says so when it fails again, and shows it once it can. Nothing is sent twice", async () => {
+  noLinks = true;
+  const page = await open();
+  await page.write();
+  await page.raise();
+  await page.until(() => page.find("raise-up") !== null);
+  expect(page.find("raise-up")!.dataset.handId).toBe("12");
+  expect(page.find("raise-steps")).toBeNull();
+  expect(page.find("raise-copy")).toBeNull();
+  // Nothing to save yet, so nothing holds the person here.
+  expect((page.find("raise-own") as HTMLButtonElement).disabled).toBe(false);
+
+  await page.showLink();
+  await page.until(() => page.find("raise-error") !== null);
+  expect(page.find("raise-error")!.dataset.value).toBe("my.other.failed");
+  expect((page.find("raise-copy-show") as HTMLButtonElement).disabled).toBe(false);
+
+  noLinks = false;
+  await page.showLink();
+  await page.until(() => page.find("raise-copy") !== null);
+  expect(page.find("raise-error")).toBeNull();
+  expect(page.find("raise-saved-tick")).not.toBeNull();
+  expect((page.find("raise-own") as HTMLButtonElement).disabled).toBe(true);
+  expect(wallet.sends()).toBe(1);
+  expect(await hands()).toEqual([["up", 0]]);
+  await page.close();
 });

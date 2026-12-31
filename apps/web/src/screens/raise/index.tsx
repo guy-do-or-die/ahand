@@ -447,17 +447,19 @@ export default function RaiseScreen() {
   const showLink = async (up: Up) => {
     setShowing(true);
     setProblem(undefined);
-    const raiser = await ensureWallet();
+    // The locked copy opens with nobody in.
+    const raiser = up.locked ? up.raised.hand.raiser : await ensureWallet();
     if (!raiser) {
       setShowing(false);
       setPhase({ kind: "up", up });
       return;
     }
     setPhase({ kind: "up", up });
-    const outcome = await rebuild(up, ctx, { raiser, signKeys: signer.sign, onStep: () => undefined });
+    const failed: Outcome = { ok: false, problem: { id: "my.other.failed" } };
+    const outcome = await rebuild(up, ctx, { raiser, signKeys: signer.sign, onStep: () => undefined }).catch(() => failed);
     setShowing(false);
-    if (outcome.ok) setPhase({ kind: "up", up: outcome.up });
-    else setProblem(outcome.problem);
+    if (outcome.ok && outcome.up.written) setPhase({ kind: "up", up: outcome.up });
+    else setProblem((outcome.ok ? failed : outcome).problem);
   };
 
   /* ── what the swipe would send, tried and priced before anything is sent ── */
@@ -485,7 +487,7 @@ export default function RaiseScreen() {
           chainId={config.chain.id}
           {...(tx.state.hash ? { txHash: tx.state.hash } : phase.up.record.txHash ? { txHash: phase.up.record.txHash } : {})}
           {...(tx.state.result?.ok ? { blockNumber: tx.state.result.receipt.blockNumber } : {})}
-          {...(!phase.up.written && !phase.up.locked ? { onShow: () => void showLink(phase.up), showing, ...(problem ? { why: <Band problem={problem} sentence={sentence(problem)} /> } : {}) } : {})}
+          {...(!phase.up.written ? { onShow: () => void showLink(phase.up), showing, ...(problem ? { why: <Band problem={problem} sentence={sentence(problem)} /> } : {}) } : {})}
           onAgain={() => {
             // A new entry for the new raise: Back from it returns to this hand, not to nothing.
             navigate("/raise");
@@ -507,7 +509,7 @@ export default function RaiseScreen() {
             />
           )}
         />
-        {problem && (phase.up.written || phase.up.locked) ? <Band problem={problem} sentence={sentence(problem)} /> : null}
+        {problem && phase.up.written ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
       </Frame>
     );

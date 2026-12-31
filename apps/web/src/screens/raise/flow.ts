@@ -125,7 +125,7 @@ export function problemOfWeight(weighed: Weighed): Problem | undefined {
 export interface Up {
   record: RaiseRecord;
   raised: Raised;
-  /** The link, when this tab holds the seed (or the locked copy opened); undefined until rebuilt. */
+  /** The link, when this tab holds the seed (or the locked copy opened) and it could be written; undefined until rebuilt. */
   written?: Written;
   /** The seed waits in the locked copy until the raiser ticks "I saved the link". */
   locked: boolean;
@@ -244,6 +244,12 @@ async function markDropped(record: HandRecord): Promise<HandRecord> {
 async function keepSeed(record: HandRecord, seed: Hex): Promise<void> {
   if (record.inboxSecret === undefined || (await openSeed(record.intent).catch(() => undefined))) return;
   await lockSeed(record.intent, seed).catch(() => undefined);
+}
+
+/** The record of a raise that has left, and its locked copy with it. */
+async function keepSent(record: HandRecord, seed: Hex | undefined): Promise<void> {
+  await put("hands", record).catch(() => undefined);
+  if (seed) await keepSeed(record, seed);
 }
 
 /** The probe of a raise's own effect: a `Raised` by this raiser with this root key and dataHash. */
@@ -516,8 +522,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       record = { ...record, status: "sent", ...(batchId ? { batchId } : {}), ...(intent.hash ? { txHash: intent.hash } : {}) };
       // Kept before anything is waited for. If the device refuses the write now, this tab still
       // follows the raise to its receipt; only a reload would lose sight of it.
-      await put("hands", record).catch(() => undefined);
-      await keepSeed(record, seed);
+      await keepSent(record, seed);
       ports.onSent(record);
     },
   });
@@ -593,13 +598,30 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     }
   }
 
-  const up = await landed(record, result.receipt, ctx, { seed, described, listSecrets });
+  // A receipt this raise's Hand cannot be read from ends nothing: the raise is on its record, and a reload reads it anew.
+  const up = await landed(record, result.receipt, ctx, { seed, described, listSecrets }).catch((): Outcome => ({ ok: false, problem: { id: "raise.error.lostSight", pending: true }, record }));
   // Inside a Farcaster client the raiser may be told of an answer: the client is asked once to add the app.
   if (up.ok) void watchKey("raiser", secret, { ask: true });
   return up;
 }
 
-/** The receipt is in: the Hand from its own `Raised` log, checked against what was sent, and its link. */
+/**
+ * A Hand's first link, or nothing when it cannot be written now, whatever the reason: the Hand is
+ * in the contract with its reward all the same, so its screen says so and offers the link again.
+ */
+async function linkOf(ctx: RaiseContext, raised: Raised, seed: Hex, described: Described): Promise<{ written?: Written }> {
+  try {
+    return { written: await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed, described, options: ctx.options }) };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The receipt is in: the Hand from its own `Raised` log, checked against what was sent, and its
+ * link. The record says "up" only after that: a tab reloaded meanwhile finds the raise still on
+ * its way, follows it and shows its Hand, and does not open on an empty form.
+ */
 async function landed(
   sent: RaiseRecord,
   receipt: { logs: Parameters<typeof raisedIn>[0]["logs"]; transactionHash?: Hex },
@@ -623,11 +645,10 @@ async function landed(
     hand: handKey(ctx.chainId, ctx.core, raised.hand.handId),
     ...(txHash ? { txHash } : {}),
   };
-  await put("hands", record).catch(() => undefined);
-  if (made) await keepSeed(record, made.seed);
+  const link = made ? await linkOf(ctx, raised, made.seed, made.described) : {};
+  await keepSent(record, made?.seed);
   const locked = record.inboxSecret !== undefined;
-  const written = made ? await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed: made.seed, described: made.described, options: ctx.options }) : undefined;
-  return { ok: true, up: { record, raised, ...(written ? { written } : {}), locked, ...(written && made && Object.keys(made.listSecrets).length > 0 ? { listSecrets: made.listSecrets } : {}) } };
+  return { ok: true, up: { record, raised, ...link, locked, ...(made && Object.keys(made.listSecrets).length > 0 ? { listSecrets: made.listSecrets } : {}) } };
 }
 
 /* ─────────────────────────────────────────── after a reload ── */
@@ -811,12 +832,18 @@ async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseConte
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }
-  const written = await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed, described, options: ctx.options });
-  return { ok: true, up: { record, raised, written, locked: true } };
+  return { ok: true, up: { record, raised, ...(await linkOf(ctx, raised, seed, described)), locked: true } };
 }
 
-/** For an account that repeats: the link of a raised Hand, rebuilt after its keys confirmation. */
+/**
+ * The link of a raised Hand once more: from the locked copy where there is one, else, for an
+ * account that repeats, rebuilt after its keys confirmation. Without `written` it did not come.
+ */
 export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep">): Promise<Outcome> {
+  if (up.locked) {
+    const again = await fromLockedCopy(up.record, up.raised, ctx);
+    return again.ok ? { ok: true, up: { ...up, ...again.up } } : again;
+  }
   const keys = await keysOf(ctx, ports, false);
   if (!keys.ok) return keys;
   const master = keys.session && masterFor(keys.session, up.record);
@@ -831,8 +858,7 @@ export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "rai
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }
-  const written = await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed, described, options: ctx.options });
-  return { ok: true, up: { ...up, record, written } };
+  return { ok: true, up: { ...up, record, ...(await linkOf(ctx, raised, seed, described)) } };
 }
 
 /** "I saved the link": the locked copy is deleted. */

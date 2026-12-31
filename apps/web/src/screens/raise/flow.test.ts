@@ -10,7 +10,7 @@ import { ANVIL_KEYS, startChain, type Chain } from "../../../../../packages/sdk/
 import { all, bookOf, closeDb, configureDb, lockedIntents, openSeed } from "../../store/db";
 import { DROP_BLOCKS } from "../../chain/finality";
 import { resume, sendCalls, type SendEnv, type SignedInWallet } from "../../wallet/send";
-import { raise, resumeRaise, stopWaiting, unfinished, type Draft, type Ports, type RaiseContext, type RaiseRecord } from "./flow";
+import { raise, rebuild, resumeRaise, stopWaiting, unfinished, type Draft, type Ports, type RaiseContext, type RaiseRecord } from "./flow";
 
 /**
  * The raise flow with a wallet that takes [approve, raise] as one EIP-5792 batch, on a real anvil,
@@ -433,6 +433,76 @@ describe("a batch that never reached the wallet's hands", () => {
     const [kept] = (await all("hands")) as RaiseRecord[];
     expect(kept).toMatchObject({ status: "up", batchId: `0x${"1".padStart(64, "0")}` });
     expect(kept!.txHash).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+});
+
+describe("the Hand is in the contract, and then something breaks", () => {
+  /** A place no link can be written for, whatever the reason would be in a browser. */
+  const NOWHERE = "not an address";
+
+  test.each([
+    ["repeats", true, ANVIL_KEYS[6]!],
+    ["differs", false, ANVIL_KEYS[7]!],
+  ] as const)("its link can't be written, for an account whose confirmation %s: the Hand is up all the same, and its link is written when asked again", async (_name, repeats, key) => {
+    const double = batchingWallet(key);
+    const count = await handsCount();
+    const ports = portsOf(double, { repeats });
+    const outcome = await raise({ ...draft(`Up with no link, ${repeats}`, 0n), mode: "public" }, { ...ctx, site: NOWHERE, lists: ["nostr"] as never }, ports);
+    if (!outcome.ok) throw new Error(`not raised: ${outcome.problem.id}`);
+    expect(outcome.up.written).toBeUndefined();
+    expect(outcome.up.locked).toBe(!repeats);
+    expect((await all("hands")).map(({ status, handId }) => [status, handId])).toEqual([["up", (count + 1n).toString()]]);
+
+    // Asked again while it still can't be written: no link, and nothing lost.
+    const still = await rebuild(outcome.up, { ...ctx, site: NOWHERE }, ports);
+    expect(still.ok && still.up.written).toBeUndefined();
+    // After a reload an account whose confirmations differ comes back to the same screen.
+    if (!repeats) {
+      const reopened = await resumeRaise((await unfinished(ctx))!, { ...ctx, site: NOWHERE }, () => Promise.reject(new Error("an up hand needs no look")));
+      expect(reopened).toMatchObject({ ok: true, up: { locked: true } });
+    }
+
+    const again = await rebuild(outcome.up, ctx, ports);
+    if (!again.ok) throw new Error(`no link: ${again.problem.id}`);
+    expect(again.up.written?.description).toMatchObject({ status: "attached", title: `Up with no link, ${repeats}` });
+    // The keys that offer a public Hand to the open lists are still there for its link.
+    expect(Object.keys(again.up.listSecrets ?? {})).toEqual(["nostr"]);
+    expect(await handsCount()).toBe(count + 1n);
+  });
+
+  test("its receipt comes without the contract's record: the raise is still on its way for this device, and the next look finds the Hand", async () => {
+    const double = batchingWallet(ANVIL_KEYS[8]!);
+    const count = await handsCount();
+    const ports = portsOf(double, { repeats: true });
+    const outcome = await raise(draft("A receipt cut short", 0n), ctx, {
+      ...ports,
+      send: async (calls, options) => {
+        const result = await ports.send(calls, options);
+        return result.ok ? { ...result, receipt: { ...result.receipt, logs: [] } } : result;
+      },
+    });
+    expect(outcome).toMatchObject({ ok: false, problem: { id: "raise.error.lostSight", pending: true }, record: { status: "sent" } });
+    const found = await resumeRaise((await unfinished(ctx))!, ctx, (intent, options) => resume(env(), intent, options), double.address);
+    expect(found.ok && found.up.raised.hand.handId).toBe(count + 1n);
+    expect(await handsCount()).toBe(count + 1n);
+  });
+
+  test("the record says the Hand is up only once its link is written: a tab reloaded before that follows the raise, and never opens on an empty form", async () => {
+    const double = batchingWallet(ANVIL_KEYS[9]!);
+    let left = false;
+    const seen: Promise<unknown>[] = [];
+    const ports = portsOf(double, { repeats: true });
+    const watched: RaiseContext = {
+      ...ctx,
+      get site() {
+        if (left) seen.push(unfinished(ctx).then((record) => record?.status));
+        return ctx.site;
+      },
+    };
+    const outcome = await raise(draft("Reloaded while its link is written", 0n), watched, { ...ports, onSent: () => (left = true) });
+    expect(outcome.ok && outcome.up.written).toBeDefined();
+    expect(await Promise.all(seen)).toEqual(["sent"]);
+    expect(await all("hands")).toMatchObject([{ status: "up" }]);
   });
 });
 
