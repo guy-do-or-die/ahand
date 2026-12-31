@@ -7,7 +7,7 @@ after: stores
 ---
 
 The files for each kind of change, and the check to run after it. Before a push `bun run check` runs all of
-them but the browser suites, `show` and this map's own check.
+them but the browser suites, `show`, the contracts' tests on a copy of Base and this map's own check.
 
 After any change to the app also run `bun apps/web/deploy.ts write` and commit what it writes: the exit page's
 hash in `vercel.json` moves with it, and without that `test:web` fails and Vercel does not build.

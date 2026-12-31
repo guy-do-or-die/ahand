@@ -73,7 +73,8 @@ views 'Run, ship and watch' {
       the counters and Handy are not watched.
 
       The test site is looked at the same way, with issues of its own. Once a day the watcher counts the day
-      before and, if it was given a key for that, plays a whole round on the test site.
+      before on Base and, if it was given a key for that, plays a whole round on the test network: through the
+      SDK and the relays, not the screens.
     '''
     link ../../../watch.md 'What it checks'
 
