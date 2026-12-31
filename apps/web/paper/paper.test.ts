@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { CONTENT, contentModule, DOCS, figureNames, LANGS, PUBLIC } from "./build";
@@ -41,6 +41,11 @@ describe("whitepaper: what the site serves is what the Markdown says", () => {
       expect(existsSync(file), file).toBe(true);
       expect(readFileSync(file).subarray(0, 5).toString(), file).toBe("%PDF-");
     }
+  });
+
+  test("no PDF of an earlier version is served beside it", () => {
+    const now = LANGS.map((lang) => pdfName(readFront(source(lang)).meta.version, lang));
+    expect(readdirSync(PUBLIC).filter((name) => name.endsWith(".pdf")).sort()).toEqual(now.sort());
   });
 });
 
