@@ -68,6 +68,7 @@ export default function CareScreen({ params }: ScreenProps) {
   const wallet = useWallet();
   const cap = useCap();
   const read = useHand(known ? CORE : undefined, known ? handId : undefined);
+  const { offline } = useChainStatus();
   const view = read.data?.coreHand;
   const state = read.data?.state;
   const decimals = useDecimals(view?.token);
@@ -92,7 +93,7 @@ export default function CareScreen({ params }: ScreenProps) {
     return (
       <Frame>
         <Title id={handId} mine={raisedHere} />
-        {read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("care.loading")}</Loading>}
+        {read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading holds={read.loading && !offline}>{t("care.loading")}</Loading>}
       </Frame>
     );
   }

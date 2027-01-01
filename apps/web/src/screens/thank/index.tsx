@@ -30,11 +30,22 @@ export default function ThankScreen() {
   return <ThankPage />;
 }
 
+/**
+ * A give address handed over by /my or pasted on the landing; one that arrived in this tab's own
+ * address is taken only when it is a give link (a hand's link opens on the hand view).
+ */
+function handedOver(): string | undefined {
+  const held = openedLink();
+  if (!held || (held.via === "address" && !isGiveFragment(held.fragment))) return undefined;
+  return addressOf(held) || undefined;
+}
+
 /** The screen itself: a thank, or with `tip` a tip from the tipper's own money (/tip). */
 export function ThankPage({ tip = false }: { tip?: boolean }) {
   useLang(); // re-render on a language switch
   const [text, setText] = useState("");
-  const [checking, setChecking] = useState<string | undefined>(undefined);
+  // One handed over is being checked from the first draw on: the field to paste into is not drawn for it.
+  const [checking, setChecking] = useState<string | undefined>(handedOver);
   const [result, setResult] = useState<CheckResult | undefined>(undefined);
   const run = useRef(0);
 
@@ -50,13 +61,8 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
     setResult(answer);
   }, [tip]);
 
-  // A give address handed over by /my or pasted on the landing; one that arrived in this tab's
-  // own address is taken only when it is a give link (a hand's link opens on the hand view).
   useEffect(() => {
-    const held = openedLink();
-    if (!held) return;
-    if (held.via === "address" && !isGiveFragment(held.fragment)) return;
-    const address = addressOf(held);
+    const address = handedOver();
     if (!address) return;
     setText(address);
     void check(address);
@@ -116,7 +122,7 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
             ) : null}
 
             {checking ? (
-              <Loading data-testid={TID.thank.checking}>{t("thank.checking")}</Loading>
+              <Loading holds data-testid={TID.thank.checking}>{t("thank.checking")}</Loading>
             ) : null}
 
             {result && !result.ok && result.failure.refused ? (

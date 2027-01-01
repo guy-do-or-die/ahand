@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { config, TESTNET } from "../config";
 import { t } from "../i18n";
@@ -262,6 +262,24 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
     }
     main.current?.focus({ preventScroll: true });
   }, [path]);
+  // The footer waits only for a screen on its way in. Once the screen has stood at its own height the
+  // footer is in its place, and a later read there (an account that comes in) does not move it off.
+  useLayoutEffect(() => {
+    const at = main.current!;
+    at.dataset.arriving = "";
+    const look = () => {
+      if (at.querySelector("[data-holds]")) return;
+      delete at.dataset.arriving;
+      watch.disconnect();
+    };
+    const watch = new MutationObserver(look);
+    watch.observe(at, { subtree: true, childList: true, attributeFilter: ["data-holds"] });
+    const drawn = requestAnimationFrame(look);
+    return () => {
+      cancelAnimationFrame(drawn);
+      watch.disconnect();
+    };
+  }, [path]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
@@ -273,9 +291,9 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
         {t("common.skip")}
       </button>
       <Header />
-      <main ref={main} id="main" tabIndex={-1} data-testid={TID.shell.main} className="flex-1 outline-none">
-        {/* While a screen's code is on its way it takes the window's height: a footer drawn in view would be pushed off by the screen the next moment, from under a press. */}
-        <Suspense fallback={<Loading className="min-h-dvh px-6 py-12 md:px-10">{t("common.loading")}</Loading>}>{children}</Suspense>
+      <main ref={main} id="main" tabIndex={-1} data-testid={TID.shell.main} className="flex-1 outline-none data-arriving:has-data-holds:min-h-dvh">
+        {/* While a screen's code, or what the screen is for, is on its way (`data-holds`), this takes the window's height: a footer drawn in view would be pushed off by the screen the next moment, from under a press. */}
+        <Suspense fallback={<Loading holds className="px-6 py-12 md:px-10">{t("common.loading")}</Loading>}>{children}</Suspense>
       </main>
       <Footer />
       <PersonHost />

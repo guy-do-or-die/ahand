@@ -99,7 +99,7 @@ export function Closed({ core, handId, raiser, state, decimals, listed = true, r
             <RefundWaits raiser={raiser} />
           </p>
         ) : null}
-        {receipt.status === "reading" ? <Loading>{t("hand.receipt.reading")}</Loading> : null}
+        {receipt.status === "reading" ? <Loading holds>{t("hand.receipt.reading")}</Loading> : null}
         {receipt.status === "read" ? (
           <>
             <ReceiptTable rows={receipt.rows} {...(route ? { people: receiptPeople(receipt.rows, route.shakes, route.hands) } : {})} decimals={decimals} listed={listed} />

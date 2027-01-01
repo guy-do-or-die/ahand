@@ -470,7 +470,7 @@ function ProofScreenBody({ params }: ScreenProps) {
       </header>
 
       {load.phase === "reading" ? (
-        <Loading>{t("proof.loading")}</Loading>
+        <Loading holds>{t("proof.loading")}</Loading>
       ) : null}
 
       {load.phase === "bad" ? (

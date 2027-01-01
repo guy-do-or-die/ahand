@@ -65,7 +65,7 @@ export default function MyList() {
           ))}
         </ul>
       ) : !loaded || (account && whole === undefined) ? (
-        <Loading>{t("common.loading")}</Loading>
+        <Loading holds>{t("common.loading")}</Loading>
       ) : (
         <div className="flex flex-col items-start gap-3" data-testid={TID.my.empty}>
           <p className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold tracking-[-0.02em]">{t(whole ? "my.empty.account" : "my.empty")}</p>

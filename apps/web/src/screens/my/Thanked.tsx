@@ -36,7 +36,8 @@ export function ThankedReceipt({ core, handId, closedAt, decimals, listed, giveL
     };
   }, [rows, links, handId]);
   const hands = useRouteHands(opened, mode);
-  if (!rows) return null;
+  // Nothing is said of it before it comes, and the footer waits for it below the window (shell/Shell.tsx).
+  if (!rows) return receipt.status === "reading" ? <span hidden data-holds="" /> : null;
   return (
     <div className="mt-4" data-testid={TID.my.receipt}>
       <ReceiptTable rows={rows} {...(opened ? { people: receiptPeople(rows, opened.signedShakes, hands) } : {})} decimals={decimals} listed={listed} />

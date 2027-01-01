@@ -103,7 +103,7 @@ function Hands() {
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("hands.lead")}</p>
       </header>
       {shown.status === "loading" ? (
-        <Loading>{t("common.loading")}</Loading>
+        <Loading holds>{t("common.loading")}</Loading>
       ) : shown.status === "failed" ? (
         <div className="flex flex-col items-start gap-3" data-testid={TID.hands.failed}>
           <ErrorBand what={t("hands.failed")} />

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 import { isListed, otherNetwork, useDecimals } from "../hand/useHeld";
 
-import { CLIENTS, clientOf, useHand, useNow } from "../../chain";
+import { CLIENTS, clientOf, useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
@@ -91,7 +91,7 @@ function LinkPrint() {
       {!held ? (
         <Paste />
       ) : prepared.status === "checking" ? (
-        <Loading>{t("print.checking")}</Loading>
+        <Loading holds>{t("print.checking")}</Loading>
       ) : prepared.status === "failed" ? (
         <ErrorBand what={t(prepared.id)} />
       ) : prepared.status === "refused" ? (
@@ -307,6 +307,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
   const known = chainId === config.chain.id;
   const question = useQuestion(chainId, handId);
   const read = useHand(known ? CORE : undefined, known ? handId : undefined);
+  const { offline } = useChainStatus();
   const view = read.data?.coreHand;
   const state = read.data?.state;
   const decimals = useDecimals(view?.token);
@@ -336,7 +337,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
       {!known ? (
         <ErrorBand what={t("print.receipt.unknown")} />
       ) : !view || decimals === undefined ? (
-        read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("print.checking")}</Loading>
+        read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading holds={read.loading && !offline}>{t("print.checking")}</Loading>
       ) : state !== "thanked" && state !== "refunded" ? (
         <p className="ah-label m-0">{state === "missing" ? t("core.NotRaised") : t("print.receipt.open")}</p>
       ) : (

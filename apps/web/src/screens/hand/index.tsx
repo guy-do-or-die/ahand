@@ -128,10 +128,10 @@ function OpenShortView({ openKey, path, listed }: { openKey: Uint8Array; path: s
   return <Checking />;
 }
 
-/** The Hand card's place while the link is being checked: its outline and one mono line. */
-function Checking() {
+/** The Hand card's place while the link is being checked: its outline and one mono line. `holds`: as `Loading`'s. */
+function Checking({ holds = true }: { holds?: boolean }) {
   return (
-    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4" data-testid={TID.hand.checking} aria-busy="true">
+    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4" data-testid={TID.hand.checking} aria-busy="true" data-holds={holds ? "" : undefined}>
       <div className="ah-card ah-card--lg flex flex-col gap-4 p-6" aria-hidden="true">
         <span className="text-[44px] leading-none opacity-30">✋</span>
         <span className="h-7 w-4/5 rounded-[var(--r-bar)] bg-[var(--ink-a10)]" />
@@ -285,7 +285,8 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
     const failure = read.error && !read.data ? failureOf(read.error, { held: opened !== undefined, site: config.chain }) : undefined;
     if (failure && !failure.network) return <Refused failure={failure} onRetry={onRetry} />;
     if (failure || (!read.data && chain.offline)) return <Unreachable retry={onRetry} auto={pollNow} held={opened !== undefined} />;
-    return <Checking />;
+    // The Hand came and its token's decimals did not: nothing says so when they never do.
+    return <Checking holds={!read.data} />;
   }
   const { coreHand: view, state } = read.data;
   if (state === "missing") return <Refused failure={{ id: "core.NotRaised", code: "CORE · NotRaised" }} />;

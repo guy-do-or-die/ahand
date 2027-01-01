@@ -625,7 +625,7 @@ export default function WaitingScreen() {
           <section className="flex flex-col gap-3">
             {waiting.data === undefined ? (
               <>
-                {waiting.error || offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("waiting.reading")}</Loading>}
+                {waiting.error || offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading holds>{t("waiting.reading")}</Loading>}
                 {waiting.error || offline ? <OtherNetwork /> : null}
               </>
             ) : (

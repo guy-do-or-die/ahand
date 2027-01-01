@@ -76,10 +76,12 @@ export function useComing(account: Address | undefined, read: ShelfRead): "keys"
 
 /** In place of an empty list: that it is empty, said only once it is known, and until then one line that it is on its way. */
 export function NothingHere({ loaded, coming, account, children }: { loaded: boolean; coming: ReturnType<typeof useComing>; account: Address | undefined; children: string }) {
+  const copy = useCopyState();
   // With an account in, the line that its keys are opening is `UnlockBar`'s, under the list.
   if (loaded && coming === "keys" && account) return null;
   if (loaded && coming !== undefined && coming !== "keys" && coming !== "copies" && coming !== "locked") return <p className="ah-label m-0">{t(coming === "off" ? "my.other.off" : "my.other.unread")}</p>;
-  return loaded && (coming === undefined || coming === "locked") ? <p className="ah-label m-0">{children}</p> : <Loading>{t("common.loading")}</Loading>;
+  // Changed keys wait for the person, who may take their time: the footer does not wait with them.
+  return loaded && (coming === undefined || coming === "locked") ? <p className="ah-label m-0">{children}</p> : <Loading holds={copy !== "waiting" && copy !== "asking" && copy !== "jammed"}>{t("common.loading")}</Loading>;
 }
 
 /**

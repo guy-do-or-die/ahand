@@ -20,10 +20,14 @@ export function Dots() {
  * One quiet line where something is being read or worked out: what it is, then the dots in place of
  * the ellipsis. Every screen says it with this, so waiting looks the same everywhere; tests/guards/
  * loading.test.ts holds them to it. An action the person sent is `Busy`, which covers the page.
+ *
+ * `holds`: what the screen is for is on its way still, so the footer waits below the window
+ * (`data-holds`, shell/Shell.tsx). Only for a read that ends, with its content or with a word that it failed:
+ * one asked of the chain waits for its first block, so a chain that does not answer (`offline`) ends the hold.
  */
-export function Loading({ children, className, ...rest }: { children: string } & Omit<HTMLAttributes<HTMLParagraphElement>, "children">) {
+export function Loading({ children, className, holds = false, ...rest }: { children: string; holds?: boolean } & Omit<HTMLAttributes<HTMLParagraphElement>, "children">) {
   return (
-    <p role="status" className={`ah-label ah-label--dim ah-loading m-0${className ? ` ${className}` : ""}`} {...rest}>
+    <p role="status" data-holds={holds ? "" : undefined} className={`ah-label ah-label--dim ah-loading m-0${className ? ` ${className}` : ""}`} {...rest}>
       {children.replace(/…$/, "")}
       <Dots />
     </p>

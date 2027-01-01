@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { withInk } from "@ahand/card";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
-import { clientOf, useHand, useNow } from "../../chain";
+import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
@@ -80,6 +80,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const stored = useMyHand(key);
   const record = stored.status === "ok" ? stored.value : undefined;
   const read = useHand(core, handId, chainId);
+  const { offline } = useChainStatus(chainId);
   const now = useNow(chainId);
   const secrets = useSecrets(record, account, read.data?.coreHand.dataHash);
   // A reply is signed only once the raise is in the chain's safe block (give/signed-reply.ts).
@@ -197,7 +198,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             />
           </div>
         ) : (
-          read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("common.loading")}</Loading>
+          read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading holds={read.loading && !offline}>{t("common.loading")}</Loading>
         )}
         {/* Past its end and still open: the reward goes back only when someone sends it, so the button is here as on the Hand's own page.
             The refund is sent on the app's own chain, so only a Hand on that chain gets it here. */}

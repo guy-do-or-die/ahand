@@ -118,7 +118,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 function Checking() {
   return (
-    <Loading>{t("common.state.checking")}</Loading>
+    <Loading holds>{t("common.state.checking")}</Loading>
   );
 }
 

@@ -189,7 +189,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
             />
           ) : (
-            <Loading>{t("common.loading")}</Loading>
+            <Loading holds={read.loading && !status.offline}>{t("common.loading")}</Loading>
           )}
 
       </Section>

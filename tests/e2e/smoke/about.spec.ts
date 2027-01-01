@@ -11,6 +11,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { pickDevAccount } from "../lib/accounts";
 import { digitsOf, quietDevServer, type SeedRun } from "../lib/about-pages/helpers";
 import { lensOn } from "../lib/lens";
 import { readStand, seed } from "../lib/stand";
@@ -109,14 +110,8 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(page.getByTestId("landing-hero")).toHaveText(/Поднимите руку\.\s*Дальше — ваши люди\./);
 });
 
-test("while the landing's code is on its way the footer stands below the window, so it does not jump from under a press, and its switches work already", async ({ page }) => {
-  let arrive = () => undefined as void;
-  const held = new Promise<void>((resolve) => (arrive = resolve));
-  await page.route(/\/assets\/landing-[^/]*\.js$/, async (route) => {
-    await held;
-    await route.continue();
-  });
-  // Every place the footer was drawn at, frame after frame.
+/** Writes down every place the footer is drawn at, frame after frame. */
+async function watchFooter(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const seen: number[] = ((window as unknown as { footerAt: number[] }).footerAt = []);
     const look = () => {
@@ -129,6 +124,17 @@ test("while the landing's code is on its way the footer stands below the window,
     };
     look();
   });
+}
+const footerSeen = (page: Page) => page.evaluate(() => ({ places: (window as unknown as { footerAt: number[] }).footerAt, height: window.innerHeight }));
+
+test("while the landing's code is on its way the footer stands below the window, so it does not jump from under a press, and its switches work already", async ({ page }) => {
+  let arrive = () => undefined as void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/assets\/landing-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await watchFooter(page);
   await page.goto("/", { waitUntil: "commit" });
   await expect(page.getByTestId("shell-main")).toHaveText("Loading");
   await page.getByTestId("shell-lang").click();
@@ -137,10 +143,64 @@ test("while the landing's code is on its way the footer stands below the window,
   await expect(page.getByTestId("landing-hero")).toHaveCount(0);
   arrive();
   await expect(page.getByTestId("landing-hero")).toHaveText(/Поднимите руку/);
-  const { places, height } = await page.evaluate(() => ({ places: (window as unknown as { footerAt: number[] }).footerAt, height: window.innerHeight }));
+  const { places, height } = await footerSeen(page);
   expect(places.length).toBeGreaterThan(1);
   expect(Math.min(...places)).toBeGreaterThanOrEqual(height);
 });
+
+const fromChain = (url: URL) => url.origin === new URL(stand.rpc).origin;
+const fromPaper = (url: URL) => /\/assets\/content\.(en|ru)-[^/]*\.js$/.test(url.pathname);
+for (const [what, path, from, waits, content] of [
+  ["a Hand", () => fixture("unlisted").address, fromChain, '[data-testid="hand-checking"]', '[data-testid="hand-card"]'],
+  ["a Hand's page for its raiser", () => `/my/raised/${fixture("unlisted").handId}`, fromChain, "main .ah-loading", '[data-testid="hand-card"]'],
+  ["a Hand's passport", () => `/${fixture("unlisted").handId}/proof`, fromChain, "main .ah-loading", ".proof-timeline"],
+  ["a Hand's page for adding to it", () => `/care/${fixture("unlisted").handId}`, fromChain, "main .ah-loading", '[data-screen="care"] .ah-hand'],
+  ["the whitepaper", () => "/paper", fromPaper, '[data-testid="paper"]', '[data-testid="paper-contents"]'],
+] as const) {
+  test(`while ${what} is on its way the footer stands below the window and is not pushed off it; when it cannot be read, the page is as tall as what it says`, async ({ page }) => {
+    await watchFooter(page);
+    const inView = () => page.evaluate(() => (document.querySelector("footer")?.getBoundingClientRect().top ?? Infinity) < window.innerHeight);
+    let arrive = () => undefined as void;
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(from, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(path(), { waitUntil: "commit" });
+    await expect(page.locator(waits).first()).toBeAttached();
+    // Long enough to be seen and pressed.
+    await page.waitForTimeout(500);
+    expect(await inView()).toBe(false);
+    arrive();
+    await expect(page.locator(content).first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(500);
+    const { places, height } = await footerSeen(page);
+    expect(places.filter((at, n) => n > 0 && places[n - 1]! < height && at > places[n - 1]!), `pushed down from where it was seen: ${places.join(", ")}`).toEqual([]);
+
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.route(from, (route) => route.abort());
+    await page.goto("about:blank");
+    await page.goto(path(), { waitUntil: "commit" });
+    await expect.poll(inView, { timeout: 40_000 }).toBe(true);
+  });
+}
+
+for (const path of ["/my/shaken", "/my/given"]) {
+  test(`on ${path} the footer that already stood stays where it is when an account comes in and its list is read`, async ({ page }) => {
+    await watchFooter(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    await expect(page.locator("main .ah-loading")).toHaveCount(0);
+    await expect(page.locator("footer")).toBeInViewport();
+    await page.evaluate(() => void ((window as unknown as { footerAt: number[] }).footerAt.length = 0));
+    await pickDevAccount(page, 3);
+    // The account's list is read from its other devices: long enough for that to begin and end.
+    await page.waitForTimeout(4000);
+    await expect(page.locator("main .ah-loading")).toHaveCount(0);
+    const { places, height } = await footerSeen(page);
+    expect(places.filter((at) => at >= height), `out of the window: ${places.join(", ")}`).toEqual([]);
+  });
+}
 
 test("a seeded address pasted into “Got a link? Paste it” opens the Hand view with its title; the link never enters the address bar", async ({ page }) => {
   const unlisted = fixture("unlisted");

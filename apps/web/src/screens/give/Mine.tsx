@@ -253,7 +253,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Title>{t("my.mine.one")}</Title>
-        {loaded && given.loaded ? <p className="ah-label m-0">{t("my.mine.notHere")}</p> : <Loading>{t("common.loading")}</Loading>}
+        {loaded && given.loaded ? <p className="ah-label m-0">{t("my.mine.notHere")}</p> : <Loading holds>{t("common.loading")}</Loading>}
         {loaded && given.loaded ? (
           <Rows label={t("my.mine.one")}>
             <Row href="/my/given" label={t("my.mine.title")} />

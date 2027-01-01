@@ -150,7 +150,7 @@ export default function GiveScreen() {
     return (
       <Frame>
         <Title />
-        <Loading data-testid={TID.give.checking}>{t("give.opening")}</Loading>
+        <Loading holds data-testid={TID.give.checking}>{t("give.opening")}</Loading>
       </Frame>
     );
   }
@@ -405,7 +405,7 @@ function Answer({ arrived, before, sent, keep }: AnswerProps) {
       <ErrorBand what={t("common.time.offline")} kept={t("give.offline.kept")} />
     </div>
   ) : (
-    <Loading>{t("give.opening")}</Loading>
+    <Loading holds={read.loading}>{t("give.opening")}</Loading>
   );
 
   if (phase.kind === "done") {

@@ -25,11 +25,18 @@ const LOAD: Record<Lang, () => Promise<{ default: Paper }>> = {
   ru: () => import("./content.ru"),
 };
 
-function usePaper(lang: Lang): Paper | undefined {
-  const [paper, setPaper] = useState<{ lang: Lang; paper: Paper }>();
+/** The paper in `lang`: undefined while it is on its way, "failed" when it did not come. */
+function usePaper(lang: Lang): Paper | "failed" | undefined {
+  const [paper, setPaper] = useState<{ lang: Lang; paper: Paper | "failed" }>();
   useEffect(() => {
     let live = true;
-    LOAD[lang]().then((module) => live && setPaper({ lang, paper: module.default }));
+    LOAD[lang]().then(
+      (module) => live && setPaper({ lang, paper: module.default }),
+      (error: unknown) => {
+        if (live) setPaper({ lang, paper: "failed" });
+        throw error;
+      },
+    );
     return () => {
       live = false;
     };
@@ -43,11 +50,12 @@ function longDate(date: string, lang: Lang): string {
 
 export default function PaperScreen() {
   const lang = useLang();
-  const paper = usePaper(lang);
+  const read = usePaper(lang);
+  const paper = read === "failed" ? undefined : read;
   useEffect(() => {
     if (paper) document.title = `${paper.meta.title} ${t("paper.draft")}`;
   }, [paper]);
-  if (!paper) return <section className="paper-page" data-screen="paper" data-testid={TID.paper.screen} aria-busy="true" />;
+  if (!paper) return <section className="paper-page" data-screen="paper" data-testid={TID.paper.screen} aria-busy={read === undefined} data-holds={read === undefined ? "" : undefined} />;
   const { meta, toc, html } = paper;
   return (
     <article className="paper-page" data-screen="paper" data-testid={TID.paper.screen} data-version={meta.version} lang={lang}>
