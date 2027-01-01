@@ -59,13 +59,12 @@ a {
 h1:focus {
   outline: none;
 }
-/* When the keyboard is on it, it lies over the map's name and covers it whole. */
+/* While the keyboard is on it, it stands in the place of the map's name, clear of the entries beside it. */
 .skip {
   position: absolute;
-  z-index: 30;
-  top: 8px;
-  left: -8px;
-  padding: 6px 13px;
+  top: 10px;
+  left: -9px;
+  padding: 4px 9px;
   border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
@@ -73,6 +72,9 @@ h1:focus {
 }
 .skip:not(:focus) {
   clip-path: inset(50%);
+}
+.skip:focus ~ .brand {
+  opacity: 0;
 }
 code {
   font-family: var(--mono);
