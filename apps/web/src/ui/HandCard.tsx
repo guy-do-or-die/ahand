@@ -60,8 +60,8 @@ export interface HandCardProps {
   expiry: number;
   /** `hands(id).closedAt`, in seconds, for a thanked or refunded Hand. */
   closedAt?: number;
-  /** A refunded Hand's reward is with its raiser. False while that is not known, or while it waits in Core: the card then says the Hand closed, not that the reward went back. Default true. */
-  back?: boolean;
+  /** A refunded Hand's reward is with its raiser. "reading" while that is being read: the sentence's place then waits. False where it cannot be known, or while the reward waits in Core: the card then says the Hand closed, not that the reward went back. Default true. */
+  back?: boolean | "reading";
   /**
    * The claim left at the viewer's place on the route, in basis points. With it the card says
    * "at least $28"; without it (the public view, where there is no place) that row is left out.
@@ -327,6 +327,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
     </>
   ) : null;
   const direct = hands.length > 0 && shakers.length === 0;
+  const endUnread = state === "refunded" && funded && back === "reading";
   const over = state === "expired" || closedSentence !== undefined;
   // Each fact stands once. The whole reward is said at the raiser unless the viewer's own beat
   // shows that very amount (nothing was kept on the way); the date stands at the raiser, with how
@@ -519,6 +520,16 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
                   <p className="ah-hand__state">{words.expired}</p>
                   <p className="ah-label">{funded ? (own ? own.refund : words.refund) : words.closeNow}</p>
                 </>
+              ) : endUnread && closedSentence ? (
+                // The sentence's place, as tall as its words make it here, with a bar for a line, as the card's outline has while the link is being checked.
+                <p className="ah-hand__state relative" aria-busy="true">
+                  <span className="invisible" aria-hidden="true">
+                    {closedSentence[0]}
+                    {closedOn}
+                    {closedSentence[1]}
+                  </span>
+                  <span className="absolute left-0 top-0 h-7 w-4/5 rounded-[var(--r-bar)] bg-[var(--ink-a10)]" />
+                </p>
               ) : closedSentence ? (
                 <>
                   <p className="ah-hand__state">

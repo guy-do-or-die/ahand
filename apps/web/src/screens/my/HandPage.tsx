@@ -16,9 +16,8 @@ import { useCardInk } from "../../shell/card-ink";
 import { showPerson } from "../../shell/person";
 import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
-import { RefundWaits, rewardStands, useReceipt } from "../hand/Closed";
+import { RefundWaits, rewardStands, useReceipt, useRefund } from "../hand/Closed";
 import { Refund } from "../hand/Refund";
-import { useRefundHeld } from "../hand/useRefundHeld";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, OPENED, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
 import { calm, drawIn, reveal } from "../../ui/reveal";
 import { LogInButton, useWallet } from "../../wallet";
@@ -115,7 +114,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const elsewhere = stored.status === "ok" && !record && view !== undefined && account !== undefined && isAddressEqual(view.raiser, account);
   // Core takes neither a top-up nor a later date once a Hand is closed or its time is up: neither is offered then.
   const over = state !== undefined && state !== "open";
-  const held = useRefundHeld(chainId, core, view, state);
+  const { held, reading: refundReading } = useRefund(chainId, core, view, state);
   // Its closing events are read only where Core holds something, and on the app's own chain, as the receipt is.
   const reward = rewardStands(held, useReceipt(core, handId, view?.closedAt ?? 0, (held ?? 0n) > 0n && chainId === config.chain.id));
   // Read from the token itself when the build does not list it; never a guess.
@@ -188,7 +187,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               listed={isListed(view.token)}
               expiry={view.expiry}
               closedAt={view.closedAt}
-              back={reward === "back"}
+              back={refundReading ? "reading" : reward === "back"}
               claimBps={view.minClaimBps}
               viewer="raiser"
               raiser={view.raiser}

@@ -1,8 +1,8 @@
-import { findLaterHands, handLogsAt, receiptOf, type LaterLook, type ReceiptRow, type SignedShake } from "@ahand/sdk";
+import { findLaterHands, handLogsAt, readPending, receiptOf, type LaterLook, type ReceiptRow, type SignedShake } from "@ahand/sdk";
 import { useEffect, useRef, useState } from "react";
 import { BaseError, type Address } from "viem";
 
-import { clientOf } from "../../chain";
+import { clientOf, readerOf } from "../../chain";
 import { answerOf, isNetworkError } from "../../chain/errors";
 import { config } from "../../config";
 import { t } from "../../i18n";
@@ -13,6 +13,7 @@ import { receiptPeople } from "../../ui/receipt-people";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 import { pathFor } from "../waiting/logic";
+import { useRefundHeld, type RefundedHand } from "./useRefundHeld";
 
 /**
  * A closed Hand (the card over it says how and when it closed, so this says it no second time): how it ended, read from Core's own events in the block
@@ -58,6 +59,34 @@ export function rewardStands(held: bigint | undefined, receipt: ReceiptRead): "b
   if (held === 0n) return "back";
   if (receipt.status !== "read") return undefined;
   return receipt.rows.some((row) => row.eventName === "Pending") ? "waits" : "back";
+}
+
+/**
+ * What Core holds for the raiser of a Hand sent back (`useRefundHeld`), and whether that is on its
+ * way still: until it is known the card says neither that the reward went back nor only that the
+ * Hand closed. The read that is made again with every block does not tell when it fails, as the
+ * next one takes its place: so the first is asked here once more, in the same request, and followed
+ * to its end, which ends the wait either way.
+ */
+export function useRefund(chainId: number, core: Address | undefined, hand: Partial<RefundedHand> | undefined, state: string | undefined): { held: bigint | undefined; reading: boolean } {
+  const held = useRefundHeld(chainId, core, hand, state);
+  const { token, raiser, closedAt, reward = 0n } = hand ?? {};
+  const key = core && token && raiser && state === "refunded" && reward > 0n ? `${chainId}:${core}:${token}:${raiser}:${closedAt}` : undefined;
+  const [first, setFirst] = useState<{ key: string; held?: bigint }>();
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    readPending(readerOf(chainId), core!, token!, raiser!).then(
+      (found) => live && setFirst({ key, held: found }),
+      () => live && setFirst({ key }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]); // `key` carries chain, core, token and raiser
+  const ended = key !== undefined && first?.key === key ? first : undefined;
+  const known = held ?? ended?.held;
+  return { held: known, reading: key !== undefined && known === undefined && !ended };
 }
 
 /** What is said of a reward that waits, with the way to it. */

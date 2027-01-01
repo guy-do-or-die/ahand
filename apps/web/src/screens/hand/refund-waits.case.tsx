@@ -26,8 +26,8 @@ plugin({
   },
 });
 
-/** `payout`: what the refund logged, or how the read of it ends. `held`: what Core holds for the raiser now, undefined while unread. `reads`: how often the closing events were asked for. `again`: of each draw that asked what Core holds, whether the next block asks it again. */
-const net = { payout: "Paid" as "Paid" | "Pending" | "fails" | "silent", held: 0n as bigint | undefined, reads: 0, again: [] as boolean[], now: 100 };
+/** `payout`: what the refund logged, or how the read of it ends. `held`: what Core holds for the raiser now, undefined while unread. `first`: with `held` undefined, how the read followed to its end ends; the one made with every block only goes on, as where each block takes the place of a read before it failed. `reads`: how often the closing events were asked for. `again`: of each draw that asked what Core holds, whether the next block asks it again. */
+const net = { payout: "Paid" as "Paid" | "Pending" | "fails" | "silent", held: 0n as bigint | undefined, first: "fails" as "fails" | "silent" | bigint, reads: 0, again: [] as boolean[], now: 100 };
 const RAISER: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const CLOSED = 1_798_000_000;
 const REWARD = 5_000_000n;
@@ -37,6 +37,11 @@ const sdk = { ...(await import("@ahand/sdk")) };
 mock.module("@ahand/sdk", () => ({
   ...sdk,
   getHandFor: () => async () => hand,
+  readPending: async () => {
+    if (net.held !== undefined) return net.held;
+    if (net.first === "fails") throw new Error("the node does not answer this");
+    return net.first === "silent" ? new Promise(() => undefined) : net.first;
+  },
   findLaterHands: () => new Promise(() => undefined),
   handLogsAt: async (): Promise<HandLog[]> => {
     net.reads++;
@@ -59,7 +64,7 @@ mock.module("../../chain", () => ({
     if (asked && net.held !== undefined) net.again.push(!over?.(net.held, { timestamp: CLOSED + net.now }));
     return asked && net.held !== undefined ? { loading: false, data: net.held } : { loading: asked };
   },
-  useBlockRead: () => ({ loading: false }),
+  useBlockRead: (key?: string) => ({ loading: key !== undefined }),
 }));
 
 const { config } = await import("../../config");
@@ -74,7 +79,7 @@ beforeAll(async () => {
   i18n.activate("en");
 });
 afterAll(() => GlobalRegistrator.unregister());
-beforeEach(() => void Object.assign(net, { payout: "Paid", held: 0n, reads: 0, again: [], now: 100 }));
+beforeEach(() => void Object.assign(net, { payout: "Paid", held: 0n, first: "fails", reads: 0, again: [], now: 100 }));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -93,7 +98,10 @@ async function draw(screen: ReactNode) {
     await Bun.sleep(150);
   });
   await act(async () => Bun.sleep(50));
-  const said = { text: box.textContent ?? "", way: box.querySelector('a[href^="/waiting"]')?.getAttribute("href") ?? undefined };
+  // What is drawn: words that only keep a place are not.
+  const seen = box.cloneNode(true) as HTMLElement;
+  for (const hidden of seen.querySelectorAll(".invisible")) hidden.remove();
+  const said = { text: seen.textContent ?? "", place: box.querySelector(".ah-hand__state")?.textContent ?? "", way: box.querySelector('a[href^="/waiting"]')?.getAttribute("href") ?? undefined, ending: box.querySelector(".ah-hand__state")?.getAttribute("aria-busy") === "true" ? "waits" : "said" };
   await act(async () => root.unmount());
   return said;
 }
@@ -146,7 +154,23 @@ test("Core holds money for the raiser and the closing events cannot be read, or 
   }
 });
 
-test("what Core holds is not read yet: nothing is said to have gone back", async () => {
+test("what Core holds is being read: neither page says how the Hand ended, and the sentence's place waits", async () => {
+  Object.assign(net, { held: undefined, first: "silent" });
+  for (const page of await drawn()) {
+    expect(page.text).not.toContain(BACK);
+    expect(page.text).not.toContain(CLOSED_ON);
+    expect(page.ending).toBe("waits");
+    // As tall as the sentence that comes there, on however many lines it stands.
+    expect(page.place).toContain(BACK);
+  }
+});
+
+test("the first read of what Core holds came and the one made with every block has not: the pages say it went back", async () => {
+  Object.assign(net, { held: undefined, first: 0n });
+  for (const page of await drawn()) expect(page.text).toContain(BACK);
+});
+
+test("what Core holds cannot be read, and with every block it is asked again: the pages and the rows say only that the Hand closed", async () => {
   net.held = undefined;
   for (const text of [...(await drawn()).map((page) => page.text), ...(await rows())]) {
     expect(text).toMatch(/This hand (closed on|is closed)/);

@@ -9,7 +9,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { makeShortRecords, shortAddressOf } from "@ahand/sdk";
-import { erc20Abi, type Address } from "viem";
+import { erc20Abi, toFunctionSelector, type Address } from "viem";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { aggregateCount, craft, cutRpc, getLogsCount, logRequests, quietDevServer, type SeedRun } from "../lib/feat-hand/helpers";
@@ -441,6 +441,24 @@ test("past its end by the network's clock (the browser's two years behind) it re
   expect(Number(row.closedAt)).toBeGreaterThan(0);
   const after = await chain.client.readContract({ address: usd.address, abi: erc20Abi, functionName: "balanceOf", args: [run.raiser.address] });
   expect(after - before).toBe(BigInt(expired.reward));
+});
+
+test("a refunded hand whose node gives blocks and will not say what Core holds says that it closed, and does not wait for ever", async ({ page }) => {
+  const refunded = fixture("refunded");
+  const asks = toFunctionSelector("function pending(address,address)").slice(2);
+  let cut = 0;
+  await page.route((url) => url.origin === new URL(stand.rpc).origin, async (route) => {
+    if (!(route.request().postData() ?? "").includes(asks)) return route.continue();
+    cut++;
+    await route.abort();
+  });
+  for (const path of [refunded.address, `/my/raised/${refunded.handId}`]) {
+    await page.goto("about:blank");
+    await page.goto(path);
+    await expect(page.getByTestId("hand-card")).toContainText("This hand closed on", { timeout: 20_000 });
+    await expect(page.getByTestId("hand-card")).not.toContainText("The reward went back");
+  }
+  expect(cut).toBeGreaterThan(0);
 });
 
 test("a refunded hand looks for a newer one by the same raiser by hand numbers, with exactly the requests it announced; a found hand opens with no actions", async ({ page }) => {

@@ -23,8 +23,7 @@ import { seenAs } from "../shake/seen";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, OPENED, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title, Loading } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
-import { Closed, rewardStands, useReceipt } from "./Closed";
-import { useRefundHeld } from "./useRefundHeld";
+import { Closed, rewardStands, useReceipt, useRefund } from "./Closed";
 import { Comments } from "./Comments";
 import { keepWhyKeys } from "../down/why";
 import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
@@ -267,7 +266,8 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
   const there = read.data !== undefined && read.data.state !== "missing";
   const ended = read.data?.state === "thanked" || read.data?.state === "refunded";
   const receipt = useReceipt(core, hand.handId, read.data?.coreHand.closedAt ?? 0, ended);
-  const reward = rewardStands(useRefundHeld(config.chain.id, core, read.data?.coreHand, read.data?.state), receipt);
+  const refund = useRefund(config.chain.id, core, read.data?.coreHand, read.data?.state);
+  const reward = rewardStands(refund.held, receipt);
   useEffect(() => {
     if (there) tally("hand-opened");
   }, [there]);
@@ -334,7 +334,7 @@ function HandBody({ core, hand, opened, description, own = false, asking = false
         listed={isListed(read.data?.coreHand.token)}
         expiry={view.expiry}
         {...(closed ? { closedAt: view.closedAt } : {})}
-        back={reward === "back"}
+        back={refund.reading ? "reading" : reward === "back"}
         {...(claimBps !== undefined ? { claimBps } : {})}
         raiser={view.raiser}
         {...(raiserName ? { raiserName } : {})}
