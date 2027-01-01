@@ -123,7 +123,7 @@ describe("the map's checks find", () => {
 
 describe("an entry in another language", () => {
   const config = { entries: [{ id: "people", title: "People", lead: "Who." }], kinds: { component: { name: "part" } }, tags: {}, strings: {} } as unknown as Config;
-  const strings = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "language"];
+  const strings = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "skip", "language"];
   config.strings = Object.fromEntries(strings.map((name) => [name, "Word"])) as unknown as Config["strings"];
   const view = { _type: "dynamic", id: "v", title: "G / What?", description: { md: "One\n  answer.\n\n- a [b](c.md)\n- d" }, nodes: [{ ...node("n"), title: "Box" }], edges: [{ source: "n", target: "n", label: "goes" }] } as unknown as View;
   const elements = { n: { ...element("n", ""), summary: { txt: "Does it" } } };

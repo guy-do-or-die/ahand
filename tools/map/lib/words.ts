@@ -10,7 +10,7 @@ import type { Config, Entry, Item, Strings } from "./render.ts";
 export type Catalogue = Record<string, string>;
 
 /** The page's own words that an entry without `details` shows. */
-const SHOWN = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "language"] as const satisfies readonly (keyof Strings)[];
+const SHOWN = ["boxes", "steps", "ways", "arrows", "docs", "swipe", "contents", "prev", "next", "legend", "arrow", "skip", "language"] as const satisfies readonly (keyof Strings)[];
 
 export interface Translation {
   entry: Entry;

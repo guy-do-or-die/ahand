@@ -17,6 +17,7 @@ const ru: Record<string, string> = {
   "The arrows in words": "Стрелки словами",
   "Longer, written for developers": "Подробнее, для разработчиков, по-английски",
   "The picture is wider than the screen: swipe it sideways.": "Картинка шире экрана: листайте вбок.",
+  "Skip to the text": "К тексту",
   Contents: "Содержание",
   Before: "Раньше",
   Next: "Дальше",

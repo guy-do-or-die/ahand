@@ -604,8 +604,10 @@ class Renderer {
       this.section({ id: entry.id, entry: entry.id }, "digest", `${this.heading(entry.title)}<p class="lead">${esc(entry.lead)}</p>${this.questions(entry, true)}${this.sources(Object.entries(entry.read ?? {}), entry.id)}${this.legend(entry)}`),
       ...this.of(entry.id).map((item) => ("view" in item ? this.viewSection(item) : this.pageSection(item))),
     ]);
+    // One for each language: the script shows the one of the section on screen.
+    const skips = [...new Set(entries.map((entry) => entry.lang))].map((lang) => `<a class="skip" href="#home"${lang ? ` lang="${esc(lang)}" hidden` : ""}>${esc(this.strings(entries.find((entry) => entry.lang === lang)!.id).skip)}</a>`);
     return (
-      `<header><a class="skip" href="#home">${esc(s.skip)}</a><a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
+      `<header>${skips.join("")}<a class="brand" href="#">${esc(this.config.title)}</a><nav class="tabs">${entries.map((entry) => `<a href="#${esc(entry.id)}" data-tab="${esc(entry.id)}"${entry.of ? ` data-of="${esc(entry.of)}"` : ""}${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(entry.title)}</a>`).join("")}</nav>` +
       `<a class="site" href="${esc(this.config.site)}" target="_blank" rel="noopener">${esc(new URL(this.config.site).host)}</a><button type="button" class="theme" aria-label="${esc(s.theme)}" title="${esc(s.theme)}">◐</button></header>` +
       `<div class="layout"><nav class="toc" aria-label="${esc(s.contents)}"><details open><summary>${entries.map((entry) => `<span data-toc="${esc(entry.id)}"${entry.lang ? ` lang="${esc(entry.lang)}"` : ""}>${esc(this.strings(entry.id).contents)}</span>`).join("")}</summary>${entries.map((entry) => this.contents(entry)).join("")}</details></nav>` +
       `<main>${home}${sections.join("")}</main></div><footer>${esc(s.built)} ${esc(this.options.stamp)}</footer><div class="pop" popover="auto" role="dialog" tabindex="-1"></div>`

@@ -93,6 +93,7 @@
       document.querySelector(`[data-tab="${tab.dataset.of}"]`).hidden = !tab.hidden;
     }
     for (const list of document.querySelectorAll("[data-toc]")) list.hidden = list.dataset.toc !== entry;
+    for (const skip of document.querySelectorAll(".skip")) skip.hidden = skip.lang !== pages.get(current).lang;
     document.querySelector(`[data-link="${current}"]`)?.setAttribute("aria-current", "page");
     fold();
     show();
