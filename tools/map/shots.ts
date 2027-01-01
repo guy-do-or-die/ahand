@@ -6,16 +6,16 @@
  * leaves the keyboard behind, an address that opens another section or its own below its top, a heading
  * hidden under the line on top where no script runs.
  *
- *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
+ *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine NAME]      # OUT holds index.html (docs/map/dist)
  *
- * Uses the Chromium of the repository's Playwright (`bunx playwright install chromium` once), or WebKit,
- * Safari's engine, with --engine webkit.
+ * Uses the Chromium of the repository's Playwright (`bunx playwright install chromium` once); --engine
+ * takes firefox too, or webkit, Safari's engine.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { type Browser, chromium, type Locator, type Page, webkit } from "@playwright/test";
+import { type Browser, chromium, firefox, type Locator, type Page, webkit } from "@playwright/test";
 
 import { MAP_DIR } from "./lib/project.ts";
 
@@ -26,6 +26,8 @@ export const WIDTHS = [
 
 /** A window lower than a small laptop's: the contents do not fit in it. */
 const LOW = { name: "low", width: 1280, height: 560 };
+
+const ENGINES = { chromium, firefox, webkit };
 
 /** Pages open at once: each takes its own sections, so the pictures come sooner. */
 const SIDE_BY_SIDE = 3;
@@ -52,16 +54,17 @@ export function findings(m: Measure): string[] {
 export async function shoot(
   out: string,
   into: string,
-  { only = [], safari = false }: { only?: readonly string[]; safari?: boolean } = {},
+  { only = [], engine = "chromium" }: { only?: readonly string[]; engine?: keyof typeof ENGINES } = {},
 ): Promise<{ measures: Measure[]; errors: string[] }> {
   // In Chromium with real scrollbars, as a desktop shows them: they take width from the page.
-  const browser = await (safari ? webkit.launch() : chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] }));
+  const browser = await ENGINES[engine].launch(engine === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {});
   const measures: Measure[] = [];
   const errors: string[] = [];
   const url = pathToFileURL(join(out, "index.html")).href;
   const open = async (size: { name: string; width: number; height: number }) => {
     const phone = size.name === "phone";
-    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: phone, isMobile: phone });
+    // Playwright's Firefox plays no phone, only a window as narrow.
+    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: phone, isMobile: phone && engine !== "firefox" });
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(`${size.name}: ${error.message}`));
     page.on("console", (message) => message.type() === "error" && errors.push(`${size.name}: ${message.text()}`));
@@ -298,13 +301,15 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf("--into");
   const some = argv.indexOf("--only");
-  const engine = argv.indexOf("--engine");
-  const values = new Set([at, some, engine].filter((i) => i >= 0).map((i) => i + 1));
+  const by = argv.indexOf("--engine");
+  const engine = by >= 0 ? argv[by + 1]! : "chromium";
+  if (!(engine in ENGINES)) throw new Error(`--engine is one of ${Object.keys(ENGINES).join(", ")}`);
+  const values = new Set([at, some, by].filter((i) => i >= 0).map((i) => i + 1));
   const out = resolve(argv.find((a, i) => !a.startsWith("--") && !values.has(i)) ?? join(MAP_DIR, "dist"));
   const into = resolve(at >= 0 ? argv[at + 1]! : join(out, "shots"));
   const { measures, errors } = await shoot(out, into, {
     only: some >= 0 ? argv[some + 1]!.split(",") : [],
-    safari: engine >= 0 && argv[engine + 1] === "webkit",
+    engine: engine as keyof typeof ENGINES,
   });
   const bad = measures.filter((m) => findings(m).length);
   for (const m of bad) process.stdout.write(`${m.width} ${m.page}: ${findings(m).join("; ")}\n`);
