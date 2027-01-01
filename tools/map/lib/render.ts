@@ -267,8 +267,8 @@ class Renderer {
 
   /** Markdown of an entry: a link to another section of the map leads to it in the entry's own language. */
   private markdown(markdown: string, entry: string, source?: string): string {
-    // A number keeps its "%" on its line.
-    const html = Bun.markdown.html(markdown.replace(/(\d) %/g, "$1\u00a0%")) as string;
+    // A number keeps its "%" on its line, and a word the emoji after it.
+    const html = Bun.markdown.html(markdown.replace(/(\d) (?=%)|(\p{L}) (?=\p{Extended_Pictographic})/gu, "$1$2\u00a0")) as string;
     const pages = this.all.flatMap((item) => ("page" in item && !item.of ? [item.page] : []));
     const led = html.replace(/href="([^"]*)"/g, (_, href: string) => {
       const id = href.startsWith("#") ? href.slice(1) : source === undefined ? undefined : pageAt(href, source, pages)?.id;

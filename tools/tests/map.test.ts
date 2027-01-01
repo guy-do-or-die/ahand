@@ -184,6 +184,11 @@ describe("the page", () => {
     expect(links.map((link) => `${link.split(">")[1]} ${link.includes('class="address"')}`)).toEqual(["a.b/c-d true", "a word false"]);
   });
 
+  test("keeps a number with its percent and a word with the emoji after it", () => {
+    const said = { ...view("v", "dev", [node("app")]), description: { md: "Up to 1 % for [a 👎](b.md), or 👍 👎." } } as unknown as View;
+    expect(built({ elements, views: { v: said } })).toMatch(/Up to 1\u00a0% for <a [^>]*>a\u00a0👎<\/a>, or\u00a0👍 👎\./);
+  });
+
   test("gives each entry a key to the boxes that stand in its pictures, in its own words", () => {
     const key = (entry: string) => {
       const section = page().split(`data-page="${entry}"`)[1]!.split("</section>")[0]!;
