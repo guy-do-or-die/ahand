@@ -216,6 +216,33 @@ test("on the first visit two words stand by Handy's eyes for about five seconds,
   await expect(name).toHaveCount(0);
 });
 
+test("on a wide screen Handy's name stands beside a Hand's two buttons where its words have room, and does not come where they would lie on them", async ({ browser }) => {
+  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
+  for (const [locale, words, fits] of [["en-GB", "Ask Handy", true], ["ru-RU", "Спросите Handy", false]] as const) {
+    const context = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
+    await comesFirst(page, made.address);
+    const me = page.getByTestId("hand-give");
+    await expect(me).toBeVisible({ timeout: 20_000 });
+    const name = page.getByTestId("shell-handy-hello");
+    if (fits) {
+      await expect(name).toHaveText(words, { timeout: 8_000 });
+      const box = (await name.boundingBox())!;
+      const button = (await me.boundingBox())!;
+      expect(box.x, "the words begin after the buttons end").toBeGreaterThanOrEqual(button.x + button.width);
+      // Under a pointer the eyes come out whole, and the words with them: still off the buttons.
+      await name.hover();
+      await page.waitForTimeout(700);
+      expect((await name.boundingBox())!.x).toBeGreaterThanOrEqual(button.x + button.width);
+    } else {
+      await page.waitForTimeout(6_000);
+      expect(await name.count(), "the words would lie on the buttons").toBe(0);
+    }
+    await context.close();
+  }
+});
+
 test("the page scrolled while Handy's name stands: it is never on a main action, and goes when one comes under it", async ({ page }) => {
   const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
   await page.setViewportSize({ width: 390, height: 664 });

@@ -44,9 +44,9 @@ const PEEK = 30;
 const PEEK_DOWN = 8;
 /** How much of the figure is on the screen where its run to the edge ends: where the eyes peek. */
 const EDGE = 32;
-/** Its name beside the eyes, at its widest, and its height (handy.css). */
-const NAME_WIDTH = 200;
+/** Its name's height, and the gap between it and the eyes (handy.css). */
 const NAME_HEIGHT = 36;
+const NAME_GAP = 4;
 
 type Spot = { x: number; y: number }; // the figure's top-left corner, in pixels
 type Saved = { fx: number; fy: number; hidden: boolean }; // the corner as fractions of the screen
@@ -106,15 +106,35 @@ const KEPT_CLEAR = `.ah-swipe, .ah-act, [data-testid="${TID.hand.who}"], .ah-han
 
 type NamePlace = "beside" | "above" | "below";
 
+/**
+ * How far from the right edge its name reaches, with the eyes out whole as under a pointer. The
+ * words are as wide as this language and this device's font make them: measured where they stand,
+ * or before that on a copy that is gone again before anything is drawn.
+ */
+function nameReach(): number {
+  const eyes = document.querySelector(".ah-handy-peek");
+  const standing = eyes?.querySelector<HTMLElement>(".ah-handy-name");
+  const words = standing ?? document.createElement("span");
+  if (!standing) {
+    words.className = "ah-handy-name";
+    words.textContent = t("common.handy.name");
+    eyes?.append(words);
+  }
+  const wide = words.offsetWidth;
+  if (!standing) words.remove();
+  return PEEK + NAME_GAP + wide;
+}
+
 /** Whether its name, in that place by the eyes at `top`, would lie on something it never covers. */
 function covers(place: NamePlace, top: number): boolean {
+  const left = width() - nameReach();
   const middle = top + PEEK / 2;
   const from = place === "beside" ? middle - NAME_HEIGHT / 2 : place === "above" ? top - NAME_HEIGHT : top + PEEK;
   return [...document.querySelectorAll(KEPT_CLEAR)].some((el) => {
     const box = el.getBoundingClientRect();
     // A gesture's hand stands a little out of the top of its button.
     const above = el.matches(".ah-swipe") ? 24 : 4;
-    return box.width > 0 && box.right > width() - NAME_WIDTH && box.bottom > from && box.top - above < from + NAME_HEIGHT;
+    return box.width > 0 && box.right > left && box.bottom > from && box.top - above < from + NAME_HEIGHT;
   });
 }
 
