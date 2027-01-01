@@ -178,6 +178,12 @@ describe("the page", () => {
     for (const name of names) expect(page()).toContain(`<noscript><a id="${name}"></a></noscript>`);
   });
 
+  test("keeps an address written out on one line, and no other link", () => {
+    const said = { ...view("v", "dev", [node("app")]), description: { md: "[a.b/c-d](https://a.b/c-d) or [a word](https://a.b/c-d)" } } as unknown as View;
+    const links = built({ elements, views: { v: said } }).match(/<a [^>]*href="https:\/\/a\.b\/c-d"[^>]*>[^<]*/g)!;
+    expect(links.map((link) => `${link.split(">")[1]} ${link.includes('class="address"')}`)).toEqual(["a.b/c-d true", "a word false"]);
+  });
+
   test("gives each entry a key to the boxes that stand in its pictures, in its own words", () => {
     const key = (entry: string) => {
       const section = page().split(`data-page="${entry}"`)[1]!.split("</section>")[0]!;

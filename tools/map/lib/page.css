@@ -47,8 +47,8 @@ a {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
-/* An address in a text stays on one line: a break at its hyphen would look like the end of it. */
-a[href^="https://ahand.in/"] {
+/* An address written out stays on one line: a break at its hyphen would look like the end of it. */
+.address {
   white-space: nowrap;
 }
 :focus-visible {

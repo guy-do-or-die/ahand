@@ -270,13 +270,13 @@ class Renderer {
     // A number keeps its "%" on its line.
     const html = Bun.markdown.html(markdown.replace(/(\d) %/g, "$1\u00a0%")) as string;
     const pages = this.all.flatMap((item) => ("page" in item && !item.of ? [item.page] : []));
-    return labelled(
-      html.replace(/href="([^"]*)"/g, (_, href: string) => {
-        const id = href.startsWith("#") ? href.slice(1) : source === undefined ? undefined : pageAt(href, source, pages)?.id;
-        if (id === undefined) return `href="${this.href(href, source)}" target="_blank" rel="noopener"`;
-        return `href="#${this.all.find((item) => item.of === id && item.entry === entry)?.id ?? id}"`;
-      }),
-    );
+    const led = html.replace(/href="([^"]*)"/g, (_, href: string) => {
+      const id = href.startsWith("#") ? href.slice(1) : source === undefined ? undefined : pageAt(href, source, pages)?.id;
+      if (id === undefined) return `href="${this.href(href, source)}" target="_blank" rel="noopener"`;
+      return `href="#${this.all.find((item) => item.of === id && item.entry === entry)?.id ?? id}"`;
+    });
+    // An address written out as a link's own words: it keeps to one line.
+    return labelled(led.replace(/<a (?=href="https:\/\/([^"]+)"[^>]*>\1<\/a>)/g, '<a class="address" '));
   }
 
   /** The same section in the map's other language. */
