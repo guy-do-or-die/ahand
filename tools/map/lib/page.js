@@ -145,7 +145,9 @@
     const link = event.target.closest('a[href^="#"]');
     if (link?.matches(".skip")) {
       event.preventDefault();
-      pages.get(current).querySelector("h1").focus();
+      // With the small line over the heading, where there is one.
+      pages.get(current).querySelector(".crumb, h1").scrollIntoView();
+      pages.get(current).querySelector("h1").focus({ preventScroll: true });
     } else if (link) {
       history.replaceState({ at: scrollY, stop: stops().indexOf(link.closest(".pop") ? opener : link), open: contents.open }, "");
     }
