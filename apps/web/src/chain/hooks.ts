@@ -130,26 +130,28 @@ export interface BlockRead<T> {
 /**
  * Runs `read` when `key` changes and again on every new block, keeping the last answer while a
  * new one is on its way. Answers that come back out of order are dropped. `key` undefined, or a
- * chain this build does not read: idle. `over` says of an answer that no later block can change
- * it: it is kept and not asked for again.
+ * chain this build does not read: idle. `over` says of an answer and
+ * the block it was asked at that no later block can change it: it is kept and not asked for again.
+ * It is never told a later block: an answer from a node that was behind would then stand for good
+ * once blocks stopped coming for a while.
  */
-export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id, over?: (data: T, tip: Tip) => boolean): BlockRead<T> {
+export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id, over?: (data: T, at: Tip) => boolean): BlockRead<T> {
   const key = CLIENTS[chainId] ? asked : undefined;
   const { tip } = useChainStatus(chainId);
   const [state, setState] = useState<BlockRead<T> & { key?: string }>({ loading: key !== undefined });
   const ask = useRef(0);
   const reader = useRef(read);
   reader.current = read;
-  const last = useRef<{ key: string; data: T } | undefined>(undefined);
+  const last = useRef<{ key: string; data: T; at: Tip } | undefined>(undefined);
 
   useEffect(() => {
     if (key === undefined || !tip) return;
-    if (over && last.current?.key === key && over(last.current.data, tip)) return;
+    if (over && last.current?.key === key && over(last.current.data, last.current.at)) return;
     const mine = ++ask.current;
     reader.current(tip).then(
       (data) => {
         if (mine !== ask.current) return;
-        last.current = { key, data };
+        last.current = { key, data, at: tip };
         setState({ key, data, loading: false, atBlock: tip.number });
       },
       (error: unknown) => {
@@ -174,9 +176,9 @@ export interface HandRead {
   state?: HandState;
 }
 
-/** Whether no later block changes this Hand (`CLOSED_FOR_GOOD_S`). */
-function closedForGood({ coreHand }: { coreHand: CoreHand }, tip: Pick<Tip, "timestamp">): boolean {
-  return coreHand.closedAt > 0 && tip.timestamp - coreHand.closedAt > CLOSED_FOR_GOOD_S;
+/** Whether no later block changes this Hand, read at the block `at` (`CLOSED_FOR_GOOD_S`). */
+function closedForGood({ coreHand }: { coreHand: CoreHand }, at: Pick<Tip, "timestamp">): boolean {
+  return coreHand.closedAt > 0 && at.timestamp - coreHand.closedAt > CLOSED_FOR_GOOD_S;
 }
 
 /** A Hand from Core's `hands(id)`, read again on every block until it is closed for good, with its state at the network's time. */
@@ -189,10 +191,10 @@ export function useHand(core: Address | undefined, handId: bigint | undefined, c
   return { ...read, data: { coreHand, hand, ...(now ? { state: stateAt(now.timestamp) } : {}) } };
 }
 
-/** What Core holds for a payee in a token (`pending`), read again on every block. */
-export function usePending(core: Address | undefined, token: Address | undefined, payee: Address | undefined, chainId: number = app.chain.id): BlockRead<bigint> {
+/** What Core holds for a payee in a token (`pending`), read again on every block, until `over` says of it what it says in `useBlockRead`. */
+export function usePending(core: Address | undefined, token: Address | undefined, payee: Address | undefined, chainId: number = app.chain.id, over?: (held: bigint, at: Tip) => boolean): BlockRead<bigint> {
   const key = core && token && payee ? `${chainId}:${core}:${token}:${payee}` : undefined;
-  return useBlockRead(key, () => readPending(readerOf(chainId), core!, token!, payee!), chainId);
+  return useBlockRead(key, () => readPending(readerOf(chainId), core!, token!, payee!), chainId, over);
 }
 
 /**

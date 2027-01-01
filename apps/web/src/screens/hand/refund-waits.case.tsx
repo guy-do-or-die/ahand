@@ -26,8 +26,8 @@ plugin({
   },
 });
 
-/** `payout`: what the refund logged, or how the read of it ends. `held`: what Core holds for the raiser now, undefined while unread. `reads`: how often the closing events were asked for. `asks`: whether each draw asked what Core holds. */
-const net = { payout: "Paid" as "Paid" | "Pending" | "fails" | "silent", held: 0n as bigint | undefined, reads: 0, asks: [] as boolean[], now: 100 };
+/** `payout`: what the refund logged, or how the read of it ends. `held`: what Core holds for the raiser now, undefined while unread. `reads`: how often the closing events were asked for. `again`: of each draw that asked what Core holds, whether the next block asks it again. */
+const net = { payout: "Paid" as "Paid" | "Pending" | "fails" | "silent", held: 0n as bigint | undefined, reads: 0, again: [] as boolean[], now: 100 };
 const RAISER: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const CLOSED = 1_798_000_000;
 const REWARD = 5_000_000n;
@@ -54,9 +54,9 @@ mock.module("../../chain", () => ({
   useNow: () => ({ number: 9n, timestamp: CLOSED + net.now, stale: false }),
   useChainStatus: () => ({ tip: { number: 9n, timestamp: CLOSED + net.now }, stale: false, offline: false }),
   useHand: () => ({ loading: false, atBlock: 9n, data: { state: "refunded", hand, coreHand: { ...hand, closedAt: CLOSED, expiry: CLOSED - 100, openedAt: CLOSED - 900, reward: REWARD } } }),
-  usePending: (core?: Address, token?: Address, payee?: Address) => {
+  usePending: (core?: Address, token?: Address, payee?: Address, _chainId?: number, over?: (held: bigint, at: { timestamp: number }) => boolean) => {
     const asked = core !== undefined && token !== undefined && payee !== undefined;
-    net.asks.push(asked);
+    if (asked && net.held !== undefined) net.again.push(!over?.(net.held, { timestamp: CLOSED + net.now }));
     return asked && net.held !== undefined ? { loading: false, data: net.held } : { loading: asked };
   },
   useBlockRead: () => ({ loading: false }),
@@ -74,7 +74,7 @@ beforeAll(async () => {
   i18n.activate("en");
 });
 afterAll(() => GlobalRegistrator.unregister());
-beforeEach(() => void Object.assign(net, { payout: "Paid", held: 0n, reads: 0, asks: [], now: 100 }));
+beforeEach(() => void Object.assign(net, { payout: "Paid", held: 0n, reads: 0, again: [], now: 100 }));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -184,10 +184,9 @@ test("with nothing held for the raiser, the raiser's page reads no closing event
   await drawn();
   // The Hand's own page reads them for its receipt, once.
   expect(net.reads).toBe(1);
-  expect(net.asks).toContain(true);
-  expect(net.asks.at(-1)).toBe(false);
+  expect(new Set(net.again)).toEqual(new Set([false]));
   // A node may be behind another for a moment: a closing just made is asked about on every block.
-  Object.assign(net, { asks: [], now: 5 });
+  Object.assign(net, { again: [], now: 5 });
   await drawn();
-  expect(net.asks.at(-1)).toBe(true);
+  expect(new Set(net.again)).toEqual(new Set([true]));
 });
