@@ -1,12 +1,13 @@
 import "fake-indexeddb/auto";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { openAddress, readDescription } from "@ahand/sdk";
 import { createWalletClient, custom, erc20Abi, http, numberToHex, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../../packages/sdk/tests/helpers/anvil";
+import { STORE_WAIT_MS } from "../../store/answered";
 import { all, bookOf, closeDb, configureDb, lockedIntents, openSeed } from "../../store/db";
 import { DROP_BLOCKS } from "../../chain/finality";
 import { resume, sendCalls, type SendEnv, type SignedInWallet } from "../../wallet/send";
@@ -49,8 +50,8 @@ interface Double {
   statusAsks: () => number;
 }
 
-/** A batching wallet for `key`. `refuse` makes it answer the batch with the person's "no" (4001); `loses` makes it take the batch and send nothing. */
-function batchingWallet(key: Hex, opts: { refuse?: boolean; loses?: boolean } = {}): Double {
+/** A batching wallet for `key`. `refuse` makes it answer the batch with the person's "no" (4001); `loses` makes it take the batch and send nothing; `mute` lands it and its answer never comes back. */
+function batchingWallet(key: Hex, opts: { refuse?: boolean; loses?: boolean; mute?: boolean } = {}): Double {
   const account = privateKeyToAccount(key);
   const signer = createWalletClient({ account, chain: foundry, transport: http(chain.rpc) });
   const sent = new Map<string, Hex[]>();
@@ -79,6 +80,7 @@ function batchingWallet(key: Hex, opts: { refuse?: boolean; loses?: boolean } = 
         }
         const id = `0x${(sent.size + 1).toString(16).padStart(64, "0")}`;
         sent.set(id, hashes);
+        if (opts.mute) throw new Error("the connection to the wallet was lost");
         return { id };
       }
       case "wallet_getCallsStatus": {
@@ -545,6 +547,53 @@ describe("the Hand is in the contract, and then something breaks", () => {
     expect(await Promise.all(seen)).toEqual(["sent"]);
     expect(await all("hands")).toMatchObject([{ status: "up" }]);
   });
+});
+
+describe("the device's store says nothing any more from the moment the wallet is asked", () => {
+  /** What `work` comes to before so many of the store's waits have passed. */
+  async function inSilence<T>(waits: number, work: () => Promise<T>): Promise<T | "still waiting"> {
+    return Promise.race([work(), Bun.sleep(waits * STORE_WAIT_MS + 1_500).then(() => "still waiting" as const)]);
+  }
+  const { transaction } = IDBDatabase.prototype;
+  /** The store is silent from the moment the wallet is asked. */
+  const silentOnceAsked = (ports: Ports): Ports => ({
+    ...ports,
+    send: (calls, options) =>
+      ports.send(calls, {
+        ...options,
+        onIntent: async (intent) => {
+          await options.onIntent(intent);
+          const nothing = () => ({});
+          IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ put: nothing, get: nothing, getAll: nothing, delete: nothing }) }) as unknown as IDBTransaction;
+        },
+      }),
+  });
+  afterEach(() => void (IDBDatabase.prototype.transaction = transaction));
+
+  test("the person declines: the raise ends and says so", async () => {
+    const double = batchingWallet(ANVIL_KEYS[1]!, { refuse: true });
+    const ports = silentOnceAsked(portsOf(double, { repeats: false }));
+    expect(await inSilence(1, () => raise(draft("Declined in silence"), ctx, ports))).toEqual({ ok: false, problem: { id: "common.error.refused", code: "WALLET 4001 · User rejected the request." } });
+  }, 20_000);
+
+  test("the wallet's answer is lost, though the Hand went up: the look for it finds the Hand", async () => {
+    const double = batchingWallet(ANVIL_KEYS[2]!, { mute: true });
+    const count = await handsCount();
+    const ports = silentOnceAsked(portsOf(double, { repeats: false }));
+    const lost = await inSilence(1, () => raise(draft("Lost in silence"), ctx, ports));
+    expect(lost).toMatchObject({ ok: false, problem: { id: "raise.error.unknown", pending: true }, record: { status: "asked" } });
+    const { record } = lost as { record: RaiseRecord };
+    const found = await inSilence(3, () => resumeRaise(record, ctx, (intent, options) => resume(env(), intent, { ...options, wallet: double.wallet }), double.address));
+    expect(found).toMatchObject({ ok: true, up: { raised: { hand: { handId: count + 1n } } } });
+    expect(await handsCount()).toBe(count + 1n);
+
+    // The store answers again after a reload: the same Hand with its link, and nothing sent twice.
+    IDBDatabase.prototype.transaction = transaction;
+    closeDb();
+    const again = await resumeRaise((await unfinished(ctx))!, ctx, (intent, options) => resume(env(), intent, { ...options, wallet: double.wallet }), double.address);
+    expect(again.ok && again.up.written?.description).toMatchObject({ status: "attached", title: "Lost in silence" });
+    expect(await handsCount()).toBe(count + 1n);
+  }, 40_000);
 });
 
 describe("a raise left in the wallet's window while another tab opens /raise", () => {

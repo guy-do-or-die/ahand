@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { Address, Hex } from "viem";
 
+import { STORE_WAIT_MS } from "../../store/answered";
 import { all, configureDb, lockedIntents } from "../../store/db";
 import type { Intent, SendResult } from "../../wallet";
-import { raise, unfinished, type Draft, type Ports, type RaiseContext } from "./flow";
+import { raise, resumeRaise, unfinished, type Draft, type Ports, type RaiseContext } from "./flow";
 
 /**
  * The raise flow's answers when the send does not simply land, with
@@ -271,4 +272,35 @@ describe("a user operation the bundler turned down before taking it", () => {
     expect(record).toMatchObject({ status: "asked", nonce: 7, from: RAISER });
     expect(record!.userOp).toBeUndefined();
   });
+});
+
+describe("the raise ends and the device's store says nothing any more", () => {
+  const { transaction } = IDBDatabase.prototype;
+  const silence = () => {
+    const nothing = () => ({});
+    IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ put: nothing, get: nothing, getAll: nothing, delete: nothing }) }) as unknown as IDBTransaction;
+  };
+  afterEach(() => void (IDBDatabase.prototype.transaction = transaction));
+  const hash = `0x${"dd".repeat(32)}` as Hex;
+  const ends = {
+    reverted: { ok: false, reason: "reverted", step: 0, sent: [hash], hash } as unknown as SendResult,
+    dropped: { ok: false, reason: "dropped", step: 0, sent: [], intent: { ...asked(1, 0), hash } } as unknown as SendResult,
+  };
+  /** One wait for the store, and no more. */
+  const soon = <T>(work: Promise<T>) => Promise.race([work, Bun.sleep(STORE_WAIT_MS + 1_500).then(() => "still waiting" as const)]);
+
+  test.each(["reverted", "dropped"] as const)("%s: said after one wait, in the tab that raised it and in one that followed it", async (how) => {
+    const left = ports(async (_calls, options) => {
+      await options.onIntent({ ...asked(1, 0), hash });
+      silence();
+      return ends[how];
+    });
+    expect(await soon(raise(draft({ reward: 0n }), ctx, left))).toEqual({ ok: false, problem: { id: `raise.error.${how}` } });
+
+    IDBDatabase.prototype.transaction = transaction;
+    await raise(draft({ reward: 0n }), ctx, ports(async (_calls, options) => (await options.onIntent({ ...asked(1, 0), hash }), { ok: false, reason: "stopped", step: 0, sent: [], intent: asked(1, 0) }) as unknown as SendResult));
+    const record = (await unfinished(ctx))!;
+    silence();
+    expect(await soon(resumeRaise(record, ctx, async () => ends[how]))).toEqual({ ok: false, problem: { id: `raise.error.${how}` } });
+  }, 30_000);
 });

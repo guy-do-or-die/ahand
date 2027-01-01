@@ -222,18 +222,31 @@ function newIntent(): string {
 /**
  * A refusal or a failure before the raise was handed to the wallet, or a user operation the
  * bundler turned down before taking it: nothing is kept but the spent number. Never called once
- * the wallet gave back a hash or a batch id.
+ * the wallet gave back a hash or a batch id. Like every end of a raise, it is said after one wait
+ * for the store at most (store/answered.ts); a store that answers later still lets go of it.
  */
 async function forget(record: HandRecord): Promise<void> {
+  await answered(
+    dropSeed(record.intent)
+      .catch(() => undefined)
+      .then(() => remove("hands", record.intent)),
+  );
+}
+
+/** The record of a raise that is over, and its locked copy gone. */
+async function keepOver(record: HandRecord): Promise<void> {
+  await put("hands", record).catch(() => undefined);
   await dropSeed(record.intent).catch(() => undefined);
-  await remove("hands", record.intent).catch(() => undefined);
 }
 
 /** Nothing from this raise left the account: the record says so, and the locked copy goes. */
 async function markDropped(record: HandRecord): Promise<HandRecord> {
-  const dropped: HandRecord = { ...record, status: "dropped", ...((await raisedSince(record)) ? { droppedSeen: true } : {}) };
-  await put("hands", dropped).catch(() => undefined);
-  await dropSeed(record.intent).catch(() => undefined);
+  let dropped: HandRecord = { ...record, status: "dropped" };
+  const keep = async () => {
+    if (await raisedSince(record)) dropped = { ...dropped, droppedSeen: true };
+    await keepOver(dropped);
+  };
+  await answered(keep());
   return dropped;
 }
 
@@ -549,8 +562,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     if (raiseLeft) {
       if (result.reason === "reverted") {
         record = { ...record, status: "reverted" };
-        await put("hands", record).catch(() => undefined);
-        await dropSeed(record.intent).catch(() => undefined);
+        await answered(keepOver(record));
         return { ok: false, problem: { ...problemOfRefusal(result.refusal), id: result.refusal ? messageIdOf(result.refusal) : "raise.error.reverted" } };
       }
       if (result.reason === "dropped") {
@@ -793,14 +805,13 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
     onIntent: async (found) => {
       if (!found.hash || kept.txHash) return;
       kept = { ...kept, txHash: found.hash };
-      await put("hands", kept).catch(() => undefined);
+      await answered(put("hands", kept));
     },
     ...(probe ? { probe } : {}),
   });
   if (!result.ok) {
     if (result.reason === "reverted") {
-      await put("hands", { ...kept, status: "reverted" }).catch(() => undefined);
-      await dropSeed(kept.intent).catch(() => undefined);
+      await answered(keepOver({ ...kept, status: "reverted" }));
       return { ok: false, problem: { id: "raise.error.reverted" } };
     }
     // A batch's own word is its wallet's: with none in to ask, a nonce used by something else does not say that it was dropped.
