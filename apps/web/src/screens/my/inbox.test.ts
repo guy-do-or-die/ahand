@@ -293,6 +293,37 @@ describe("my: the conversation under an answer is the device's", () => {
     Date.now = realNow;
   });
 
+  test("notes still waiting their turn behind an answer when the account leaves are not shown after it, and come again when it is back", async () => {
+    db.configureDb({ name: `inbox-leave-queue-${process.pid}` });
+    const who = await import("../../wallet/who");
+    const { heardOf } = await import("../give/heard");
+    const box = newInbox();
+    const giver = await answered(box, "I know a quiet flat");
+    who.setWho("0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
+    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const thread = inbox.threadKey(key, giver.pub);
+    // The network holds the answer's Hand back, and the notes wait behind it.
+    let asked = false;
+    let give = () => undefined as void;
+    const held = new Promise<void>((resolve) => (give = resolve));
+    inbox.listenOn(key, box.secret, async () => ((asked = true), await held, getHand()));
+    await until(() => asked, 5_000, "the answer being opened");
+    await note(box, giver, "My phone is 1.", 1_793_534_100);
+    await note(box, giver, "And 2.", 1_793_534_101);
+    await Bun.sleep(300);
+
+    who.setWho(undefined);
+    give();
+    await until(async () => (await db.forHand("inbox", key)).length === 1, 5_000, "the answer in the store");
+    await Bun.sleep(300);
+    expect(heardOf(thread)).toEqual([]);
+
+    inbox.listenOn(key, box.secret, getHand);
+    await until(async () => (await db.heardIn(thread)).length === 2, 5_000, "the notes, sent again");
+    expect(heardOf(thread).map((line) => line.text).sort()).toEqual(["And 2.", "My phone is 1."]);
+    inbox.stopListening();
+  });
+
   test("the raiser's reply is an outbox entry with its wrap and no key, and reaches the giver as the Hand's inbox", async () => {
     db.configureDb({ name: `inbox-own-replies-${process.pid}` });
     const box = newInbox();

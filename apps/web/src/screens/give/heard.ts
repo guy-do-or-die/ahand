@@ -156,11 +156,13 @@ async function write(thread: string, line: HeardLine): Promise<boolean> {
  * One message of the other person as it reaches this tab, with the signed reply it carried, if any.
  * Known by its id, it changes nothing: a signed reply is the message's and is never added later.
  * New, it takes its place and, with `keep`, is written to the device. Without `keep` it lives in
- * this tab until `keepHeard` (a message whose conversation the device does not hold yet). True when
- * it was written and this device did not have it before.
+ * this tab until `keepHeard` (a message whose conversation the device does not hold yet). Where
+ * `stands` says no once the device has been read, whoever it was for has left, and nothing of it is
+ * shown or written. True when it was written and this device did not have it before.
  */
-export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; signedReply?: HeardLine["signedReply"] }, keep: boolean): Promise<boolean> {
+export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; signedReply?: HeardLine["signedReply"] }, keep: boolean, stands: () => boolean = () => true): Promise<boolean> {
   await loadHeard(thread);
+  if (!stands()) return false;
   let line = lines.get(thread)?.find((have) => have.id === message.id);
   if (!line) {
     line = { id: message.id, text: message.text, at: message.at, pos: placeOf(message, deviceClock()), ...(message.signedReply ? { signedReply: message.signedReply } : {}) };

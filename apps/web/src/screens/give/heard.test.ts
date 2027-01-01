@@ -57,6 +57,18 @@ test("the account leaves: none of its messages stay in the tab, written or not",
   expect(said(thread)).toEqual([]);
 });
 
+test("the account leaves while the device is read for a message that just came: it is neither shown nor written", async () => {
+  const thread = await raised(905n);
+  let listening = true;
+  const first = hear(thread, line(1), true, () => listening);
+  listening = false;
+  dropStoreKeysOf(RAISER);
+  expect(await first).toBe(false);
+  await Bun.sleep(50);
+  expect(said(thread)).toEqual([]);
+  expect(await heardIn(thread)).toEqual([]);
+});
+
 test("the account leaves while its messages are being read again: what was opened before that does not come back after it", async () => {
   const thread = await raised(904n);
   const key = await deviceStoreKey(by);

@@ -312,7 +312,7 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
         const message = { id: meta.id, text: envelope.text, at: meta.at, live: meta.live };
         // In the same line as the answers: a note that follows its answer finds the answer stored.
         intakes = intakes
-          .then(() => hearNote(hand, from, message))
+          .then(() => hearNote(hand, from, message, () => listening.get(hand)?.stop === stop))
           .then((genuine) => genuine && read(meta.wrap))
           .catch(() => undefined);
       }
@@ -385,14 +385,17 @@ export async function accept(record: InboxRecord): Promise<boolean> {
  * One giver's note. It is written to the device only when the device holds an answer from the
  * same chat key: anyone who knows a Hand's inbox key can write to it, and what no answer card
  * would ever show is not kept beyond this tab. True for a note this device did not have, under an
- * answer Core accepted: anyone can send an answer Core refuses and write under it.
+ * answer Core accepted: anyone can send an answer Core refuses and write under it. One whose turn
+ * came when the tab no longer listened (`stands`) is let go of: its account has left, and the relays
+ * send it again once it is back.
  */
-async function hearNote(hand: string, from: Hex, message: { id: string; text: string; at: number; live: boolean }): Promise<boolean> {
+async function hearNote(hand: string, from: Hex, message: { id: string; text: string; at: number; live: boolean }, stands: () => boolean): Promise<boolean> {
   const thread = threadKey(hand, from);
   const answers = await answersBy(hand, from);
   const keep = answers.length > 0;
+  if (!stands()) return false;
   if (!keep) unkept.set(hand, (unkept.get(hand) ?? new Set()).add(from.toLowerCase()));
-  return (await hear(thread, message, keep)) && answers.some((record) => record.accepted);
+  return (await hear(thread, message, keep, stands)) && answers.some((record) => record.accepted);
 }
 
 /** Writes to the device the conversations of this Hand that waited in this tab for their answer. */
