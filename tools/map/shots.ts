@@ -2,9 +2,9 @@
  * Pictures of every section of a built map, at a desktop and a phone width, and what the browser
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
  * each other, a box, an arrowhead or a drawing, a picture shrunk on a desktop, contents that a window
- * made wider does not show, a way Back that loses the reader's place, a link that leaves the keyboard
- * behind, a section whose address opens it below its top, a heading hidden under the line on top where
- * no script runs.
+ * made wider does not show or moves the page for, a way Back that loses the reader's place, a link that
+ * leaves the keyboard behind, an address that opens another section or its own below its top, a heading
+ * hidden under the line on top where no script runs.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine webkit]      # OUT holds index.html (docs/map/dist)
  *
@@ -113,7 +113,11 @@ async function together(ids: readonly string[], open: () => Promise<Page>, work:
   );
 }
 
-/** A section opened by its address, as from a link someone sent: it stands at its top, and its line in the contents is in sight. */
+/**
+ * A section opened by its address, as from a link someone sent: it is the one on screen, at its top, and
+ * its line in the contents is in sight. The last one, whose line is the furthest down them, is loaded
+ * again too, and stays where it was read to.
+ */
 async function addressed(ids: readonly string[], open: () => Promise<Page>, url: string): Promise<string[]> {
   const wrong: string[] = [];
   await together(ids, open, async (page, id) => {
@@ -121,32 +125,51 @@ async function addressed(ids: readonly string[], open: () => Promise<Page>, url:
     await page.goto("about:blank");
     await page.goto(`${url}#${id}`);
     await page.evaluate(() => document.fonts.ready);
-    const { down, seen } = await page.evaluate((name) => {
+    const { on, down, seen } = await page.evaluate((name) => {
       const toc = document.querySelector(".toc")!.getBoundingClientRect();
       const line = document.querySelector(`[data-link="${name}"]`)?.getBoundingClientRect();
-      return { down: Math.round(scrollY), seen: !line || (line.top >= toc.top && line.bottom <= Math.min(toc.bottom, innerHeight)) };
+      const inSight = !line || (line.height > 0 && line.top >= toc.top && line.bottom <= Math.min(toc.bottom, innerHeight));
+      return { on: document.querySelector<HTMLElement>(".page.on")?.dataset.page, down: Math.round(scrollY), seen: inSight };
     }, id);
+    if (on !== id) wrong.push(`${id}, by its address: ${on} opens`);
     if (down !== 0) wrong.push(`${id}, by its address: it opens ${down}px down`);
     if (!seen) wrong.push(`${id}, by its address: its line in the contents is out of sight`);
+    if (id !== ids.at(-1)) return;
+    const left = await page.evaluate(() => {
+      scrollTo(0, 200);
+      return Math.round(scrollY);
+    });
+    // Safari's engine writes the line down a moment after the page has come to rest.
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.waitForTimeout(100);
+    const again = await page.evaluate(() => Math.round(scrollY));
+    if (Math.abs(again - left) > 1) wrong.push(`${id}, loaded again: at ${again}px, left at ${left}px`);
   });
   return wrong;
 }
 
-/** A page opened at a phone's width and then made wider, as a tablet is when it is turned, and back: its contents are shut when narrow, there when wide. */
+/**
+ * A page opened at a phone's width and then made wider, as a tablet is when it is turned, and back: its
+ * contents are shut when narrow, there when wide, and the page stays at its top. The last section: its
+ * line is the one the contents have to scroll to.
+ */
 async function turned(page: Page, url: string): Promise<string[]> {
   const [desk, phone] = WIDTHS;
   const wrong: string[] = [];
   await page.setViewportSize({ width: phone.width, height: phone.height });
   await page.goto(url);
   await page.evaluate(() => {
-    location.hash = document.querySelector<HTMLElement>(".toc [data-link]")!.dataset.link!;
+    location.hash = [...document.querySelectorAll<HTMLElement>(".toc [data-link]")].at(-1)!.dataset.link!;
   });
-  for (const size of [phone, desk, phone]) {
+  for (const size of [phone, LOW, phone, desk, phone]) {
     await page.setViewportSize({ width: size.width, height: size.height });
     // The page is told of its new width with the next frame.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const there = await page.evaluate(() => [...document.querySelectorAll(".toc [data-link]")].some((link) => link.checkVisibility()));
-    if (there !== (size === desk)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
+    if (there !== (size !== phone)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
+    const down = await page.evaluate(() => Math.round(scrollY));
+    if (down !== 0) wrong.push(`turned to ${size.width}px: the page is ${down}px down`);
   }
   return wrong;
 }
