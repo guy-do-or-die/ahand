@@ -92,7 +92,7 @@ export async function shoot(
       measures.push(...found.sort((a, b) => ids.indexOf(a.page) - ids.indexOf(b.page)));
     }));
     errors.push(
-      ...(await addressed(ids, () => open(LOW), url)),
+      ...(await Promise.all([LOW, WIDTHS[1]].map((size) => addressed(ids, size.name, () => open(size), url)))).flat(),
       ...(await turned(await browser.newPage(), url)),
       ...(await returned(await browser.newPage(), url)),
       ...(await skipped(await browser.newPage(), url)),
@@ -119,10 +119,10 @@ async function together(ids: readonly string[], open: () => Promise<Page>, work:
 
 /**
  * A section opened by its address, as from a link someone sent: it is the one on screen, at its top, and
- * its line in the contents is in sight. The last one, whose line is the furthest down them, is loaded
- * again too, and stays where it was read to.
+ * its line in the contents, where they stand open, is in sight. The last one, whose line is the furthest
+ * down them, is loaded again too, and stays where it was read to.
  */
-async function addressed(ids: readonly string[], open: () => Promise<Page>, url: string): Promise<string[]> {
+async function addressed(ids: readonly string[], name: string, open: () => Promise<Page>, url: string): Promise<string[]> {
   const wrong: string[] = [];
   await together(ids, open, async (page, id) => {
     // From an empty page: from the map itself only the #name would change, and nothing would load.
@@ -131,13 +131,14 @@ async function addressed(ids: readonly string[], open: () => Promise<Page>, url:
     await page.evaluate(() => document.fonts.ready);
     const { on, down, seen } = await page.evaluate((name) => {
       const toc = document.querySelector(".toc")!.getBoundingClientRect();
-      const line = document.querySelector(`[data-link="${name}"]`)?.getBoundingClientRect();
+      const line = document.querySelector(".toc details[open]")?.querySelector(`[data-link="${name}"]`)?.getBoundingClientRect();
       const inSight = !line || (line.height > 0 && line.top >= toc.top && line.bottom <= Math.min(toc.bottom, innerHeight));
       return { on: document.querySelector<HTMLElement>(".page.on")?.dataset.page, down: Math.round(scrollY), seen: inSight };
     }, id);
-    if (on !== id) wrong.push(`${id}, by its address: ${on} opens`);
-    if (down !== 0) wrong.push(`${id}, by its address: it opens ${down}px down`);
-    if (!seen) wrong.push(`${id}, by its address: its line in the contents is out of sight`);
+    const said = `${name}, ${id}`;
+    if (on !== id) wrong.push(`${said}, by its address: ${on} opens`);
+    if (down !== 0) wrong.push(`${said}, by its address: it opens ${down}px down`);
+    if (!seen) wrong.push(`${said}, by its address: its line in the contents is out of sight`);
     if (id !== ids.at(-1)) return;
     const left = await page.evaluate(() => {
       scrollTo(0, 200);
@@ -146,9 +147,9 @@ async function addressed(ids: readonly string[], open: () => Promise<Page>, url:
     // Safari's engine writes the line down a moment after the page has come to rest.
     await page.waitForTimeout(500);
     await page.reload();
-    await page.waitForTimeout(100);
-    const again = await page.evaluate(() => Math.round(scrollY));
-    if (Math.abs(again - left) > 1) wrong.push(`${id}, loaded again: at ${again}px, left at ${left}px`);
+    await page.waitForTimeout(500);
+    const again = await page.evaluate(() => ({ on: document.querySelector<HTMLElement>(".page.on")?.dataset.page, at: Math.round(scrollY) }));
+    if (again.on !== id || Math.abs(again.at - left) > 1) wrong.push(`${said}, loaded again: ${again.on} at ${again.at}px, left at ${left}px`);
   });
   return wrong;
 }
@@ -361,4 +362,5 @@ if (import.meta.main) {
   for (const m of bad) process.stdout.write(`${m.width} ${m.page}: ${findings(m).join("; ")}\n`);
   for (const error of errors) process.stdout.write(`error ${error}\n`);
   process.stdout.write(`${measures.length} pictures in ${into}; ${bad.length} with findings, ${errors.length} script errors\n`);
+  process.exitCode = bad.length || errors.length ? 1 : 0;
 }
