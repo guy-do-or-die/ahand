@@ -59,9 +59,12 @@ a {
 h1:focus {
   outline: none;
 }
-/* While the keyboard is on it, it stands in the place of the map's name, clear of the entries beside it. */
+/* While the keyboard is on it, it stands in the place of the map's name, clear of the entries beside it,
+   and over that name, which would take a press on it. Safari takes the keyboard off a link that is
+   pressed: it stays until the press is over. */
 .skip {
   position: absolute;
+  z-index: 1;
   top: 10px;
   left: -9px;
   padding: 4px 9px;
@@ -70,10 +73,10 @@ h1:focus {
   color: var(--paper);
   text-decoration: none;
 }
-.skip:not(:focus) {
+.skip:not(:focus, :active) {
   clip-path: inset(50%);
 }
-.skip:focus ~ .brand {
+.skip:is(:focus, :active) ~ .brand {
   opacity: 0;
 }
 code {

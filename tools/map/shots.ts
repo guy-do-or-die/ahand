@@ -3,8 +3,8 @@
  * measures on them: a page that scrolls sideways, text that does not fit its box, words that cross
  * each other, a box, an arrowhead or a drawing, a picture shrunk on a desktop, contents that a window
  * made wider does not show or moves the page for, a way Back that loses the reader's place, a link that
- * leaves the keyboard behind, an address that opens another section or its own below its top, a heading
- * hidden under the line on top where no script runs.
+ * leaves the keyboard behind, an address that opens another section or its own below its top, a link past
+ * the contents that leads elsewhere, a heading hidden under the line on top where no script runs.
  *
  *   bun tools/map/shots.ts [OUT] [--into DIR] [--only id,id] [--engine NAME]      # OUT holds index.html (docs/map/dist)
  *
@@ -95,6 +95,7 @@ export async function shoot(
       ...(await addressed(ids, () => open(LOW), url)),
       ...(await turned(await browser.newPage(), url)),
       ...(await returned(await browser.newPage(), url)),
+      ...(await skipped(await browser.newPage(), url)),
       ...(await unscripted(browser, url)),
     );
   } finally {
@@ -173,6 +174,51 @@ async function turned(page: Page, url: string): Promise<string[]> {
     if (there !== (size !== phone)) wrong.push(`turned to ${size.width}px: the contents are ${there ? "open" : "gone"}`);
     const down = await page.evaluate(() => Math.round(scrollY));
     if (down !== 0) wrong.push(`turned to ${size.width}px: the page is ${down}px down`);
+  }
+  return wrong;
+}
+
+/**
+ * The link past the contents, which shows itself to the keyboard: in the section's own language, and by
+ * Enter and by a press alike the section stays, its first line clear of the line on top, its heading with
+ * the keyboard on it.
+ */
+async function skipped(page: Page, url: string): Promise<string[]> {
+  const wrong: string[] = [];
+  for (const { name, width, height } of WIDTHS) {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    const ids = await page.evaluate(() => [
+      ...[...document.querySelectorAll<HTMLElement>("[data-tab]")].map((tab) => tab.dataset.tab!),
+      [...document.querySelectorAll<HTMLElement>(".toc [data-link]")].at(-1)!.dataset.link!,
+    ]);
+    for (const id of ids) {
+      for (const by of ["Enter", "a press"]) {
+        await page.goto("about:blank");
+        await page.goto(`${url}#${id}`);
+        await page.keyboard.press("Tab");
+        const said = `${name}, ${id}, past the contents by ${by}`;
+        const link = await page.evaluate(() => {
+          const stop = document.activeElement as HTMLElement;
+          const { left, top, width, height } = stop.getBoundingClientRect();
+          return { own: stop.matches(".skip") && stop.lang === document.querySelector<HTMLElement>(".page.on")!.lang, x: left + width / 2, y: top + height / 2 };
+        });
+        if (!link.own) {
+          wrong.push(`${said}: the keyboard's first stop is not that link in the section's language`);
+          continue;
+        }
+        if (by === "Enter") await page.keyboard.press("Enter");
+        else await page.mouse.click(link.x, link.y);
+        const { on, clear, held } = await page.evaluate(() => {
+          const section = document.querySelector<HTMLElement>(".page.on")!;
+          const first = section.querySelector(".crumb, h1")!.getBoundingClientRect();
+          return { on: section.dataset.page, clear: first.top >= document.querySelector("header")!.getBoundingClientRect().bottom, held: document.activeElement === section.querySelector("h1") };
+        });
+        if (on !== id) wrong.push(`${said}: ${on} opens`);
+        else if (!clear) wrong.push(`${said}: its first line is under the line on top`);
+        else if (!held) wrong.push(`${said}: the keyboard is not on its heading`);
+      }
+    }
   }
   return wrong;
 }
