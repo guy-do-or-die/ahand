@@ -114,8 +114,9 @@ h3 {
   font-size: 13.5px;
 }
 /* The line on top would cover what the page scrolls to: a link the keyboard goes to and, with no
-   script, the name a link leads to. It stops where a section's first words stand with nothing scrolled.
-   At the window's foot there is room for the ring. */
+   script, the name a link leads to. On a wide window it stops where a section's first words stand with
+   nothing scrolled; on a narrow one they stand lower there, under the shut contents. At the window's
+   foot there is room for the ring. */
 .layout * {
   scroll-margin-block: 71px 8px;
 }
