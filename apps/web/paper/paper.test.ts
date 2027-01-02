@@ -86,6 +86,15 @@ describe("whitepaper: the two languages are one paper", () => {
     }
   });
 
+  test("a fresh address is free wherever the paper says what it takes to have one", () => {
+    const free = { en: /fresh address(?:\*\*)? is free/gi, ru: /свежий адрес(?:\*\*)? бесплатен/gi };
+    const paid = { en: /fresh address(?:\*\*)? costs/i, ru: /свежий адрес(?:\*\*)? стоит/i };
+    for (const lang of LANGS) {
+      expect(source(lang).match(free[lang]), lang).toHaveLength(2);
+      expect(source(lang), lang).not.toMatch(paid[lang]);
+    }
+  });
+
   test("the public text names no private record, path or person's chat", () => {
     for (const lang of LANGS) expect(source(lang), lang).not.toMatch(/\/home\/|IDEA-|CONFLICT-|\bIN-\d|\bР-\d|knowledge\/|scratchpad|INBOX/);
   });

@@ -9,7 +9,7 @@
  * what the Markdown gives, so a change to the text cannot reach the site half done. The PDF is
  * printed by Chromium (Playwright's) from the same HTML, with a title page, contents, a running
  * footer with the version and the draft mark, and page numbers. A PDF of an earlier version is
- * kept: its address stays.
+ * not served beside it (paper.test.ts): take it out when the version changes.
  */
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
