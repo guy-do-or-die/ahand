@@ -2,7 +2,7 @@
 title: "aHand: help that travels hand to hand"
 subtitle: "Studies, decisions and game theory behind a protocol of thanks along a chain of people"
 version: "0.1.1"
-date: "2026-12-31"
+date: "2027-01-02"
 status: "Draft"
 authors: "The aHand project"
 license: "CC BY 4.0"
@@ -758,7 +758,7 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 | 0.1 | 15.12.2026 | A donation is exactly 1% of the reward; on a Hand with data the asking side donates and puts a 👎 only once the 🙏 has recorded who asked; Signals refuses Core as a donee; the Core, Tip and Signals now on Base Sepolia and their addresses |
 | 0.1 | 20.12.2026 | A helper with a signed reply chooses whether its 👎 is 1% of the reward the reply names or of the Hand's whole reward; Signals has ✋ for raising a Hand and 🤝 for passing on a thanked one |
 | 0.1 | 22.12.2026 | Core, Signals and Tip are on Base: their addresses, and the two donees Signals lists there |
-| 0.1.1 | 31.12.2026 | Thirteen corrections: a route is paid only if the raiser thanks, a 👍 does not say who paid it, a 👍 cannot be given to another account, the list of donees is not alone in holding 👍 up, Circle can freeze the USDC in Core |
+| 0.1.1 | 02.01.2027 | Thirteen corrections: a route is paid only if the raiser thanks, a 👍 does not say who paid it, a 👍 cannot be given to another account, the list of donees is not alone in holding 👍 up, Circle can freeze the USDC in Core |
 
 ## Legal notice
 
@@ -768,4 +768,4 @@ This paper, its text and its figures, is licensed under the Creative Commons Att
 
 ## How to cite
 
-The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1.1, draft of 31 December 2026. ahand.in/paper
+The aHand project (2027). *aHand: help that travels hand to hand.* Whitepaper, version 0.1.1, draft of 2 January 2027. ahand.in/paper
