@@ -19,7 +19,7 @@ import { build } from "./build.ts";
 import { ownerless, packageDrift, unbacked } from "./lib/imports.ts";
 import { load, MAP_DIR, pages, ROOT } from "./lib/project.ts";
 import { items, readConfig } from "./lib/render.ts";
-import { brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
+import { brokenLinks, brokenTurns, budgets, deadLinks, held, leaks, missingPaths, peoplePages, peopleWords, privateStrings, SECRETS, unknownAddresses, unknownCommands, uncovered, unshown } from "./lib/rules.ts";
 import { translated } from "./lib/words.ts";
 
 const argv = process.argv.slice(2);
@@ -75,7 +75,7 @@ try {
   const html = build({ model: open, out });
   say("public page", [...leaks(html), ...deadLinks(html, bases)]);
   if (extra) {
-    say("public page holds a private string", [...kept, ...privateStrings(full, open)].filter((value) => html.toLowerCase().includes(value.toLowerCase())));
+    say("public page holds a private string", held(html, [...kept, ...privateStrings(full, open)]));
     const theirs = mkdtempSync(join(tmpdir(), "ahand-map-check-"));
     const page = build({ model: full, extra, out: theirs });
     say("private page", [...leaks(page, SECRETS), ...deadLinks(page, all)]);

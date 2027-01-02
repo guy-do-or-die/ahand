@@ -11,7 +11,7 @@ import type { Element, Export, View, ViewNode } from "../map/lib/export.ts";
 import { importEdges, tracked, unbacked } from "../map/lib/imports.ts";
 import { picture } from "../map/lib/picture.ts";
 import { type Config, ending, type Item, items, labelled, pageAt, readConfig, render } from "../map/lib/render.ts";
-import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
+import { bannedWords, brokenLinks, brokenTurns, budgets, deadLinks, held, leaks, missingPaths, SECRETS, unknownAddresses, unknownCommands, uncovered } from "../map/lib/rules.ts";
 import { translated } from "../map/lib/words.ts";
 
 const BASE = "https://example.org/blob/main/";
@@ -101,6 +101,10 @@ describe("the map's checks find", () => {
     expect(leaks("url(data:font/woff2;base64,sk-abcdefghijklmnopqrstuvwx) 1.62.0")).toEqual([]);
   });
 
+  test("a private string on the public page, however its text is written down", () => {
+    expect(held("<p>The Bell\u00a0🔔 &amp; the door</p>", ["the bell 🔔", "Bell 🔔 & the", "a window"])).toEqual(["the bell 🔔", "Bell 🔔 & the"]);
+  });
+
   test("a picture over its budget, a title that asks nothing and an arrow with no words", () => {
     const nodes = Array.from({ length: 16 }, (_, i) => node(`n${i}`));
     const view = { id: "v", _type: "element", title: "Group / The parts", tags: ["dev"], description: { txt: "All." }, nodes, edges: [{ source: "n0", target: "n1", label: "[...]" }], bounds: { width: 1300, height: 100 } } as unknown as View;
@@ -184,9 +188,12 @@ describe("the page", () => {
     expect(links.map((link) => `${link.split(">")[1]} ${link.includes('class="address"')}`)).toEqual(["a.b/c-d true", "a word false"]);
   });
 
-  test("keeps a number with its percent and a word with the emoji after it", () => {
-    const said = { ...view("v", "dev", [node("app")]), description: { md: "Up to 1 % for [a 👎](b.md), or 👍 👎." } } as unknown as View;
-    expect(built({ elements, views: { v: said } })).toMatch(/Up to 1\u00a0% for <a [^>]*>a\u00a0👎<\/a>, or\u00a0👍 👎\./);
+  test("keeps a number with its percent and a word with the emoji after it, in a box too, and leaves code and tags alone", () => {
+    const said = { ...view("v", "dev", [node("app")]), title: "G / A 👎?", description: { md: "Up to 1 % for [a 👎](b.md), or 👍 👎, `1 % 👎 or 👍`." } } as unknown as View;
+    const html = built({ elements: { app: { ...elements.app, summary: { txt: "Takes 1 % and 👎" } } as unknown as Element }, views: { v: said } });
+    expect(html).toMatch(/Up to 1\u00a0% for <a [^>]*>a\u00a0👎<\/a>, or\u00a0👍 👎, <code>1 % 👎 or 👍<\/code>\./);
+    expect(html).toContain('<span class="sum">Takes 1\u00a0% and\u00a0👎</span>');
+    expect(html).toContain('aria-label="A 👎?"');
   });
 
   test("gives each entry a key to the boxes that stand in its pictures, in its own words", () => {

@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { type Element, type Export, type View, heading, list, text } from "./export.ts";
 import { type Page, pages } from "./project.ts";
+import { esc } from "./render.ts";
 
 /** What one view may hold and still be read without zooming at 1400 × 900. */
 export const BUDGET = {
@@ -338,6 +339,12 @@ export function privateStrings(full: Export, open: Export): string[] {
   const titles = own.map((element) => element.title);
   const ownViews = Object.values(full.views).filter((view) => !open.views[view.id]);
   return [...new Set([...titles, ...own.map((e) => text(e.summary)), ...ownViews.map((v) => v.title ?? "")].filter((value) => value.length >= 12))];
+}
+
+/** Those of `values` the page holds, as its text has them: escaped, with a space a line does not break at. */
+export function held(page: string, values: readonly string[]): string[] {
+  const read = page.replaceAll("\u00a0", " ").toLowerCase();
+  return values.filter((value) => [value, esc(value)].some((said) => read.includes(said.toLowerCase())));
 }
 
 export function paths(element: Element): string[] {

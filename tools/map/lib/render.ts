@@ -267,8 +267,7 @@ class Renderer {
 
   /** Markdown of an entry: a link to another section of the map leads to it in the entry's own language. */
   private markdown(markdown: string, entry: string, source?: string): string {
-    // A number keeps its "%" on its line, and a word the emoji after it.
-    const html = Bun.markdown.html(markdown.replace(/(\d) (?=%)|(\p{L}) (?=\p{Extended_Pictographic})/gu, "$1$2\u00a0")) as string;
+    const html = Bun.markdown.html(markdown) as string;
     const pages = this.all.flatMap((item) => ("page" in item && !item.of ? [item.page] : []));
     const led = html.replace(/href="([^"]*)"/g, (_, href: string) => {
       const id = href.startsWith("#") ? href.slice(1) : source === undefined ? undefined : pageAt(href, source, pages)?.id;
@@ -615,6 +614,11 @@ class Renderer {
   }
 }
 
+/** A number keeps its "%" on its line, and a word the emoji after it: in every text of the page, but in no code and in no tag. */
+export function joined(html: string): string {
+  return html.replace(/<code\b[\s\S]*?<\/code>|<[^>]*>|[^<]+/g, (part) => (part.startsWith("<") ? part : part.replace(/(\d) (?=%)|(\p{L}) (?=\p{Extended_Pictographic})/gu, "$1$2\u00a0")));
+}
+
 /** A written page's tables: every cell after the first says its column, for a phone, where a row stands as a card. */
 export function labelled(html: string): string {
   return html.replace(/<table>([\s\S]*?)<\/table>/g, (_, table: string) => {
@@ -641,7 +645,7 @@ export function render(model: Export, pages: Page[], config: Config, options: Op
   const own = items(model, pages, config);
   const russian = translated(config.entries.find((entry) => entry.id === "people")!, "ru", options.russian, own, model, config);
   const entries = config.entries.flatMap((entry) => (entry.id === russian.entry.of ? [entry, russian.entry] : [entry]));
-  const body = new Renderer(model, [...own, ...russian.items], { ...config, entries }, options).body();
+  const body = joined(new Renderer(model, [...own, ...russian.items], { ...config, entries }, options).body());
   return (
     `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(config.title)}</title>\n` +
     `<meta name="description" content="${esc(config.lead)}">\n<meta name="claude:search" content="${esc(config.lead)}">\n` +
